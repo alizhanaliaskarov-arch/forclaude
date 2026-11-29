@@ -278,7 +278,7 @@ const CARS=[
   {id:'kodiak',brand:'Kodiak',   model:'Summit 4x4',   type:'suv',   L:98, W:42, color:'#2b2f36', accel:250, maxV:280, steer:.60, unlock:22},
   {id:'volten',brand:'Volten',   model:'E-Line',       type:'ev',    L:94, W:39, color:'#eef0f2', accel:340, maxV:310, steer:.64, unlock:30},
   {id:'patrol',brand:'Patrol',   model:'Interceptor',  type:'sedan', L:98, W:40, color:'#15181d', accel:300, maxV:320, steer:.62, unlock:40, police:true, roofColor:'#f2f2f2'},
-  {id:'ironhide',brand:'Ironhide',model:'Hauler V8',   type:'pickup',L:110,W:43, color:'#8c3b1d', accel:260, maxV:290, steer:.58, unlock:52},
+  {id:'ironhide',brand:'Ironhide',model:'Hauler V8',   type:'pickup',L:110,W:43, color:'#8c3b1d', accel:260, maxV:290, steer:.63, unlock:52},
   {id:'atlas', brand:'Atlas',    model:'Cargo Van',    type:'van',   L:106,W:42, color:'#f4f4f4', accel:220, maxV:250, steer:.60, unlock:65},
   {id:'vortice',brand:'Vortice', model:'Hyper V12',    type:'super', L:94, W:42, color:'#ff7a00', accel:400, maxV:360, steer:.62, unlock:80, stripe:'#151515'},
   {id:'imperator',brand:'Imperator',model:'Grand Limo',type:'limo',  L:128,W:42, color:'#121315', accel:230, maxV:280, steer:.56, unlock:100, roofColor:'#121315'}
@@ -415,7 +415,7 @@ function line(lv,x1,y1,x2,y2,w,c){lv.marks.push({t:'line',x1,y1,x2,y2,w:w||3,c})
 function genPerp(lv,d,rng,car,garage){
   const L=car.L,W=car.W;
   const sw=W+lerp(32,12,d),sl=L+lerp(36,14,d);
-  const A=L*lerp(2.45,1.72,d)+(garage?22:0);
+  const A=L*lerp(2.45,1.72,d)+(garage?36:0);
   const rows=(lv.n>=11&&rng()<.3+.45*d)?4:2;
   const nS=Math.round(lerp(6,10,d)+rng()*2);
   const side=Math.max(A,L*1.9);
@@ -564,7 +564,7 @@ function buildLevel(n,car){
     else if(type==='parallel')genParallel(lv,d,rng,car);
     else if(type==='angled')genAngled(lv,d,rng,car);
     else genCourse(lv,d,rng,car);
-    if(lv.n>=24&&!lv.spot.req&&!lv.spot.par&&(type==='perp'||type==='garage')&&rng()<.45)lv.spot.req=rng()<.7?'reverse':'forward';
+    if(lv.n>=24&&!lv.spot.req&&!lv.spot.par&&(type==='perp'||type==='garage')&&rng()<.45)lv.spot.req=(type==='garage'||rng()<.7)?'reverse':'forward';
     lv.obs.forEach(prep);
     lv.name=TYPES[type].name;
     last=lv;
