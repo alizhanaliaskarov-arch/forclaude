@@ -1,0 +1,69 @@
+<div id="app">
+  <canvas id="cv"></canvas>
+
+  <div id="hud" hidden>
+    <div class="hud-top">
+      <button class="hbtn" id="bPause" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+      <div class="hlvl"><b id="hLvl">Уровень 1</b><small id="hName"></small></div>
+      <div class="htime" id="hTime">0:00.0</div>
+      <button class="hbtn" id="bMap" aria-label="Показать карту"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
+      <button class="hbtn" id="bRestart" aria-label="Начать заново"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
+    </div>
+    <div id="hint" hidden></div>
+    <div class="gauge"><b id="hSpd">0</b><span>км/ч</span><i id="hGear">D</i></div>
+    <div id="keys" hidden><kbd>↑</kbd> газ &nbsp;<kbd>↓</kbd> тормоз / назад &nbsp;<kbd>←</kbd><kbd>→</kbd> руль<br><kbd>Пробел</kbd> ручник &nbsp;<kbd>R</kbd> заново &nbsp;<kbd>M</kbd> карта &nbsp;<kbd>Esc</kbd> пауза</div>
+    <div id="touch" hidden>
+      <div class="tgroup">
+        <button class="tb" data-k="left" aria-label="Руль влево"><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8z"/></svg></button>
+        <button class="tb" data-k="right" aria-label="Руль вправо"><svg viewBox="0 0 24 24"><path d="M9 4l9 8-9 8z"/></svg></button>
+      </div>
+      <div class="tgroup">
+        <button class="tb brk" data-k="down">ТОРМОЗ<br>НАЗАД</button>
+        <button class="tb gas" data-k="up">ГАЗ</button>
+      </div>
+    </div>
+  </div>
+
+  <section id="menu" class="screen">
+    <div class="wrap">
+      <div class="brand">
+        <div class="eyebrow">120 уровней · 13 машин</div>
+        <h1 class="title">Мастер <em>парковки</em></h1>
+        <div class="stripe"></div>
+        <p class="lede">Доведите машину до жёлтого места и остановитесь точно в разметке. Любое касание — авария, и уровень начинается заново.</p>
+        <div class="stat-row" id="mStats"></div>
+        <div class="mbtns">
+          <button class="btn primary" id="bPlay">Играть <small id="bPlaySub">уровень 1</small></button>
+          <button class="btn" id="bLevels">Уровни <small id="bLevelsSub">0 / 120</small></button>
+          <button class="btn" id="bGarage">Гараж <small id="bGarageSub"></small></button>
+        </div>
+        <div class="mfoot"><button id="bSound">Звук: вкл</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="levels" class="screen" hidden>
+    <div class="wrap">
+      <div class="shead">
+        <button class="back" data-back aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h2>Уровни</h2>
+        <div class="sub" id="lvSub"></div>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="lgrid" id="lgrid"></div>
+    </div>
+  </section>
+
+  <section id="garage" class="screen" hidden>
+    <div class="wrap">
+      <div class="shead">
+        <button class="back" data-back aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h2>Гараж</h2>
+        <div class="sub" id="gSub"></div>
+      </div>
+      <div class="cgrid" id="cgrid"></div>
+    </div>
+  </section>
+
+  <div id="modal" hidden><div class="mcard" id="mcard"></div></div>
+</div>
