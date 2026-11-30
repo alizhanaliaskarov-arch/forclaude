@@ -5,24 +5,25 @@ const PAINT_LIST=['#f4f4f2','#d9dde2','#9aa0a8','#4a4f57','#15181d','#c3272b','#
 const fmtMoney=n=>Math.round(n).toLocaleString('ru-RU').replace(/,/g,' ')+' ₽';
 const upCost=(id,k,lvl)=>Math.round(Math.max(600,(PRICE[id]||4000)*.12+400)*(lvl+1)/50)*50;
 function carUp(id){return save.up[id]||(save.up[id]={eng:0,brk:0,sus:0,tyr:0});}
-function makeVeh(){if(!PHYS||!R3)return null;const c=curCar();const v=new PHYS.Vehicle(c,carUp(c.id));v.health=save.hp[c.id]!==undefined?save.hp[c.id]:1;return v;}
-function physStep(dt,ground,onSub){const n=Math.max(1,Math.ceil(dt/(1/240))),h=dt/n;for(let i=0;i<n;i++){VEH.step(h,input,ground);if(onSub)onSub(i);}}
+function makeVeh(){if(!PHYS||!R3)return null;const c=curCar();const v=new PHYS.Vehicle(c,carUp(c.id));v.health=save.hp[c.id]!==undefined?save.hp[c.id]:1;
+  v.gearMode=save.settings&&save.settings.trans||'auto';v.fuel=save.fuel[c.id]!==undefined?save.fuel[c.id]:1;return v;}
+function physStep(dt,ground,onSub){if(R3&&R3.env)VEH.gripMul=1-.22*R3.env().wet;const n=Math.max(1,Math.ceil(dt/(1/240))),h=dt/n;for(let i=0;i<n;i++){VEH.step(h,input,ground);if(onSub)onSub(i);}}
 function syncP(){P.x=VEH.pos.x*20;P.y=VEH.pos.z*20;P.a=VEH.yaw;P.v=VEH.speed()*20;P.steer=VEH.steer;P.gear=VEH.gear;P.brake=VEH.braking;}
 const flatGround=()=>0;
 
 /* ---------- open world ---------- */
-let drift=0,driftCalm=0,FW=null,TRF=null,job=null,jobHold=0,hqLatch=true,radarCv=null,dmgFlash=0,odo=0;
+let fuelT=0,drift=0,driftCalm=0,FW=null,TRF=null,job=null,jobHold=0,hqLatch=true,radarCv=null,dmgFlash=0,odo=0;
 function ensureWorld(){if(FW)return;FW=WORLD.gen(2024);}
 function startFree(){
   if(!R3||!PHYS){showHint('Свободная езда работает только с 3D-графикой.',3,true);return;}
   Snd.init();ensureWorld();R3.setWorld(FW);lv=null;lvKey='';
-  TRF=WORLD.traffic(FW,R3.mobile?16:24,(Date.now()&1023)+1);
-  VEH=makeVeh();const sp=FW.hq.spawn;VEH.place(sp.x/20,sp.z/20,sp.a);
+  TRF=WORLD.traffic(FW,{low:10,med:18,high:26}[(save.settings&&save.settings.gfx)||'high']||20,(Date.now()&1023)+1);
+  VEH=makeVeh();VEH.useFuel=true;const sp=FW.hq.spawn;VEH.place(sp.x/20,sp.z/20,sp.a);
   P={x:0,y:0,a:0,v:0,steer:0,gear:'D',brake:false};syncP();movers=[];parts=[];hold=0;mapView=false;
   mode='free';tPlay=0;hqLatch=true;R3.resetCam();showOnly(null);$('shop').hidden=true;$('hud').hidden=false;$('modal').hidden=true;
   document.body.classList.add('free');$('hLvl').textContent='Свободная езда';
   if(!job)newJob();else R3.setJob(job.st);
-  showHint('Город ваш! Жёлтый маяк — задание на парковку, жёлтое кольцо у «Автопарка» — покупки и тюнинг. Ручник — пробел (дрифт).',6);
+  showHint(document.body.classList.contains('touch')?'Жёлтый маяк — задание на парковку. Кольцо у «Автопарка» — покупки и тюнинг.':'Жёлтый маяк — задание на парковку. Кольцо у «Автопарка» — покупки и тюнинг. Пробел — ручник (дрифт).',5);
 }
 function newJob(){const c=FW.spots.filter(s=>{const d=Math.hypot(s.x-P.x,s.z-P.y);return d>900&&d<5200;});const st=c.length?c[Math.random()*c.length|0]:FW.spots[0];
   const dist=Math.hypot(st.x-P.x,st.z-P.y);job={st,reward:Math.round((150+dist/18)/10)*10};jobHold=0;R3.setJob(st);}
@@ -61,6 +62,8 @@ function updateFree(dt){
   {let sl=0;for(const w of VEH.wheels)if(w.contact)sl=Math.max(sl,w.slip);Snd.screech(VEH.vel.length()>3?clamp((sl-.35)*2,0,1):0);}
   Snd.engine(P.v,input.up||input.down?1:0,true);
   dmgFlash=Math.max(0,dmgFlash-dt);
+  save.fuel[curCar().id]=+VEH.fuel.toFixed(4);if(VEH.fuel<=0&&!VEH.fuelWarned){VEH.fuelWarned=true;showHint('Бензин закончился! Доберитесь до АЗС (значок на карте) или нажмите «В автопарк» в паузе.',5,true);}
+  fuelT=(fuelT||0)+dt;if(fuelT>5){fuelT=0;persist();}
   // drift scoring: sliding sideways at speed
   {const f=VEH.fwd(new THREE.Vector3());const vx=VEH.vel.x,vz=VEH.vel.z,sp=Math.hypot(vx,vz);let beta=0;if(sp>1)beta=Math.acos(clamp((vx*f.x+vz*f.z)/sp,-1,1));
     if(sp>7&&beta>.28&&beta<1.9&&VEH.grounded>=3){drift+=sp*Math.min(beta,1.2)*dt*12;driftCalm=0;showDrift(drift);}
@@ -78,7 +81,7 @@ function radarBase(){if(radarCv)return radarCv;const S=.06,E=FW.E;const c=docume
   for(const b of FW.blocks){g.fillStyle=b.t==='park'?'#3f6b39':b.t==='lot'||b.t==='hq'||b.t==='gas'?'#6d7279':'#8b8f96';g.fillRect(b.x0+FW.SW*.5,b.z0+FW.SW*.5,b.x1-b.x0-FW.SW,b.z1-b.z0-FW.SW);}
   g.fillStyle='#b7bcc4';for(const b of FW.buildings)g.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);
   radarCv=c;return c;}
-function drawRadar(){const base=radarBase(),S=.06;const R=Math.min(84,vw*.2),cx=vw-R-14-(window.__safeR||0),cy=R+64;
+function drawRadar(){const base=radarBase(),S=.06;const R=Math.min(80,vw*.17,vh*.15),cx=vw-R-14-(window.__safeR||0),cy=R+64;
   ctx.save();ctx.beginPath();ctx.arc(cx,cy,R,0,TAU);ctx.fillStyle='rgba(10,12,14,.75)';ctx.fill();ctx.clip();
   ctx.translate(cx,cy);ctx.rotate(-P.a-Math.PI/2);const z=1.15;ctx.scale(z,z);ctx.drawImage(base,-(P.x*S+20),-(P.y*S+20));
   const pt=(x,y,col,r)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc((x-P.x)*S,(y-P.y)*S,r,0,TAU);ctx.fill();};
@@ -101,9 +104,9 @@ function openShop(from){if(!R3){openGarage();return;}shopFrom=from||'menu';mode=
   showOnly(null);$('hud').hidden=true;$('modal').hidden=true;$('shop').hidden=false;shopSel=save.car;renderShop();}
 function closeShop(){$('shop').hidden=true;if(shopFrom==='free'){
     // the chosen car may have changed: rebuild the vehicle at the Автопарк exit
-    const sp=FW.hq.spawn;VEH=makeVeh();VEH.place(sp.x/20,sp.z/20,sp.a);syncP();mode='free';$('hud').hidden=false;R3.resetCam();hqLatch=true;R3.repairBody&&0;}
+    const sp=FW.hq.spawn;VEH=makeVeh();VEH.useFuel=true;VEH.place(sp.x/20,sp.z/20,sp.a);syncP();mode='free';$('hud').hidden=false;R3.resetCam();hqLatch=true;R3.repairBody&&0;}
   else goMenu();}
-function shopSpec(id){return Object.assign({},CAR[id],{color:save.paint[id]||CAR[id].color});}
+function shopSpec(id){const o=Object.assign({},CAR[id],{color:save.paint[id]||CAR[id].color});if(save.rims[id])o.rim=save.rims[id];return o;}
 function renderShop(){const id=shopSel,c=CAR[id],own=!!save.owned[id],u=carUp(id);R3.showroom(shopSpec(id));
   $('shCoins').textContent=fmtMoney(save.coins);
   const list=$('shList');list.innerHTML='';
@@ -121,12 +124,21 @@ function renderShop(){const id=shopSel,c=CAR[id],own=!!save.owned[id],u=carUp(id
     h+='</div><div class="sect">Покраска</div><div class="sw">';
     for(const col of PAINT_LIST)h+=`<button class="swc${(save.paint[id]||c.color)===col?' on':''}" data-c="${col}" style="--c:${col}" aria-label="Цвет ${col}"></button>`;
     h+=`</div><p class="note">Покраска бесплатная.</p>`;
+    {const rim=Object.assign({},R3.defRim(c.type),save.rims[id]||{});
+      h+='<div class="sect">Диски и колёса</div><div class="rimrow"><span>Стиль</span><div class="seg">'+R3.RIM_STYLES.map((n,i)=>`<button class="rb${rim.style===i?' on':''}" data-rs="${i}">${n}</button>`).join('')+'</div></div>';
+      h+='<div class="rimrow"><span>Цвет</span><div class="sw sw6">'+R3.RIM_COLORS.map(([c2,n])=>`<button class="swc${rim.color===c2?' on':''}" data-rc="${c2}" style="--c:${c2}" aria-label="${n}" title="${n}"></button>`).join('')+'</div></div>';
+      h+='<div class="rimrow"><span>Размер</span><div class="seg">'+R3.RIM_SIZES.map((n,i)=>`<button class="rb${rim.size===i?' on':''}" data-rz="${i}">${n}</button>`).join('')+'</div></div><p class="note">Смена стиля — 500 ₽, размера — 300 ₽, цвета — 150 ₽.</p>';}
     if(hp<.995){const rc=Math.round((1-hp)*2400/50)*50+100;h+=`<div class="sect">Кузов: ${Math.round(hp*100)}%</div><button class="btn wide" id="shRepair" ${save.coins<rc?'disabled':''}>Отремонтировать — ${fmtMoney(rc)}</button>`;}
     h+=`<div class="acts">${save.car===id?'<span class="chosen">Эта машина выбрана</span>':'<button class="btn primary" id="shPick">Выбрать</button>'}<button class="btn" id="shGo">${shopFrom==='free'?'Выехать в город':'Поехать в город'}</button></div>`;}
   else{const pr=PRICE[id];h+=`<div class="acts"><button class="btn primary" id="shBuy" ${save.coins<pr?'disabled':''}>Купить за ${fmtMoney(pr)}</button></div>${save.coins<pr?`<p class="note">Не хватает ${fmtMoney(pr-save.coins)}. Деньги дают задания на парковку в городе и уровни парковки.</p>`:''}`;}
   $('shPanel').innerHTML=h;
   $('shPanel').querySelectorAll('.ub').forEach(b=>b.onclick=()=>{const k=b.dataset.u,l=u[k],cost=upCost(id,k,l);if(save.coins<cost)return;save.coins-=cost;u[k]=l+1;persist();Snd.win();renderShop();});
-  $('shPanel').querySelectorAll('.swc').forEach(b=>b.onclick=()=>{save.paint[id]=b.dataset.c;persist();Snd.click();renderShop();});
+  $('shPanel').querySelectorAll('.swc[data-c]').forEach(b=>b.onclick=()=>{save.paint[id]=b.dataset.c;persist();Snd.click();renderShop();});
+  const rimSet=(k,v,cost)=>{const rim=Object.assign({},R3.defRim(CAR[id].type),save.rims[id]||{});if(rim[k]===v)return;if(save.coins<cost){showHint('Не хватает денег.',1.5,true);Snd.beep(220,.1,.05);return;}
+    save.coins-=cost;rim[k]=v;save.rims[id]=rim;persist();Snd.win();renderShop();};
+  $('shPanel').querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>rimSet('style',+b.dataset.rs,500));
+  $('shPanel').querySelectorAll('[data-rz]').forEach(b=>b.onclick=()=>rimSet('size',+b.dataset.rz,300));
+  $('shPanel').querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>rimSet('color',b.dataset.rc,150));
   const q=s=>$('shPanel').querySelector(s);
   if(q('#shBuy'))q('#shBuy').onclick=()=>{const pr=PRICE[id];if(save.coins<pr)return;save.coins-=pr;save.owned[id]=true;save.car=id;lvKey='';persist();Snd.win();renderShop();};
   if(q('#shPick'))q('#shPick').onclick=()=>{save.car=id;lvKey='';persist();Snd.click();renderShop();};

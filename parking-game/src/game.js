@@ -555,16 +555,18 @@ function buildStatic(lv,opt){opt=opt||{};
 const Snd={ctx:null,on:true,
   init(){if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume();return;}
     try{this.ctx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
-    const c=this.ctx;this.m=c.createGain();this.m.gain.value=this.on?.55:0;this.m.connect(c.destination);
+    const c=this.ctx;this.m=c.createGain();this.m.gain.value=this.on?.62*this.vol:0;this.m.connect(c.destination);
     this.o1=c.createOscillator();this.o1.type='sawtooth';this.o2=c.createOscillator();this.o2.type='triangle';
     this.f=c.createBiquadFilter();this.f.type='lowpass';this.f.frequency.value=320;this.f.Q.value=3;
     this.eg=c.createGain();this.eg.gain.value=0;const g2=c.createGain();g2.gain.value=.6;
     this.o1.connect(this.f);this.o2.connect(g2);g2.connect(this.f);this.f.connect(this.eg);this.eg.connect(this.m);
     this.o1.frequency.value=40;this.o2.frequency.value=20;this.o1.start();this.o2.start();
     const len=c.sampleRate*1;this.nb=c.createBuffer(1,len,c.sampleRate);const d=this.nb.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;},
-  setOn(v){this.on=v;if(this.m)this.m.gain.value=v?.55:0;},
+  vol:.8,setOn(v){this.on=v;if(this.m)this.m.gain.value=v?.62*this.vol:0;},
   engine(v,thr,active){if(!this.ctx)return;const t=this.ctx.currentTime;
     // virtual gearbox: rpm climbs within a gear and drops on upshift
+    if(typeof VEH!=='undefined'&&VEH&&VEH.rpm!==undefined){const rpm=Math.max(800,VEH.rpm||800);this.rpm=rpm;const f=rpm/60*1.1;
+      this.o1.frequency.setTargetAtTime(f,t,.04);this.o2.frequency.setTargetAtTime(f*.5,t,.04);this.f.frequency.setTargetAtTime(240+thr*420+rpm*.08,t,.06);this.eg.gain.setTargetAtTime(active?.07+thr*.05:0,t,.1);return;}
     const ms=Math.abs(v)/20,G=[0,9,17,26,36,48,70];let g=1;while(g<G.length-1&&ms>G[g])g++;const lo=G[g-1],hi=G[g];
     const fr=clamp((ms-lo)/(hi-lo),0,1.15),base=g===1?900:2600;const rpm=base+fr*(5600-base)+thr*400;this.rpm=rpm;const f=rpm/60*1.1;
     this.o1.frequency.setTargetAtTime(f,t,.05);this.o2.frequency.setTargetAtTime(f*.5,t,.05);this.f.frequency.setTargetAtTime(240+thr*420+rpm*.08,t,.08);
@@ -589,7 +591,7 @@ const Snd={ctx:null,on:true,
 /* ================= save ================= */
 const KEY='parking-master-v1';
 function loadSave(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
-  const first=!s||!s.owned;const r=Object.assign({stars:{},best:{},car:'aurex',sound:true,last:1,tries:{},coins:2500,owned:{},up:{},paint:{},hp:{}},s||{});
+  const first=!s||!s.owned;const r=Object.assign({stars:{},best:{},car:'aurex',sound:true,last:1,tries:{},coins:2500,owned:{},up:{},paint:{},hp:{},fuel:{},dirt:{},rims:{}},s||{});
   if(first){const dc=Object.keys(r.stars).filter(k=>r.stars[k]>0).length;for(const c of CARS)if(c.unlock<=dc)r.owned[c.id]=true;r.owned.aurex=r.owned.lumo=true;}
   return r;}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch(e){}}
@@ -613,7 +615,7 @@ const cam={x:0,y:0,z:1};
 const input={up:0,down:0,left:0,right:0,hand:0};
 const $=id=>document.getElementById(id);
 
-function curCar(){const b=CAR[save.car];const col=save.paint[save.car];return col?Object.assign({},b,{color:col}):b;}
+function curCar(){const b=CAR[save.car];const col=save.paint[save.car],rim=save.rims&&save.rims[save.car];return col||rim?Object.assign({},b,col?{color:col}:{},rim?{rim}:{}):b;}
 function loadLevel(n){
   const car=curCar(),key=n+'|'+car.id;
   if(key!==lvKey){lv=buildLevel(n,car);if(R3){buildStatic(lv,{maxSc:.7});buildStatic(lv,{ground:true});R3.setLevel(lv);}else buildStatic(lv);lvKey=key;}
@@ -703,6 +705,7 @@ let lastOri=0,pausedFree=false;
 function update(dt){
   tAll+=dt;
   if(hintT>0){hintT-=dt;if(hintT<=0)$('hint').style.opacity=0;}
+  stepWheel(dt);
   if(mode==='free'){updateFree(dt);}
   else if(mode==='play'){
     introT+=dt;
@@ -765,8 +768,8 @@ function updateCamera(dt){
 function render(dt){
   if(R3){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,vw,vh);
     if(mode==='shop'){R3.renderShowroom(dt,vw<700);return;}
-    const free=!lv&&FW;
-    R3.frame(dt,{rawDt:lastRaw,P,car:curCar(),mode:mode==='free'?'play':mode,introT,mapView,shake,movers,hold:free?jobHold:hold,t:tAll,parts,veh:VEH,traffic:free?TRF.cars:null,lights:free?[WORLD.lightFor(TRF,0),WORLD.lightFor(TRF,1)]:null});
+    const free=!lv&&FW;if(mode==='play'||mode==='free'||mode==='crash')drawGauge(dt);
+    R3.frame(dt,{carState,rawDt:lastRaw,P,car:curCar(),mode:mode==='free'?'play':mode,introT,mapView,shake,movers,hold:free?jobHold:hold,t:tAll,parts,veh:VEH,traffic:free?TRF.cars:null,lights:free?[WORLD.lightFor(TRF,0),WORLD.lightFor(TRF,1)]:null});
     if(free){if(!mapView)drawRadar();if(dmgFlash>0){ctx.fillStyle=`rgba(255,40,30,${dmgFlash*.35})`;ctx.fillRect(0,0,vw,vh);}return;}
     if(mode==='play'||mode==='crash')drawMinimap();
     if(mode==='crash'){ctx.fillStyle=`rgba(255,40,30,${.25*Math.max(0,1-crashT*1.5)})`;ctx.fillRect(0,0,vw,vh);}
@@ -844,7 +847,7 @@ function updateHud(){setT('sF',['','▲','▲▲','▲▲▲'][sensLvl(sensor.f)
   {const a=$('sF'),b=$('sR');a.dataset.l=sensLvl(sensor.f);b.dataset.l=sensLvl(sensor.r);}
 setT('hTime',fmtTime(tPlay));setT('hSpd',String(Math.round(Math.abs(P.v)/20*3.6)));setT('hGear',P.gear==='R'?'R':VEH?String(gearOf(Math.abs(P.v)/20)):P.gear);
   const g=$('hGear');const r=P.gear==='R';if(g.classList.contains('r')!==r)g.classList.toggle('r',r);}
-function showOnly(id){for(const s of['menu','levels','garage'])$(s).hidden=s!==id;}
+function showOnly(id){for(const s of['menu','levels','garage','settings'])$(s).hidden=s!==id;}
 function goMenu(){document.body.classList.remove('free');$('shop').hidden=true;if(!lv){lvKey='';}
   mode='menu';$('hud').hidden=true;$('modal').hidden=true;showOnly('menu');refreshMenu();
   if(!lv){loadLevel(Math.min(save.last||1,maxOpen()));}if(R3)R3.resetCam();}
@@ -897,12 +900,13 @@ function showWin(st,prevBest,newCars){const n=lv.n;
   if($('mNext'))$('mNext').onclick=()=>{Snd.click();startLevel(n+1);};
   $('mRetry').onclick=()=>{Snd.click();retry();};$('mLv').onclick=()=>{Snd.click();$('hud').hidden=true;$('modal').hidden=true;mode='menu';openLevels();};
   setTimeout(()=>{const b=$('mNext')||$('mRetry');if(b)b.focus();},50);}
-function showPause(){if(mode==='free'){mode='pause';pausedFree=true;
-    modal(`<h3>ПАУЗА</h3><p>Свободная езда · на счету ${fmtMoney(save.coins)}</p><div class="mrow"><button class="btn primary" id="mGo">Продолжить</button><button class="btn" id="mHq">В «Автопарк»</button><button class="btn" id="mMenu">Меню</button></div>`);
+function showPause(force){if(force&&mode==='pause')mode=pausedFree?'free':'play';
+  if(mode==='free'){mode='pause';pausedFree=true;
+    modal(`<h3>ПАУЗА</h3><p>Свободная езда · на счету ${fmtMoney(save.coins)}</p><div class="mrow"><button class="btn primary" id="mGo">Продолжить</button><button class="btn" id="mHq">В «Автопарк»</button><button class="btn" id="mSet">Настройки</button><button class="btn" id="mMenu">Меню</button></div>`);$('mSet').onclick=()=>openSettings('pause');
     $('mGo').onclick=()=>{$('modal').hidden=true;mode='free';};$('mHq').onclick=()=>{$('modal').hidden=true;const sp=FW.hq.spawn;VEH.place(sp.x/20,sp.z/20,sp.a);syncP();mode='free';R3.resetCam();};$('mMenu').onclick=()=>goMenu();return;}
   if(mode!=='play')return;mode='pause';pausedFree=false;
-  modal(`<h3>ПАУЗА</h3><p>Уровень ${lv.n} · ${lv.name}</p><div class="mrow"><button class="btn primary" id="mGo">Продолжить</button><button class="btn" id="mRetry">Заново</button><button class="btn" id="mMenu">Меню</button></div>`);
-  $('mGo').onclick=()=>{$('modal').hidden=true;mode='play';};$('mRetry').onclick=()=>{retry();};$('mMenu').onclick=()=>goMenu();}
+  modal(`<h3>ПАУЗА</h3><p>Уровень ${lv.n} · ${lv.name}</p><div class="mrow"><button class="btn primary" id="mGo">Продолжить</button><button class="btn" id="mRetry">Заново</button><button class="btn" id="mSet">Настройки</button><button class="btn" id="mMenu">Меню</button></div>`);
+  $('mGo').onclick=()=>{$('modal').hidden=true;mode='play';};$('mRetry').onclick=()=>{retry();};$('mMenu').onclick=()=>goMenu();$('mSet').onclick=()=>openSettings('pause');}
 function retry(){$('modal').hidden=true;resetRun();mode='play';introT=1.6;if(R3)R3.resetCam();}
 
 /* ================= input ================= */
@@ -910,6 +914,7 @@ const KM={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',K
 window.addEventListener('keydown',e=>{Snd.init();const k=KM[e.code];
   if(k&&(mode==='play'||mode==='free')){input[k]=1;e.preventDefault();return;}
   if(e.code==='KeyR'&&mode==='free'){respawnHere();return;}
+  if(mode==='play'||mode==='free'){if(e.code==='KeyE'){gearShift(1);return;}if(e.code==='KeyQ'){gearShift(-1);return;}if(e.code==='KeyL'){cycleLights();return;}if(e.code==='KeyH'){Snd.horn();return;}}
   if(e.code==='Escape'&&mode==='free'){showPause();return;}
   if(e.code==='Escape'&&mode==='pause'&&pausedFree){$('modal').hidden=true;mode='free';return;}
   if(e.code==='KeyR'&&(mode==='play'||mode==='crash'||mode==='pause'||mode==='win')){e.preventDefault();retry();return;}

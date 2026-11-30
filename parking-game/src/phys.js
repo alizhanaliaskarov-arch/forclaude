@@ -25,9 +25,18 @@ class Vehicle{
     this.wheels=[[-1,-1],[-1,1],[1,-1],[1,1]].map(([fx,sz])=>({lp:V().set(fx*this.wb/2,this.mountY,sz*this.track/2),front:fx>0,comp:this.sag,contact:true,spin:0,slip:0,len:this.restLen-this.sag+this.r}));
     this.pos=V();this.vel=V();this.q=new T.Quaternion();this.w=V();
     this.steer=0;this.gear='D';this.braking=false;this.health=1;
+    // engine + gearbox
+    const ty=car.type;this.ev=ty==='ev';
+    this.redline=this.ev?11000:ty==='super'?8200:ty==='sports'?7600:ty==='van'||ty==='pickup'||ty==='limo'?5800:6600;this.idle=this.ev?0:850;
+    this.ratios=this.ev?[1]:[3.5,2.15,1.5,1.15,.93,.78];this.rRatio=this.ev?1:3.3;
+    const vmax=Math.pow(this.power/.42,1/3);this.fd=this.redline*2*Math.PI/60*this.r/(vmax*1.06*this.ratios[this.ratios.length-1]);
+    this.Tmax=this.power/(.885*.85*this.redline*2*Math.PI/60);
+    this.gearMode='auto';this.gi=1;this.mg=1;this.rev=false;this.shiftT=0;this.rpm=this.idle||0;this.fuel=1;this.useFuel=false;this.cut=false;
     this._t=[V(),V(),V(),V(),V(),V(),V(),V()];this._m=new T.Matrix3();this._mi=new T.Matrix3();
   }
-  place(x,z,yaw){this.pos.set(x,this.cg,z);this.vel.set(0,0,0);this.w.set(0,0,0);this.q.setFromAxisAngle(V().set(0,1,0),-yaw);this.steer=0;
+  shift(d){if(this.gearMode!=='manual')return false;const n=this.ratios.length;const nm=clamp(this.mg+d,-1,n);if(nm===this.mg)return false;
+    if(nm<0&&this.speed()>1.5)return false;this.mg=nm;this.shiftT=.18;return true;}
+  place(x,z,yaw){this.gi=1;this.rev=false;this.shiftT=0;if(this.mg<0)this.mg=1;this.pos.set(x,this.cg,z);this.vel.set(0,0,0);this.w.set(0,0,0);this.q.setFromAxisAngle(V().set(0,1,0),-yaw);this.steer=0;
     for(const w of this.wheels){w.comp=this.sag;w.contact=true;w.len=this.restLen-this.sag+this.r;}}
   get yaw(){const f=this.fwd(V());return Math.atan2(f.z,f.x);}
   fwd(o){return o.set(1,0,0).applyQuaternion(this.q);}
@@ -45,17 +54,44 @@ class Vehicle{
     const vLongCar=this.vel.dot(fw),sp=Math.abs(vLongCar);
     // steering
     const sIn=(inp.right?1:0)-(inp.left?1:0);const lim=this.maxSteer/(1+sp*sp/420);
-    const tgt=inp.steerTo!==undefined?clamp(inp.steerTo,-lim,lim):sIn*lim;const rate=(sIn||inp.steerTo!==undefined)?2.4:3;this.steer+=clamp(tgt-this.steer,-rate*dt,rate*dt);
-    // gear / throttle logic
-    let thr=0,brk=0;this.braking=false;
-    if(inp.up&&!inp.down){if(vLongCar<-.6){brk=1;}else{thr=1;this.gear='D';}}
-    else if(inp.down&&!inp.up){if(vLongCar>.6){brk=1;}else{thr=-1;this.gear='R';}}
-    else if(inp.up&&inp.down)brk=1;
+    const ax=inp.steerAxis!==undefined&&!sIn?clamp(inp.steerAxis,-1,1)*lim:undefined;
+    const tgt=inp.steerTo!==undefined?clamp(inp.steerTo,-lim,lim):ax!==undefined?ax:sIn*lim;const rate=(sIn||inp.steerTo!==undefined||ax!==undefined)?2.4:3;this.steer+=clamp(tgt-this.steer,-rate*dt,rate*dt);
+    // pedals -> throttle / brake, gear selection
+    const auto=this.gearMode!=='manual';let thr=0,brk=0;this.braking=false;
+    if(auto){
+      if(inp.down&&!inp.up&&!this.rev&&vLongCar<.6)this.rev=true;
+      else if(inp.up&&!inp.down&&this.rev&&vLongCar>-.6)this.rev=false;
+      if(inp.up&&inp.down)brk=1;else if(this.rev){thr=inp.down?1:0;brk=inp.up?1:0;}else{thr=inp.up?1:0;brk=inp.down?1:0;}
+      this.neutral=false;
+    }else{thr=inp.up?1:0;brk=inp.down?1:0;this.rev=this.mg<0;this.neutral=this.mg===0;}
+    if(inp.thr!==undefined)thr=inp.thr; // analogue pedal
     if(brk)this.braking=true;
     const hand=!!inp.hand;
-    const hold=!thr&&sp<.35; // auto hold when stopped
-    let driveTotal=0;
-    if(thr){const pw=this.power*(.35+.65*this.health);let f=Math.min(this.m*7.5,pw/Math.max(sp,2.2));if(thr<0)f=Math.min(f,this.m*4)*(sp<6.5?1:0);driveTotal=f*thr;}
+    const hold=!thr&&sp<.35&&!this.neutral; // auto hold when stopped
+    // engine
+    const gIdx=auto?this.gi:Math.max(1,this.mg);const ratio=this.rev?this.rRatio:this.ratios[Math.min(gIdx,this.ratios.length)-1];
+    const k=ratio*this.fd/this.r,rpmW=Math.abs(vLongCar)*k*60/(2*Math.PI);
+    const Tq_=r=>{if(this.ev)return Math.min(this.Tmax*1.9,this.power/Math.max(r*2*Math.PI/60,1));const x=r/this.redline;return this.Tmax*(.7+.6*x-.45*x*x);};
+    let rpm,drive=0;const freeRev=this.neutral||this.shiftT>0;
+    if(this.shiftT>0)this.shiftT-=dt;
+    if(freeRev){const tgtR=Math.max(this.idle,this.idle+thr*(this.redline-this.idle)*.92);rpm=this.rpm+(tgtR-this.rpm)*Math.min(1,dt*(thr?6:3));}
+    else{rpm=rpmW<this.idle*1.6?Math.max(rpmW,this.idle+thr*1700):rpmW;}
+    this.cut=rpm>=this.redline;if(this.cut)rpm=this.redline-Math.random()*150;
+    const fuelOk=!this.useFuel||this.fuel>0;
+    const revLim=this.rev&&sp>6.5;
+    if(!freeRev&&thr&&!this.cut&&!revLim&&fuelOk)drive=Tq_(rpm)*thr*k*.9*(.35+.65*this.health);
+    if(!freeRev&&!thr&&rpmW>this.idle&&sp>1)drive=-this.Tmax*(this.ev?.22:.16)*(this.ev?1:rpm/this.redline)*k*Math.sign(this.rev?-vLongCar:vLongCar);
+    this.rpm=rpm;
+    if(this.useFuel)this.fuel=Math.max(0,this.fuel-(.12+thr*rpm/this.redline)*dt/(60*14));
+    // automatic shifting
+    if(auto&&!this.rev&&!this.ev&&this.shiftT<=0){const n=this.ratios.length;
+      if(this.gi<n&&rpmW>(thr?this.redline*.9:2900)){this.gi++;this.shiftT=.22;}
+      else if(this.gi>1){const lowR=rpmW*this.ratios[this.gi-2]/this.ratios[this.gi-1];if(rpmW<(thr?2300:1300)||(thr&&rpmW<this.redline*.42&&lowR<this.redline*.78)){this.gi--;this.shiftT=.15;}}}
+    if(auto&&(this.rev||sp<.4&&!thr))this.gi=this.rev?1:Math.min(this.gi,this.rev?1:this.gi);
+    if(auto&&sp<1.2&&!this.rev)this.gi=1;
+    this.gear=this.rev?'R':this.neutral?'N':'D';
+    this.gearNum=auto?(this.rev?'R':String(this.gi)):(this.mg<0?'R':this.mg===0?'N':String(this.mg));
+    let driveTotal=drive*(this.rev?-1:1);
     const driven=this.drive==='a'?[1,1,1,1]:this.drive==='f'?[0,0,1,1]:[1,1,0,0];
     const nd=driven.reduce((a,b)=>a+b,0);
     let grounded=0;
@@ -79,7 +115,7 @@ class Vehicle{
       const vc=V().copy(this.w).cross(r).add(this.vel);
       const vL=vc.dot(tf),vT=vc.dot(tl);
       let mu=this.mu;if(hand&&!wh.front)mu*=.55;
-      const maxF=mu*N;
+      const maxF=mu*N*(this.gripMul||1);
       // longitudinal
       let Fx=0;
       if(driven[i]&&driveTotal)Fx+=driveTotal/nd;

@@ -7,23 +7,41 @@
       <button class="hbtn" id="bPause" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
       <div class="hlvl"><b id="hLvl">Уровень 1</b><small id="hName"></small></div>
       <div class="htime" id="hTime">0:00.0</div>
-      <button class="hbtn" id="bCam" aria-label="Сменить камеру"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
-      <button class="hbtn" id="bMap" aria-label="Показать карту"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
-      <button class="hbtn" id="bRestart" aria-label="Начать заново"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
+      <div class="hright">
+        <button class="hbtn" id="bCar" aria-label="Машина: двери, капот, багажник"><svg viewBox="0 0 24 24"><path d="M5 13l2-5h10l2 5"/><rect x="3" y="13" width="18" height="5" rx="1.5"/><circle cx="7.5" cy="18.5" r="1.6"/><circle cx="16.5" cy="18.5" r="1.6"/></svg></button>
+        <button class="hbtn" id="bLights" aria-label="Фары"><svg viewBox="0 0 24 24"><path d="M10 6c-4 0-6 2.7-6 6s2 6 6 6h1V6z"/><path d="M14 8h6M14 12h7M14 16h6"/></svg></button>
+        <button class="hbtn" id="bCam" aria-label="Сменить камеру"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+        <button class="hbtn" id="bMap" aria-label="Карта города"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
+        <button class="hbtn" id="bRestart" aria-label="Начать заново"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
+      </div>
+    </div>
+    <div id="carMenu" hidden>
+      <button data-act="doors">Двери</button><button data-act="hood">Капот</button><button data-act="trunk">Багажник</button><button data-act="hazard">Аварийка</button>
     </div>
     <div id="hint" hidden></div>
     <div id="drift" hidden></div>
-    <div class="gauge"><b id="hSpd">0</b><span>км/ч</span><i id="hGear">D</i><span class="hp" id="hHp"><em id="hHpT">100%</em></span><span class="sens"><em id="sF" data-l="0"></em><em id="sR" data-l="0"></em></span></div>
-    <div id="keys" hidden><kbd>↑</kbd> газ &nbsp;<kbd>↓</kbd> тормоз / назад &nbsp;<kbd>←</kbd><kbd>→</kbd> руль<br><kbd>Пробел</kbd> ручник &nbsp;<kbd>C</kbd> камера &nbsp;<kbd>R</kbd> заново / на колёса &nbsp;<kbd>M</kbd> карта &nbsp;<kbd>Esc</kbd> пауза</div>
+    <canvas id="gauge" aria-label="Спидометр и тахометр"></canvas>
+    <div class="gauge" id="gauge2d"><b id="hSpd">0</b><span>км/ч</span><i id="hGear">D</i><span class="hp" id="hHp"><em id="hHpT">100%</em></span><span class="sens"><em id="sF" data-l="0"></em><em id="sR" data-l="0"></em></span></div>
+    <div id="keys" hidden><kbd>↑</kbd> газ &nbsp;<kbd>↓</kbd> тормоз / назад &nbsp;<kbd>←</kbd><kbd>→</kbd> руль &nbsp;<kbd>Пробел</kbd> ручник<br><kbd>E</kbd>/<kbd>Q</kbd> передача (механика) &nbsp;<kbd>C</kbd> камера &nbsp;<kbd>L</kbd> фары &nbsp;<kbd>H</kbd> гудок &nbsp;<kbd>M</kbd> карта &nbsp;<kbd>R</kbd> на колёса &nbsp;<kbd>Esc</kbd> пауза</div>
     <div id="touch" hidden>
-      <div class="tgroup">
-        <button class="tb" data-k="left" aria-label="Руль влево"><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8z"/></svg></button>
-        <button class="tb" data-k="right" aria-label="Руль вправо"><svg viewBox="0 0 24 24"><path d="M9 4l9 8-9 8z"/></svg></button>
+      <div class="tleft">
+        <div class="tgroup" id="steerBtns">
+          <button class="tb" data-k="left" aria-label="Руль влево"><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8z"/></svg></button>
+          <button class="tb" data-k="right" aria-label="Руль вправо"><svg viewBox="0 0 24 24"><path d="M9 4l9 8-9 8z"/></svg></button>
+        </div>
+        <div id="swheel" hidden aria-label="Руль"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="9"/><circle cx="50" cy="50" r="11" fill="currentColor"/><path d="M8 50h31M61 50h31M50 61v31" stroke="currentColor" stroke-width="8" stroke-linecap="round"/><rect x="45" y="4" width="10" height="9" rx="2" fill="#ffc629"/></svg></div>
+        <button class="tb sm" id="bHorn" aria-label="Гудок">ГУДОК</button>
       </div>
-      <div class="tgroup">
-        <button class="tb hb" data-k="hand">РУЧ-<br>НИК</button>
-        <button class="tb brk" data-k="down">ТОРМОЗ<br>НАЗАД</button>
-        <button class="tb gas" data-k="up">ГАЗ</button>
+      <div class="tright">
+        <div class="tcol">
+          <button class="tb gear" id="gUp" aria-label="Передача вверх">+</button>
+          <div class="gearlbl" id="gLbl">D</div>
+          <button class="tb gear" id="gDn" aria-label="Передача вниз">−</button>
+          <button class="tb gear" id="gDR" aria-label="Вперёд или назад">D/R</button>
+        </div>
+        <button class="tb hb" data-k="hand" aria-label="Ручной тормоз"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><circle cx="12" cy="18" r="3"/></svg><span>РУЧНИК</span></button>
+        <button class="tb brk pedal" data-k="down" aria-label="Тормоз"><span>ТОРМОЗ</span></button>
+        <button class="tb gas pedal" data-k="up" aria-label="Газ"><span>ГАЗ</span></button>
       </div>
     </div>
   </div>
@@ -40,7 +58,8 @@
           <button class="btn primary" id="bFree">Свободная езда <small>город · трафик</small></button>
           <button class="btn" id="bPlay">Парковка <small id="bPlaySub">уровень 1</small></button>
           <button class="btn" id="bLevels">Уровни <small id="bLevelsSub">0 / 120</small></button>
-          <button class="btn" id="bGarage">Автопарк <small id="bGarageSub"></small></button>
+          <button class="btn" id="bGarage">Гараж и автосалон <small id="bGarageSub"></small></button>
+          <button class="btn" id="bSettings">Настройки <small>управление · графика · погода</small></button>
         </div>
         <div class="mfoot"><button id="bSound">Звук: вкл</button></div>
       </div>
@@ -74,6 +93,16 @@
     <div class="shop-top"><button class="back" id="shBack" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Автопарк</h2><div class="coins" id="shCoins"></div></div>
     <div class="shop-list" id="shList"></div>
     <div class="shop-panel" id="shPanel"></div>
+  </section>
+
+  <section id="settings" class="screen" hidden>
+    <div class="wrap">
+      <div class="shead">
+        <button class="back" id="setBack" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h2>Настройки</h2>
+      </div>
+      <div class="setlist" id="setList"></div>
+    </div>
   </section>
 
   <div id="modal" hidden><div class="mcard" id="mcard"></div></div>
