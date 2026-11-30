@@ -1,4 +1,5 @@
 <div id="app">
+  <canvas id="gl"></canvas>
   <canvas id="cv"></canvas>
 
   <div id="hud" hidden>
@@ -6,11 +7,12 @@
       <button class="hbtn" id="bPause" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
       <div class="hlvl"><b id="hLvl">Уровень 1</b><small id="hName"></small></div>
       <div class="htime" id="hTime">0:00.0</div>
+      <button class="hbtn" id="bCam" aria-label="Сменить камеру"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
       <button class="hbtn" id="bMap" aria-label="Показать карту"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
       <button class="hbtn" id="bRestart" aria-label="Начать заново"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
     </div>
     <div id="hint" hidden></div>
-    <div class="gauge"><b id="hSpd">0</b><span>км/ч</span><i id="hGear">D</i></div>
+    <div class="gauge"><b id="hSpd">0</b><span>км/ч</span><i id="hGear">D</i><span class="sens"><em id="sF" data-l="0"></em><em id="sR" data-l="0"></em></span></div>
     <div id="keys" hidden><kbd>↑</kbd> газ &nbsp;<kbd>↓</kbd> тормоз / назад &nbsp;<kbd>←</kbd><kbd>→</kbd> руль<br><kbd>Пробел</kbd> ручник &nbsp;<kbd>R</kbd> заново &nbsp;<kbd>M</kbd> карта &nbsp;<kbd>Esc</kbd> пауза</div>
     <div id="touch" hidden>
       <div class="tgroup">

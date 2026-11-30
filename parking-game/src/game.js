@@ -471,9 +471,9 @@ function drawArrow(g,m){g.save();g.translate(m.x,m.y);g.rotate(m.a);const s=m.s;
   g.beginPath();g.moveTo(s,0);g.lineTo(s*.1,-s*.55);g.lineTo(s*.1,-s*.22);g.lineTo(-s,-s*.22);g.lineTo(-s,s*.22);g.lineTo(s*.1,s*.22);g.lineTo(s*.1,s*.55);g.closePath();g.fill();g.restore();}
 function blot(g,x,y,r,c){const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,c);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();}
 
-function buildStatic(lv){
+function buildStatic(lv,opt){opt=opt||{};
   const T=textures();const pad=lv.pad=170;const tw=lv.W+pad*2,th=lv.H+pad*2;
-  const sc=Math.min(3.2,Math.sqrt(12e6/(tw*th)),4090/tw,4090/th);SPX=sc;
+  const sc=opt.ground?Math.min(3,4090/tw,4090/th):Math.min(opt.maxSc||3.2,Math.sqrt(12e6/(tw*th)),4090/tw,4090/th);SPX=sc;const GR=!!opt.ground;
   const cv=document.createElement('canvas');cv.width=Math.ceil(tw*sc);cv.height=Math.ceil(th*sc);
   const g=cv.getContext('2d');g.setTransform(sc,0,0,sc,pad*sc,pad*sc);
   const rng=mulberry32(lv.n*31+5);
@@ -482,7 +482,7 @@ function buildStatic(lv){
   // ---- surroundings
   if(garage){g.fillStyle=pat(T.dark);g.fillRect(-pad,-pad,tw,th);}
   else if(street){g.fillStyle=pat(T.walk);g.fillRect(-pad,-pad,tw,th);
-    for(const top of[true,false]){let x=-pad;while(x<W+pad){const w=130+rng()*170,h=pad-60,y0=top?-pad:H+60;
+    if(!GR)for(const top of[true,false]){let x=-pad;while(x<W+pad){const w=130+rng()*170,h=pad-60,y0=top?-pad:H+60;
       const base=['#5d5f63','#6c6a66','#4f5257','#77746e','#5a5e66','#6e6258'][rng()*6|0];
       softShadow(g,3,()=>{g.fillStyle='rgba(0,0,0,.45)';g.fillRect(x+8,y0+(top?14:12),w-6,h);});
       g.fillStyle=base;g.fillRect(x,y0,w-6,h);
@@ -531,7 +531,7 @@ function buildStatic(lv){
         softShadow(g,1,()=>{g.fillStyle='rgba(0,0,0,.4)';g.fillRect(-1,-s.w*.3+1.5,5.5,s.w*.6);});
         bevelBox(g,-2.5,-s.w*.3,5,s.w*.6,garage?'#d6b93a':'#bdb9b0','rgba(255,255,255,.4)','rgba(0,0,0,.25)');g.restore();}}}
   // ---- decorations around
-  if(lv.theme==='lot'||lv.theme==='course'){
+  if(GR){}else if(lv.theme==='lot'||lv.theme==='course'){
     for(let x=60;x<W;x+=260)lamp(g,x,-58,PI/2+.0),lamp(g,x+130,H+58,-PI/2);
     const n=Math.round((W+H)/55);
     for(let i=0;i<n;i++){const side=rng()*4|0;let x,y;const off=95+rng()*65;
@@ -543,10 +543,11 @@ function buildStatic(lv){
   const ao=garage?26:14,aoc=garage?'rgba(0,0,0,.35)':'rgba(0,0,0,.18)';
   for(const[x0,y0,x1,y1,w,h]of[[0,0,0,ao,W,ao],[0,H,0,H-ao,W,ao],[0,0,ao,0,ao,H],[W,0,W-ao,0,ao,H]]){const q=g.createLinearGradient(x0,y0,x1,y1);q.addColorStop(0,aoc);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(Math.min(x0,x1),Math.min(y0,y1),w,h);}
   // ---- obstacles
-  for(const o of lv.obs)if(o.kind!=='car')drawObstacle(g,o);
-  for(const o of lv.obs)if(o.kind==='car')drawObstacle(g,o);
+  if(!GR){for(const o of lv.obs)if(o.kind!=='car')drawObstacle(g,o);
+  for(const o of lv.obs)if(o.kind==='car')drawObstacle(g,o);}
   // garage ceiling lights
   if(garage){g.save();g.globalCompositeOperation='lighter';for(let x=90;x<W;x+=200)for(let y=lv.start.y%200;y<H;y+=200)blot(g,x,y,120,'rgba(255,240,200,.10)');g.restore();}
+  if(GR){lv.ground=cleanCopy(cv);return;}
   lv.static=cleanCopy(cv);lv.sc=sc;
 }
 
@@ -589,6 +590,7 @@ const carUnlocked=c=>doneCount()>=c.unlock;
 if(!CAR[save.car]||!carUnlocked(CAR[save.car]))save.car='aurex';
 Snd.on=save.sound;
 
+//@@R3
 /* ================= game state ================= */
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 let vw=0,vh=0,dpr=1;
@@ -603,7 +605,7 @@ const $=id=>document.getElementById(id);
 function curCar(){return CAR[save.car];}
 function loadLevel(n){
   const car=curCar(),key=n+'|'+car.id;
-  if(key!==lvKey){lv=buildLevel(n,car);buildStatic(lv);lvKey=key;}
+  if(key!==lvKey){lv=buildLevel(n,car);if(R3){buildStatic(lv,{maxSc:.7});buildStatic(lv,{ground:true});R3.setLevel(lv);}else buildStatic(lv);lvKey=key;}
   resetRun();
 }
 function resetRun(){
@@ -614,7 +616,7 @@ function resetRun(){
 }
 
 function startLevel(n){
-  save.last=n;persist();loadLevel(n);mode='play';introT=0;mapView=false;
+  save.last=n;persist();loadLevel(n);mode='play';introT=0;mapView=false;if(R3)R3.resetCam();
   showOnly(null);$('hud').hidden=false;$('modal').hidden=true;
   $('hLvl').textContent='Уровень '+n;
   let nm=lv.name;if(lv.spot.req==='reverse')nm+=' · задним ходом';else if(lv.spot.req==='forward')nm+=' · передом';
@@ -625,7 +627,7 @@ function startLevel(n){
   if(lv.spot.req==='reverse')tip='Нужно заехать ЗАДНИМ ходом — машина должна смотреть наружу.';
   if(lv.spot.req==='forward')tip='Заезжайте ПЕРЕДОМ.';
   if(lv.movers.length)tip+=' На встречке движение — не выезжайте под машины!';
-  if(n===1)tip='Доедьте до жёлтого места и остановитесь в нём. Касание чего-либо — авария!';
+  if(n===1)tip='Доедьте до жёлтого места и остановитесь в нём. Касание чего-либо — авария!'+(R3?' Кнопка камеры (C) меняет вид.':'');
   showHint(tip,4.5);
 }
 let hintT=0;
@@ -744,6 +746,11 @@ function updateCamera(dt){
   if(mode==='menu'){cam.x=tx+Math.sin(tAll*.15)*lv.W*.04;}
 }
 function render(dt){
+  if(R3){R3.frame(dt,{rawDt:lastRaw,P,car:curCar(),mode,introT,mapView,shake,movers,hold,t:tAll,parts});
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,vw,vh);
+    if(mode==='play'||mode==='crash')drawMinimap();
+    if(mode==='crash'){ctx.fillStyle=`rgba(255,40,30,${.25*Math.max(0,1-crashT*1.5)})`;ctx.fillRect(0,0,vw,vh);}
+    return;}
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.fillStyle=lv.theme==='garage'?'#1d1f22':lv.theme==='street'?'#6a6862':'#3f6630';ctx.fillRect(0,0,vw,vh);
   updateCamera(dt);
@@ -798,7 +805,7 @@ function drawPointer(){const sp=lv.spot;const[x,y]=w2s(sp.x,sp.y);const m=56;
   ctx.beginPath();ctx.moveTo(18,0);ctx.lineTo(-10,-13);ctx.lineTo(-4,0);ctx.lineTo(-10,13);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
   ctx.save();ctx.fillStyle='#ffc629';ctx.font='700 11px Manrope,sans-serif';ctx.textAlign='center';ctx.fillText('P',ex-Math.cos(a)*24,ey-Math.sin(a)*24+4);ctx.restore();}
 function drawMinimap(){
-  const vp=viewParams();if(!vp.follow||mapView)return;
+  const vp=viewParams();if((!R3&&!vp.follow)||mapView)return;
   const mw=Math.min(170,vw*.32),mh=mw*lv.H/lv.W;if(mh>vh*.3)return;
   const x0=vw-mw-12-(window.__safeR||0),y0=64+(window.__safeT||0);
   ctx.save();ctx.globalAlpha=.9;ctx.fillStyle='rgba(0,0,0,.5)';rr(ctx,x0-4,y0-4,mw+8,mh+8,8);ctx.fill();
@@ -811,7 +818,10 @@ function drawMinimap(){
 /* ================= HUD & screens ================= */
 let hudCache={};
 function setT(id,v){if(hudCache[id]!==v){hudCache[id]=v;$(id).textContent=v;}}
-function updateHud(){setT('hTime',fmtTime(tPlay));setT('hSpd',String(Math.round(Math.abs(P.v)/20*3.6)));setT('hGear',P.gear);
+function sensLvl(d){return d<12?3:d<26?2:d<46?1:0;}
+function updateHud(){setT('sF',['','▲','▲▲','▲▲▲'][sensLvl(sensor.f)]);setT('sR',['','▼','▼▼','▼▼▼'][sensLvl(sensor.r)]);
+  {const a=$('sF'),b=$('sR');a.dataset.l=sensLvl(sensor.f);b.dataset.l=sensLvl(sensor.r);}
+setT('hTime',fmtTime(tPlay));setT('hSpd',String(Math.round(Math.abs(P.v)/20*3.6)));setT('hGear',P.gear);
   const g=$('hGear');const r=P.gear==='R';if(g.classList.contains('r')!==r)g.classList.toggle('r',r);}
 function showOnly(id){for(const s of['menu','levels','garage'])$(s).hidden=s!==id;}
 function goMenu(){mode='menu';$('hud').hidden=true;$('modal').hidden=true;showOnly('menu');refreshMenu();
@@ -837,7 +847,7 @@ function openGarage(){showOnly('garage');const g=$('cgrid');g.innerHTML='';const
   $('gSub').textContent=`Открыто ${CARS.filter(carUnlocked).length} из ${CARS.length}`;
   const mx={accel:400,maxV:360,steer:.72};
   for(const c of CARS){const ok=carUnlocked(c),sel=save.car===c.id;const d=document.createElement('div');d.className='cc'+(sel?' sel':'')+(ok?'':' lock');
-    d.appendChild(carPreview(c));
+    if(R3){const im=new Image();im.alt=c.brand+' '+c.model;im.src=R3.carImage(c);d.appendChild(im);}else d.appendChild(carPreview(c));
     const info=document.createElement('div');info.innerHTML=`<div class="nm"><small>${c.brand}</small><b>${c.model}</b></div>`;d.appendChild(info);
     const bars=document.createElement('div');bars.className='bars';
     const row=(n,v)=>`<span>${n}</span><div class="bar"><i style="width:${Math.round(clamp(v,0,1)*100)}%"></i></div>`;
@@ -868,7 +878,7 @@ function showWin(st,prevBest,newCars){const n=lv.n;
 function showPause(){if(mode!=='play')return;mode='pause';
   modal(`<h3>ПАУЗА</h3><p>Уровень ${lv.n} · ${lv.name}</p><div class="mrow"><button class="btn primary" id="mGo">Продолжить</button><button class="btn" id="mRetry">Заново</button><button class="btn" id="mMenu">Меню</button></div>`);
   $('mGo').onclick=()=>{$('modal').hidden=true;mode='play';};$('mRetry').onclick=()=>{retry();};$('mMenu').onclick=()=>goMenu();}
-function retry(){$('modal').hidden=true;resetRun();mode='play';introT=1.6;}
+function retry(){$('modal').hidden=true;resetRun();mode='play';introT=1.6;if(R3)R3.resetCam();}
 
 /* ================= input ================= */
 const KM={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'hand'};
@@ -879,6 +889,7 @@ window.addEventListener('keydown',e=>{Snd.init();const k=KM[e.code];
   if(e.code==='Enter'&&mode==='win'&&$('mNext')){e.preventDefault();$('mNext').click();return;}
   if(e.code==='Escape'){if(mode==='play')showPause();else if(mode==='pause'){$('modal').hidden=true;mode='play';}}
   if(e.code==='KeyM'&&mode==='play')mapView=!mapView;
+  if(e.code==='KeyC'&&mode==='play')camCycle();
 });
 window.addEventListener('keyup',e=>{const k=KM[e.code];if(k)input[k]=0;});
 window.addEventListener('blur',()=>{for(const k in input)input[k]=0;});
@@ -900,10 +911,13 @@ document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{Snd.click();g
 $('bPause').onclick=()=>{Snd.click();showPause();};
 $('bRestart').onclick=()=>{Snd.click();retry();};
 $('bMap').onclick=()=>{mapView=!mapView;};
+function camCycle(){if(!R3)return;showHint(R3.cycleCam(),1.4);}
+$('bCam').onclick=()=>{Snd.click();camCycle();};if(!R3)$('bCam').hidden=true;
 
 /* ================= loop ================= */
 let last=performance.now();
-function frame(t){const dt=Math.min(.033,(t-last)/1000);last=t;
+let lastRaw=.016;
+function frame(t){lastRaw=Math.min(.5,(t-last)/1000);const dt=Math.min(.033,(t-last)/1000);last=t;
   if(vw!==cv.clientWidth||vh!==cv.clientHeight)resize();
   if(lv){update(dt);render(dt);}
   requestAnimationFrame(frame);}
@@ -911,7 +925,7 @@ function boot(){resize();
   const cs=getComputedStyle(document.documentElement);void cs;
   goMenu();requestAnimationFrame(frame);
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{});}
-window.__PM={buildLevel,validate,prep,hits,distPt,CARS,CAR,TOTAL,levelType,get lv(){return lv;},get P(){return P;},get mode(){return mode;},input,startLevel,save:()=>save,collide};
+window.__PM={skip(){introT=9;},cam(){camCycle();},validate,prep,hits,distPt,CARS,CAR,TOTAL,levelType,get lv(){return lv;},get P(){return P;},get mode(){return mode;},input,startLevel,save:()=>save,collide};
 const H=window.claude&&window.claude.hot;
 if(H&&H.snapshot)try{H.snapshot(()=>({last:save.last}));}catch(e){}
 if(H&&H.ready)H.ready(boot);else boot();
