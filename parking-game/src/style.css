@@ -282,3 +282,52 @@ body:not(.manual) #gUp,body:not(.manual) #gDn{display:none}
 .rimrow>span{font-size:12px;color:var(--muted)}
 .rimrow .seg button{font-size:12px;padding:7px 9px}
 .sw6{grid-template-columns:repeat(6,1fr);max-width:260px}
+#actBtn{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));pointer-events:auto;background:var(--paint);color:var(--paint-ink);
+  font-family:var(--f-display);font-size:18px;padding:14px 22px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:pop .25s}
+#actBtn.busy{background:#2a2e35;color:var(--chalk)}
+.touch #actBtn{bottom:auto;top:calc(70px + env(safe-area-inset-top,0px))}
+.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs button{padding:8px 14px;border-radius:9px;font-weight:800;font-size:14px}
+.tabs button.on{background:var(--paint);color:var(--paint-ink)}
+@media (max-width:700px){#shTitle{display:none}}
+#chHud{position:absolute;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));background:var(--panel);border:1px solid var(--paint);border-radius:14px;padding:8px 16px;
+  display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;min-width:180px}
+#chHud b{font-family:var(--f-display);font-weight:400;font-size:14px;color:var(--paint)}
+#chHud span{font-family:var(--f-display);font-size:22px;font-variant-numeric:tabular-nums}
+#chHud span.big{font-size:44px;color:#fff}
+#chHud small{font-size:12px;color:var(--muted)}
+.touch #chHud{top:calc(56px + env(safe-area-inset-top,0px));padding:4px 12px}
+.chlist{display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto}
+.chrow{text-align:left;background:#1d2127;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.chrow b{font-size:15px}.chrow small{font-size:12px;color:var(--muted);line-height:1.4}.chrow i{font-style:normal;font-size:12px;color:var(--paint);font-weight:700}
+.chrow:hover{border-color:var(--paint)}
+#mapScreen{position:absolute;inset:0;background:#141917;display:flex;flex-direction:column}
+#mapCv{flex:1;width:100%;min-height:0;touch-action:none;cursor:crosshair}
+.mapbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:var(--panel-solid);border-top:1px solid var(--line)}
+.mapbar b{font-family:var(--f-display);font-weight:400;font-size:18px}.mapbar small{color:var(--muted);flex:1;min-width:160px}
+.mapbar .btn{padding:10px 14px;font-size:14px}
+
+/* compact portrait phone layout */
+@media (orientation:portrait) and (max-width:520px){
+  .hud-top{gap:5px}.hbtn{width:36px;height:36px;border-radius:10px}.hbtn svg{width:17px;height:17px}.hright{gap:5px;margin-left:auto}
+  .hlvl{display:none}.htime{height:36px;font-size:13px;padding:0 8px;margin-left:0}
+  #bHorn{display:none}
+  #steerBtns .tb{width:62px;height:62px}
+  .tright{display:grid;grid-template-columns:auto auto auto;align-items:end;gap:8px}
+  .tcol{grid-column:1/3;grid-row:1;flex-direction:row;justify-content:flex-end}
+  .tb.hb{grid-column:1;grid-row:2;width:50px;height:62px}
+  .tb.brk{grid-column:2;grid-row:2;width:70px;height:74px}
+  .tb.gas{grid-column:3;grid-row:1/3;width:58px;height:128px}
+  .tb.gear{width:42px;height:36px;font-size:18px}.gearlbl{width:40px;font-size:18px;padding:2px 0}
+  #swheel{width:124px;height:124px}
+  #carMenu{width:200px}
+  .touch #gauge{width:104px;height:104px;top:calc(52px + env(safe-area-inset-top,0px))}
+}
+.htime{white-space:nowrap}
+@media (orientation:portrait) and (max-width:370px){
+  #steerBtns .tb{width:52px;height:56px}#steerBtns{gap:6px}
+  .tright{gap:6px}.tb.hb{width:44px;height:56px}.tb.brk{width:60px;height:66px}.tb.gas{width:50px;height:116px}
+  .tb.gear{width:38px;height:32px;font-size:16px}.gearlbl{width:36px}
+  .hbtn{width:32px;height:32px}.hright{gap:4px}.htime{font-size:12px;padding:0 6px;height:32px}
+  #touch{padding-left:10px;padding-right:10px}
+}

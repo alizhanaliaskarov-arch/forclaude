@@ -6,19 +6,23 @@ const DIRS=[[1,0],[0,1],[-1,0],[0,-1]]; // E,S,W,N (x,z)
 const right=d=>[-d[1],d[0]];
 function gen(seed){
   const rng=mulberry32(seed||2024);
-  const W={NB,B,RW,SW,PITCH,E,LANE,blocks:[],buildings:[],trees:[],lamps:[],lots:[],obs:[],gaps:[],cross:[],tl:[],parked:[],benches:[],spots:[]};
+  const W={zones:[],signs:[],houses:[],NB,B,RW,SW,PITCH,E,LANE,blocks:[],buildings:[],trees:[],lamps:[],lots:[],obs:[],gaps:[],cross:[],tl:[],parked:[],benches:[],spots:[]};
   // block types: garage HQ near the centre, a few lots, parks, gas station, rest city
   const types={};const key=(i,j)=>i+','+j;
   types[key(2,2)]='hq';types[key(3,2)]='lot';types[key(1,4)]='lot';types[key(4,4)]='lot';types[key(4,1)]='lot';types[key(0,1)]='lot';
+  types[key(2,1)]='garage';types[key(1,2)]='wash';types[key(3,4)]='arena';
+  for(const[a,b_]of[[0,0],[1,0],[5,0],[5,5],[0,3],[5,2]])types[key(a,b_)]='res';
   types[key(2,3)]='park';types[key(5,3)]='park';types[key(0,5)]='park';types[key(3,0)]='gas';
   for(let i=0;i<NB;i++)for(let j=0;j<NB;j++){
     const x0=cN(i)+RW/2,z0=cN(j)+RW/2,x1=x0+B,z1=z0+B;
     const t=types[key(i,j)]||'city';const blk={i,j,x0,z0,x1,z1,t};W.blocks.push(blk);
     const cx=(x0+x1)/2,cz=(z0+z1)/2;const dc=Math.hypot(i-2.5,j-2.5);
     // driveway gap for paved blocks (on the side facing the nearest road)
-    if(t==='lot'||t==='hq'||t==='gas'){const side=t==='hq'?0:t==='lot'?(rng()<.5?1:3):(rng()*4|0);blk.gap=side;
+    if(PAVED.has(t)){const side=t==='hq'||t==='garage'||t==='wash'?0:t==='lot'||t==='arena'?(rng()<.5?1:3):(rng()*4|0);blk.gap=side;
       const g=side===0?{x0:cx-170,x1:cx+170,z0:z0,z1:z0+SW}:side===1?{x0:x1-SW,x1:x1,z0:cz-170,z1:cz+170}:side===2?{x0:cx-170,x1:cx+170,z0:z1-SW,z1:z1}:{x0:x0,x1:x0+SW,z0:cz-170,z1:cz+170};
-      W.gaps.push(g);blk.gapR=g;}
+      W.gaps.push(g);blk.gapR=g;
+      const sgx=side===0?cx+210:side===2?cx-210:side===1?x1+18:x0-18,sgz=side===1?cz+210:side===3?cz-210:side===0?z0-18:z1+18;
+      W.signs.push({x:sgx,z:sgz,kind:{lot:'P',hq:'dealer',gas:'gas',wash:'wash',garage:'garage',arena:'arena'}[t],a:[Math.PI/2,0,-Math.PI/2,Math.PI][side]});}
     if(t==='city'){
       // 2x2 or 1x2 or 1 building lots with small setbacks
       const inner={x0:x0+SW+20,z0:z0+SW+20,x1:x1-SW-20,z1:z1-SW-20};const iw=inner.x1-inner.x0,ih=inner.z1-inner.z0;
@@ -42,7 +46,7 @@ function gen(seed){
         const hz=lot.z1-300,bw=B-2*SW-120;
         W.buildings.push({x:cx,z:(hz+lot.z1)/2,w:bw,d:lot.z1-hz,h:300,style:9,hq:true,door:{x:cx,z:hz,w:260}});
         W.obs.push(box('bld',cx,(hz+lot.z1)/2,bw,lot.z1-hz));
-        W.hq={x:cx,z:hz-90,r:110,spawn:{x:cx,z:hz-260,a:-Math.PI/2}};
+        W.hq={x:cx,z:hz-90,r:110,spawn:{x:cx,z:hz-260,a:-Math.PI/2}};W.zones.push({kind:'dealer',x:cx,z:hz-90,r:110});
         for(let k=-3;k<=3;k++)if(Math.abs(k)>1)lot.stalls.push({x:cx+k*sw*1.5,z:hz-sl/2-40,a:Math.PI/2,l:sl,w:sw,show:true});
       }else{
         const nx=Math.floor((lot.x1-lot.x0-420)/sw),ox=lot.x0+210+((lot.x1-lot.x0-420)-nx*sw)/2;
@@ -56,11 +60,27 @@ function gen(seed){
           W.obs.push(box('car',st.x,st.z,sp.L,sp.W,st.a+(rng()<.5?0:Math.PI)));W.obs[W.obs.length-1].spec=sp;}
         else W.spots.push(st);}
     }else if(t==='gas'){
-      W.gas={x:cx,z:cz,w:520,d:300};
+      W.gas={x:cx,z:cz,w:520,d:300};W.zones.push({kind:'gas',x:cx,z:cz,r:230});
       for(let k=-1;k<=1;k+=2)for(let m=-1;m<=1;m++){W.obs.push(box('pump',cx+m*150,cz+k*70,30,16));}
       W.buildings.push({x:cx,z:z1-SW-150,w:420,d:180,h:120,style:8});W.obs.push(box('bld',cx,z1-SW-150,420,180));
       for(const[px,pz]of[[cx-240,cz-140],[cx+240,cz-140],[cx-240,cz+140],[cx+240,cz+140]])W.obs.push(circ('post',px,pz,6));
     }
+    else if(t==='wash'){ // drive-in wash bay facing the street (side 0)
+      const bz0=z0+SW+60,bz1=bz0+460,bw=180;W.wash={x:cx,z:(bz0+bz1)/2,z0:bz0,z1:bz1,w:bw};
+      W.obs.push(box('bld',cx-bw/2-14,(bz0+bz1)/2,28,bz1-bz0),box('bld',cx+bw/2+14,(bz0+bz1)/2,28,bz1-bz0),box('bld',cx,bz1+14,bw+56,28));
+      W.zones.push({kind:'wash',x:cx,z:bz0+260,r:80});
+      W.buildings.push({x:cx+bw/2+200,z:bz1-120,w:240,d:180,h:110,style:8});W.obs.push(box('bld',cx+bw/2+200,bz1-120,240,180));
+    }else if(t==='garage'){ // the player's garage: three roller doors
+      const gz=z1-SW-280,gw=760;W.garageB={x:cx,z:(gz+z1-SW)/2,w:gw,d:z1-SW-gz,h:170,door:gz};W.obs.push(box('bld',cx,(gz+z1-SW)/2,gw,z1-SW-gz));
+      W.zones.push({kind:'garage',x:cx,z:gz-100,r:110});W.garageSpawn={x:cx,z:gz-260,a:-Math.PI/2};
+    }else if(t==='res'){ // detached houses with gardens
+      for(let a=0;a<3;a++)for(let b2=0;b2<3;b2++){const hx=x0+SW+150+a*(B-2*SW-300)/2,hz=z0+SW+150+b2*(B-2*SW-300)/2;const w=200+rng()*60,d=160+rng()*40,h=110+rng()*60;
+        W.houses.push({x:hx,z:hz,w,d,h,c:rng()*5|0,r:rng()*4|0,rot:rng()<.5});W.obs.push(box('bld',hx,hz,w,d));
+        const tx=hx+(rng()<.5?-1:1)*(w/2+50),tz=hz+(rng()-.5)*60;W.trees.push({x:tx,z:tz,r:24});W.obs.push(circ('tree',tx,tz,7));}
+    }else if(t==='arena'){W.arena={x0:x0+SW+20,z0:z0+SW+20,x1:x1-SW-20,z1:z1-SW-20,cx,cz};W.zones.push({kind:'arena',x:x0+SW+120,z:cz,r:90});}
+    // speed-limit signs on the right-hand sidewalk of every road segment
+    if(rng()<.55){const side=rng()*4|0;const px=side===0?x0+260:side===2?x1-260:side===1?x1-SW+20:x0+SW-20,pz=side===1?z0+260:side===3?z1-260:side===0?z0+SW-20:z1-SW+20;
+      W.signs.push({x:px,z:pz,kind:rng()<.5?'s40':'s60',a:[Math.PI/2,0,-Math.PI/2,Math.PI][side]});}
     // street lamps & sidewalk trees around every block
     const per=[[x0,z0,x1,z0,0],[x1,z0,x1,z1,1],[x1,z1,x0,z1,2],[x0,z1,x0,z0,3]];
     for(const[a,b_,c,d,side]of per){const len=Math.hypot(c-a,d-b_);const ux=(c-a)/len,uz=(d-b_)/len;const n=right([ux,uz]);
@@ -85,6 +105,7 @@ function gen(seed){
   W.obsNear=(x,z)=>{const i=Math.floor((x+100)/GC),j=Math.floor((z+100)/GC);const out=new Set();for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=grid.get((i+a)*gn+(j+b));if(l)for(const o of l)out.add(o);}return out;};
   return W;}
 function inRect(r,x,z,m){m=m||0;return x>=r.x0-m&&x<=r.x1+m&&z>=r.z0-m&&z<=r.z1+m;}
+const PAVED=new Set(['lot','hq','gas','wash','garage','arena']);
 function groundAt(W,x,z){ // units
   const fx=(x-RW/2)/PITCH,fz=(z-RW/2)/PITCH;const i=Math.floor(fx),j=Math.floor(fz);
   if(i<0||j<0||i>=NB||j>=NB)return 0;
@@ -93,7 +114,7 @@ function groundAt(W,x,z){ // units
   if(blk.gapR&&inRect(blk.gapR,x,z))return 0;
   const edge=Math.min(lx,lz,B-lx,B-lz);
   if(edge<SW)return CURB;
-  if(blk.t==='lot'||blk.t==='hq'||blk.t==='gas')return 0;
+  if(PAVED.has(blk.t))return 0;
   return CURB;}
 
 /* ---------- traffic ---------- */

@@ -16,10 +16,12 @@
       </div>
     </div>
     <div id="carMenu" hidden>
-      <button data-act="doors">Двери</button><button data-act="hood">Капот</button><button data-act="trunk">Багажник</button><button data-act="hazard">Аварийка</button>
+      <button data-act="doors">Двери</button><button data-act="hood">Капот</button><button data-act="trunk">Багажник</button><button data-act="hazard">Аварийка</button><button data-act="horn">Гудок</button>
     </div>
     <div id="hint" hidden></div>
     <div id="drift" hidden></div>
+    <button id="actBtn" hidden></button>
+    <div id="chHud" hidden></div>
     <canvas id="gauge" aria-label="Спидометр и тахометр"></canvas>
     <div class="gauge" id="gauge2d"><b id="hSpd">0</b><span>км/ч</span><i id="hGear">D</i><span class="hp" id="hHp"><em id="hHpT">100%</em></span><span class="sens"><em id="sF" data-l="0"></em><em id="sR" data-l="0"></em></span></div>
     <div id="keys" hidden><kbd>↑</kbd> газ &nbsp;<kbd>↓</kbd> тормоз / назад &nbsp;<kbd>←</kbd><kbd>→</kbd> руль &nbsp;<kbd>Пробел</kbd> ручник<br><kbd>E</kbd>/<kbd>Q</kbd> передача (механика) &nbsp;<kbd>C</kbd> камера &nbsp;<kbd>L</kbd> фары &nbsp;<kbd>H</kbd> гудок &nbsp;<kbd>M</kbd> карта &nbsp;<kbd>R</kbd> на колёса &nbsp;<kbd>Esc</kbd> пауза</div>
@@ -49,15 +51,16 @@
   <section id="menu" class="screen">
     <div class="wrap">
       <div class="brand">
-        <div class="eyebrow">Открытый город · 120 уровней · 13 машин</div>
+        <div class="eyebrow">Открытый город · испытания · 120 уровней · 13 машин</div>
         <h1 class="title">Мастер <em>парковки</em></h1>
         <div class="stripe"></div>
-        <p class="lede">Катайтесь по городу с трафиком и светофорами, зарабатывайте на парковочных заданиях, покупайте и тюнингуйте машины. В режиме «Парковка» любое касание — авария.</p>
+        <p class="lede">Город с трафиком, сменой дня и ночи и погодой. Зарабатывайте на парковках и испытаниях, заправляйтесь, мойте машину, покупайте и тюнингуйте автомобили. В режиме «Парковка» любое касание — авария.</p>
         <div class="stat-row" id="mStats"></div>
         <div class="mbtns">
           <button class="btn primary" id="bFree">Свободная езда <small>город · трафик</small></button>
           <button class="btn" id="bPlay">Парковка <small id="bPlaySub">уровень 1</small></button>
           <button class="btn" id="bLevels">Уровни <small id="bLevelsSub">0 / 120</small></button>
+          <button class="btn" id="bChal">Испытания <small>змейка · дрифт · гонка</small></button>
           <button class="btn" id="bGarage">Гараж и автосалон <small id="bGarageSub"></small></button>
           <button class="btn" id="bSettings">Настройки <small>управление · графика · погода</small></button>
         </div>
@@ -90,7 +93,7 @@
   </section>
 
   <section id="shop" hidden>
-    <div class="shop-top"><button class="back" id="shBack" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Автопарк</h2><div class="coins" id="shCoins"></div></div>
+    <div class="shop-top"><button class="back" id="shBack" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="shTitle">Гараж</h2><div class="tabs" id="shTabs"><button data-tab="garage">Гараж</button><button data-tab="dealer">Автосалон</button></div><div class="coins" id="shCoins"></div></div>
     <div class="shop-list" id="shList"></div>
     <div class="shop-panel" id="shPanel"></div>
   </section>
@@ -103,6 +106,11 @@
       </div>
       <div class="setlist" id="setList"></div>
     </div>
+  </section>
+
+  <section id="mapScreen" hidden>
+    <canvas id="mapCv" aria-label="Карта города: нажмите на место, чтобы проложить маршрут"></canvas>
+    <div class="mapbar"><b>Карта города</b><small>Нажмите на место — GPS проложит маршрут</small><button class="btn" id="mapJob">Маршрут к заданию</button><button class="btn" id="mapClear">Сбросить маршрут</button><button class="btn primary" id="mapClose">Закрыть</button></div>
   </section>
 
   <div id="modal" hidden><div class="mcard" id="mcard"></div></div>

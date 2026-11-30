@@ -69,7 +69,7 @@ $('bLights').onclick=cycleLights;
 $('bHorn').addEventListener('pointerdown',e=>{e.preventDefault();Snd.init();Snd.horn();});
 $('bCar').onclick=()=>{Snd.click();const m=$('carMenu');m.hidden=!m.hidden;syncCarMenu();};
 function syncCarMenu(){$('carMenu').querySelectorAll('button').forEach(b=>b.classList.toggle('on',!!carState[b.dataset.act]));}
-$('carMenu').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.act;
+$('carMenu').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.act;if(k==='horn'){Snd.init();Snd.horn();return;}
   if(k!=='hazard'&&VEH&&Math.abs(VEH.speed())>1){showHint('Остановитесь, чтобы открыть.',1.5,true);return;}
   carState[k]=!carState[k];Snd.click();syncCarMenu();});
 /* ---------- settings screen ---------- */
@@ -91,3 +91,4 @@ $('setBack').onclick=()=>{Snd.click();$('settings').hidden=true;if(setFrom==='pa
 $('bSettings').onclick=()=>{Snd.init();Snd.click();openSettings('menu');};
 document.body.classList.toggle('r3',!!R3);
 applySettings();
+let rotTipShown=false;function rotateTip(){if(rotTipShown||!document.body.classList.contains('touch'))return;if(window.innerHeight>window.innerWidth*1.1){rotTipShown=true;showHint('Совет: поверните телефон горизонтально — так удобнее рулить.',4);}}

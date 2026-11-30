@@ -848,7 +848,7 @@ function updateHud(){setT('sF',['','▲','▲▲','▲▲▲'][sensLvl(sensor.f)
 setT('hTime',fmtTime(tPlay));setT('hSpd',String(Math.round(Math.abs(P.v)/20*3.6)));setT('hGear',P.gear==='R'?'R':VEH?String(gearOf(Math.abs(P.v)/20)):P.gear);
   const g=$('hGear');const r=P.gear==='R';if(g.classList.contains('r')!==r)g.classList.toggle('r',r);}
 function showOnly(id){for(const s of['menu','levels','garage','settings'])$(s).hidden=s!==id;}
-function goMenu(){document.body.classList.remove('free');$('shop').hidden=true;if(!lv){lvKey='';}
+function goMenu(){document.body.classList.remove('free');if(typeof CH!=='undefined'&&CH){CH=null;endChallengeObjects();}$('chHud').hidden=true;$('mapScreen').hidden=true;$('actBtn').hidden=true;$('shop').hidden=true;if(!lv){lvKey='';}
   mode='menu';$('hud').hidden=true;$('modal').hidden=true;showOnly('menu');refreshMenu();
   if(!lv){loadLevel(Math.min(save.last||1,maxOpen()));}if(R3)R3.resetCam();}
 function refreshMenu(){const n=Math.min(save.last||1,maxOpen());const nxt=save.stars[n]>0&&n<TOTAL&&n+1<=maxOpen()?n+1:n;
@@ -902,8 +902,8 @@ function showWin(st,prevBest,newCars){const n=lv.n;
   setTimeout(()=>{const b=$('mNext')||$('mRetry');if(b)b.focus();},50);}
 function showPause(force){if(force&&mode==='pause')mode=pausedFree?'free':'play';
   if(mode==='free'){mode='pause';pausedFree=true;
-    modal(`<h3>ПАУЗА</h3><p>Свободная езда · на счету ${fmtMoney(save.coins)}</p><div class="mrow"><button class="btn primary" id="mGo">Продолжить</button><button class="btn" id="mHq">В «Автопарк»</button><button class="btn" id="mSet">Настройки</button><button class="btn" id="mMenu">Меню</button></div>`);$('mSet').onclick=()=>openSettings('pause');
-    $('mGo').onclick=()=>{$('modal').hidden=true;mode='free';};$('mHq').onclick=()=>{$('modal').hidden=true;const sp=FW.hq.spawn;VEH.place(sp.x/20,sp.z/20,sp.a);syncP();mode='free';R3.resetCam();};$('mMenu').onclick=()=>goMenu();return;}
+    modal(`<h3>ПАУЗА</h3><p>Свободная езда · на счету ${fmtMoney(save.coins)}</p><div class="mrow"><button class="btn primary" id="mGo">Продолжить</button><button class="btn" id="mHq">В гараж</button><button class="btn" id="mCh">Испытания</button><button class="btn" id="mSet">Настройки</button><button class="btn" id="mMenu">Меню</button></div>`);$('mSet').onclick=()=>openSettings('pause');
+    $('mGo').onclick=()=>{$('modal').hidden=true;mode='free';};$('mCh').onclick=()=>{Snd.click();openChallenges('pause');};$('mHq').onclick=()=>{$('modal').hidden=true;CH=null;endChallengeObjects();$('chHud').hidden=true;const sp=FW.garageSpawn||FW.hq.spawn;VEH.place(sp.x/20,sp.z/20,sp.a);syncP();mode='free';R3.resetCam();};$('mMenu').onclick=()=>goMenu();return;}
   if(mode!=='play')return;mode='pause';pausedFree=false;
   modal(`<h3>ПАУЗА</h3><p>Уровень ${lv.n} · ${lv.name}</p><div class="mrow"><button class="btn primary" id="mGo">Продолжить</button><button class="btn" id="mRetry">Заново</button><button class="btn" id="mSet">Настройки</button><button class="btn" id="mMenu">Меню</button></div>`);
   $('mGo').onclick=()=>{$('modal').hidden=true;mode='play';};$('mRetry').onclick=()=>{retry();};$('mMenu').onclick=()=>goMenu();$('mSet').onclick=()=>openSettings('pause');}
@@ -921,7 +921,7 @@ window.addEventListener('keydown',e=>{Snd.init();const k=KM[e.code];
   if((e.code==='Enter'||e.code==='Space')&&mode==='crash'&&!$('modal').hidden){e.preventDefault();retry();return;}
   if(e.code==='Enter'&&mode==='win'&&$('mNext')){e.preventDefault();$('mNext').click();return;}
   if(e.code==='Escape'){if(mode==='play')showPause();else if(mode==='pause'){$('modal').hidden=true;mode='play';}}
-  if(e.code==='KeyM'&&(mode==='play'||mode==='free'))mapView=!mapView;
+  if(e.code==='KeyM'){if(mode==='free'){openMap();return;}if(mode==='map'){closeMap();return;}if(mode==='play')mapView=!mapView;}
   if(e.code==='KeyC'&&(mode==='play'||mode==='free'))camCycle();
 });
 window.addEventListener('keyup',e=>{const k=KM[e.code];if(k)input[k]=0;});
@@ -939,12 +939,13 @@ window.addEventListener('touchstart',()=>setTouch(true),{once:true,passive:true}
 $('bPlay').onclick=()=>{Snd.init();Snd.click();startLevel(+$('bPlay').dataset.n||1);};
 $('bLevels').onclick=()=>{Snd.init();Snd.click();openLevels();};
 $('bGarage').onclick=()=>{Snd.init();Snd.click();if(R3)openShop('menu');else openGarage();};
-$('bFree').onclick=()=>{Snd.init();Snd.click();startFree();};if(!R3)$('bFree').hidden=true;
+$('bFree').onclick=()=>{Snd.init();Snd.click();startFree();};
+$('bChal').onclick=()=>{Snd.init();Snd.click();startFree();openChallenges('menu');};if(!R3)$('bChal').hidden=true;if(!R3)$('bFree').hidden=true;
 $('bSound').onclick=()=>{Snd.init();save.sound=!save.sound;Snd.setOn(save.sound);persist();refreshMenu();};
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{Snd.click();goMenu();});
 $('bPause').onclick=()=>{Snd.click();showPause();};
 $('bRestart').onclick=()=>{Snd.click();if(mode==='free')respawnHere();else retry();};
-$('bMap').onclick=()=>{mapView=!mapView;};
+$('bMap').onclick=()=>{Snd.click();if(mode==='free')openMap();else mapView=!mapView;};
 function camCycle(){if(!R3)return;showHint(R3.cycleCam(),1.4);}
 $('bCam').onclick=()=>{Snd.click();camCycle();};if(!R3)$('bCam').hidden=true;
 
@@ -960,7 +961,7 @@ function boot(){resize();
   const cs=getComputedStyle(document.documentElement);void cs;
   goMenu();requestAnimationFrame(frame);
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{});}
-window.__PM={R3,get job(){return job;},get veh(){return VEH;},get fw(){return FW;},get trf(){return TRF;},skip(){introT=9;},cam(){camCycle();},validate,prep,hits,distPt,CARS,CAR,TOTAL,levelType,get lv(){return lv;},get P(){return P;},get mode(){return mode;},input,startLevel,save:()=>save,collide};
+window.__PM={tick(n,dt){for(let i=0;i<n;i++)update(dt||1/60);},get ch(){return CH;},R3,get job(){return job;},get veh(){return VEH;},get fw(){return FW;},get trf(){return TRF;},skip(){introT=9;},cam(){camCycle();},validate,prep,hits,distPt,CARS,CAR,TOTAL,levelType,get lv(){return lv;},get P(){return P;},get mode(){return mode;},input,startLevel,save:()=>save,collide};
 const H=window.claude&&window.claude.hot;
 if(H&&H.snapshot)try{H.snapshot(()=>({last:save.last}));}catch(e){}
 if(H&&H.ready)H.ready(boot);else boot();
