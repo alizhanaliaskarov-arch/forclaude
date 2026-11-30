@@ -563,8 +563,11 @@ const Snd={ctx:null,on:true,
     this.o1.frequency.value=40;this.o2.frequency.value=20;this.o1.start();this.o2.start();
     const len=c.sampleRate*1;this.nb=c.createBuffer(1,len,c.sampleRate);const d=this.nb.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;},
   setOn(v){this.on=v;if(this.m)this.m.gain.value=v?.55:0;},
-  engine(v,thr,active){if(!this.ctx)return;const t=this.ctx.currentTime,f=36+Math.abs(v)*.28+thr*16;
-    this.o1.frequency.setTargetAtTime(f,t,.06);this.o2.frequency.setTargetAtTime(f*.5,t,.06);this.f.frequency.setTargetAtTime(260+thr*260+Math.abs(v),t,.08);
+  engine(v,thr,active){if(!this.ctx)return;const t=this.ctx.currentTime;
+    // virtual gearbox: rpm climbs within a gear and drops on upshift
+    const ms=Math.abs(v)/20,G=[0,9,17,26,36,48,70];let g=1;while(g<G.length-1&&ms>G[g])g++;const lo=G[g-1],hi=G[g];
+    const fr=clamp((ms-lo)/(hi-lo),0,1.15),base=g===1?900:2600;const rpm=base+fr*(5600-base)+thr*400;this.rpm=rpm;const f=rpm/60*1.1;
+    this.o1.frequency.setTargetAtTime(f,t,.05);this.o2.frequency.setTargetAtTime(f*.5,t,.05);this.f.frequency.setTargetAtTime(240+thr*420+rpm*.08,t,.08);
     this.eg.gain.setTargetAtTime(active?.07+thr*.05:0,t,.1);},
   beep(f,d,vol){if(!this.ctx)return;const c=this.ctx,t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.12,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(this.m);o.start(t);o.stop(t+d+.02);},
@@ -594,7 +597,7 @@ let save=loadSave();
 const doneCount=()=>Object.keys(save.stars).filter(k=>save.stars[k]>0).length;
 const starSum=()=>Object.values(save.stars).reduce((a,b)=>a+b,0);
 const maxOpen=()=>{let m=1;for(let i=1;i<=TOTAL;i++)if(save.stars[i]>0)m=Math.max(m,i+1);return Math.min(TOTAL,m);};
-const carUnlocked=c=>!!save.owned[c.id];
+const carUnlocked=c=>!!save.owned[c.id]||(!window.THREE&&doneCount()>=c.unlock);
 if(!CAR[save.car]||!carUnlocked(CAR[save.car]))save.car='aurex';
 Snd.on=save.sound;
 
@@ -835,10 +838,11 @@ function drawMinimap(){
 /* ================= HUD & screens ================= */
 let hudCache={};
 function setT(id,v){if(hudCache[id]!==v){hudCache[id]=v;$(id).textContent=v;}}
+function gearOf(ms){const G=[0,9,17,26,36,48,70];let g=1;while(g<G.length-1&&ms>G[g])g++;return g;}
 function sensLvl(d){return d<12?3:d<26?2:d<46?1:0;}
 function updateHud(){setT('sF',['','▲','▲▲','▲▲▲'][sensLvl(sensor.f)]);setT('sR',['','▼','▼▼','▼▼▼'][sensLvl(sensor.r)]);
   {const a=$('sF'),b=$('sR');a.dataset.l=sensLvl(sensor.f);b.dataset.l=sensLvl(sensor.r);}
-setT('hTime',fmtTime(tPlay));setT('hSpd',String(Math.round(Math.abs(P.v)/20*3.6)));setT('hGear',P.gear);
+setT('hTime',fmtTime(tPlay));setT('hSpd',String(Math.round(Math.abs(P.v)/20*3.6)));setT('hGear',P.gear==='R'?'R':VEH?String(gearOf(Math.abs(P.v)/20)):P.gear);
   const g=$('hGear');const r=P.gear==='R';if(g.classList.contains('r')!==r)g.classList.toggle('r',r);}
 function showOnly(id){for(const s of['menu','levels','garage'])$(s).hidden=s!==id;}
 function goMenu(){document.body.classList.remove('free');$('shop').hidden=true;if(!lv){lvKey='';}

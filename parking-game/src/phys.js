@@ -45,7 +45,7 @@ class Vehicle{
     const vLongCar=this.vel.dot(fw),sp=Math.abs(vLongCar);
     // steering
     const sIn=(inp.right?1:0)-(inp.left?1:0);const lim=this.maxSteer/(1+sp*sp/420);
-    const rate=sIn?2.2:3;this.steer+=clamp(sIn*lim-this.steer,-rate*dt,rate*dt);
+    const tgt=inp.steerTo!==undefined?clamp(inp.steerTo,-lim,lim):sIn*lim;const rate=(sIn||inp.steerTo!==undefined)?2.4:3;this.steer+=clamp(tgt-this.steer,-rate*dt,rate*dt);
     // gear / throttle logic
     let thr=0,brk=0;this.braking=false;
     if(inp.up&&!inp.down){if(vLongCar<-.6){brk=1;}else{thr=1;this.gear='D';}}

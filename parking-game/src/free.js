@@ -11,7 +11,7 @@ function syncP(){P.x=VEH.pos.x*20;P.y=VEH.pos.z*20;P.a=VEH.yaw;P.v=VEH.speed()*2
 const flatGround=()=>0;
 
 /* ---------- open world ---------- */
-let FW=null,TRF=null,job=null,jobHold=0,hqLatch=true,radarCv=null,dmgFlash=0,odo=0;
+let drift=0,driftCalm=0,FW=null,TRF=null,job=null,jobHold=0,hqLatch=true,radarCv=null,dmgFlash=0,odo=0;
 function ensureWorld(){if(FW)return;FW=WORLD.gen(2024);}
 function startFree(){
   if(!R3||!PHYS){showHint('Свободная езда работает только с 3D-графикой.',3,true);return;}
@@ -36,7 +36,7 @@ function onImpact(h){const sp=h.speed;if(sp<1.2)return;
   const dx=h.x-P.x,dy=h.y-P.y,ca=Math.cos(P.a),sa=Math.sin(P.a);const lx=dx*ca+dy*sa,lz=-dx*sa+dy*ca;
   const dlx=h.nx*ca+h.ny*sa,dlz=-h.nx*sa+h.ny*ca;R3.deform(lx,lz,dlx,dlz,Math.min(9,(sp-2.2)*1.5));
   if(sp>4.5&&Math.abs(lx)>c.L*.32)R3.breakLights(lx>0);
-  Snd.crash(Math.min(1,sp/12));shake=Math.min(.6,sp*.05);dmgFlash=.5;
+  Snd.crash(Math.min(1,sp/12));shake=Math.min(.6,sp*.05);dmgFlash=.5;if(drift>0){drift=0;showDrift(0,'Дрифт сорван!');}
   if(navigator.vibrate)try{navigator.vibrate(Math.min(200,sp*15));}catch(e){}
   for(let i=0;i<Math.min(30,sp*3);i++){const a=Math.random()*TAU,s=60+Math.random()*200;parts.push({x:h.x,y:h.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.3+Math.random()*.5});}}
 function updateFree(dt){
@@ -61,6 +61,10 @@ function updateFree(dt){
   {let sl=0;for(const w of VEH.wheels)if(w.contact)sl=Math.max(sl,w.slip);Snd.screech(VEH.vel.length()>3?clamp((sl-.35)*2,0,1):0);}
   Snd.engine(P.v,input.up||input.down?1:0,true);
   dmgFlash=Math.max(0,dmgFlash-dt);
+  // drift scoring: sliding sideways at speed
+  {const f=VEH.fwd(new THREE.Vector3());const vx=VEH.vel.x,vz=VEH.vel.z,sp=Math.hypot(vx,vz);let beta=0;if(sp>1)beta=Math.acos(clamp((vx*f.x+vz*f.z)/sp,-1,1));
+    if(sp>7&&beta>.28&&beta<1.9&&VEH.grounded>=3){drift+=sp*Math.min(beta,1.2)*dt*12;driftCalm=0;showDrift(drift);}
+    else if(drift>0){driftCalm+=dt;if(driftCalm>.7){const pay=Math.round(drift/25);if(pay>0){save.coins+=pay;persist();showDrift(drift,'+'+fmtMoney(pay)+' за дрифт');}else showDrift(0);drift=0;}}}
   updateHud();updateFreeHud();
 }
 function respawnHere(){VEH.place(VEH.pos.x,VEH.pos.z,VEH.yaw);VEH.flipT=0;}
@@ -130,3 +134,8 @@ function renderShop(){const id=shopSel,c=CAR[id],own=!!save.owned[id],u=carUp(id
   if(q('#shGo'))q('#shGo').onclick=()=>{Snd.click();save.car=id;persist();if(shopFrom==='free')closeShop();else{$('shop').hidden=true;startFree();}};
 }
 $('shBack').onclick=()=>{Snd.click();closeShop();};
+
+let driftT=null;
+function showDrift(v,msg){const el=$('drift');if(!el)return;clearTimeout(driftT);
+  if(v<=0&&!msg){el.hidden=true;return;}el.hidden=false;el.innerHTML=msg?`<b>${Math.round(v)}</b><small>${msg}</small>`:`<b>${Math.round(v)}</b><small>ДРИФТ</small>`;el.classList.toggle('done',!!msg);
+  if(msg)driftT=setTimeout(()=>{el.hidden=true;},1800);}
