@@ -50,7 +50,7 @@ const PAINTS=['#e9ecef','#1b1d21','#a9afb7','#5b6169','#1f3a5f','#8e1b1b','#c9b4
 const CAN_FILTER=(()=>{try{const c=document.createElement('canvas').getContext('2d');return typeof c.filter==='string'&&c.filter==='none';}catch(e){return false;}})();
 const SUN=[-.55,-.83]; // light comes from the upper-left of the world
 const SHADOWS={};
-function cleanCopy(cv){const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;c.getContext('2d').drawImage(cv,0,0);return c;}
+function cleanCopy(cv){const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const g=c.getContext('2d');if(!g)return cv;g.drawImage(cv,0,0);cv.width=cv.height=0;return c;}
 function shadowSprite(L,W,b){const k=L+'|'+W+'|'+b.rf+'|'+b.rr;if(SHADOWS[k])return SHADOWS[k];
   const P=14,S=4,c=document.createElement('canvas');c.width=Math.ceil((L+2*P)*S);c.height=Math.ceil((W+2*P)*S);const g=c.getContext('2d');g.scale(S,S);g.translate(P+L/2,P+W/2);
   const r=[b.rr*W,b.rf*W,b.rf*W,b.rr*W];
@@ -471,9 +471,12 @@ function drawArrow(g,m){g.save();g.translate(m.x,m.y);g.rotate(m.a);const s=m.s;
   g.beginPath();g.moveTo(s,0);g.lineTo(s*.1,-s*.55);g.lineTo(s*.1,-s*.22);g.lineTo(-s,-s*.22);g.lineTo(-s,s*.22);g.lineTo(s*.1,s*.22);g.lineTo(s*.1,s*.55);g.closePath();g.fill();g.restore();}
 function blot(g,x,y,r,c){const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,c);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();}
 
+const IS_MOB=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+// iOS Safari keeps canvas memory until a canvas is shrunk, and caps the total: release old level canvases explicitly
+function freeLevelCanvases(l){if(!l)return;for(const k of['static','ground'])if(l[k]&&l[k].width){l[k].width=l[k].height=0;}}
 function buildStatic(lv,opt){opt=opt||{};
   const T=textures();const pad=lv.pad=170;const tw=lv.W+pad*2,th=lv.H+pad*2;
-  const sc=opt.ground?Math.min(3,4090/tw,4090/th):Math.min(opt.maxSc||3.2,Math.sqrt(12e6/(tw*th)),4090/tw,4090/th);SPX=sc;const GR=!!opt.ground;
+  const MAXD=IS_MOB?2048:4090,MAXP=IS_MOB?3.5e6:12e6;const sc=opt.ground?Math.min(IS_MOB?1.6:3,MAXD/tw,MAXD/th):Math.min(opt.maxSc||3.2,Math.sqrt(MAXP/(tw*th)),MAXD/tw,MAXD/th);SPX=sc;const GR=!!opt.ground;
   const cv=document.createElement('canvas');cv.width=Math.ceil(tw*sc);cv.height=Math.ceil(th*sc);
   const g=cv.getContext('2d');g.setTransform(sc,0,0,sc,pad*sc,pad*sc);
   const rng=mulberry32(lv.n*31+5);
@@ -618,7 +621,7 @@ const $=id=>document.getElementById(id);
 function curCar(){const b=CAR[save.car];const col=save.paint[save.car],rim=save.rims&&save.rims[save.car];return col||rim?Object.assign({},b,col?{color:col}:{},rim?{rim}:{}):b;}
 function loadLevel(n){
   const car=curCar(),key=n+'|'+car.id;
-  if(key!==lvKey){lv=buildLevel(n,car);if(R3){buildStatic(lv,{maxSc:.7});buildStatic(lv,{ground:true});R3.setLevel(lv);}else buildStatic(lv);lvKey=key;}
+  if(key!==lvKey){freeLevelCanvases(lv);lv=buildLevel(n,car);if(R3){buildStatic(lv,{maxSc:.7});buildStatic(lv,{ground:true});R3.setLevel(lv);}else buildStatic(lv);lvKey=key;}
   resetRun();
 }
 function resetRun(){
@@ -953,10 +956,19 @@ $('bCam').onclick=()=>{Snd.click();camCycle();};if(!R3)$('bCam').hidden=true;
 /* ================= loop ================= */
 let last=performance.now();
 let lastRaw=.016;
-function frame(t){lastRaw=Math.min(.5,(t-last)/1000);const dt=Math.min(.033,(t-last)/1000);last=t;
-  if(vw!==cv.clientWidth||vh!==cv.clientHeight)resize();
-  if(lv||FW){update(dt);render(dt);}
-  requestAnimationFrame(frame);}
+let errN=0;
+function showErr(msg,btn){let d=document.getElementById('errBox');if(!d){d=document.createElement('div');d.id='errBox';
+    d.style.cssText='position:fixed;left:10px;right:10px;bottom:10px;z-index:9999;background:rgba(150,24,24,.95);color:#fff;font:13px/1.4 system-ui,sans-serif;padding:10px 12px;border-radius:10px;white-space:pre-wrap;max-height:40vh;overflow:auto';document.body.appendChild(d);}
+  d.textContent=msg+'\n';const b=document.createElement('button');b.textContent=btn?btn[0]:'Скрыть';b.style.cssText='margin-top:8px;padding:8px 14px;border:0;border-radius:8px;font-weight:700;background:#fff;color:#900';
+  b.onclick=()=>{if(btn)btn[1]();d.remove();};d.appendChild(b);}
+window.addEventListener('error',e=>{if(e&&e.message&&errN++<5)showErr('Ошибка: '+e.message+(e.lineno?' (стр. '+e.lineno+')':''));});
+window.addEventListener('unhandledrejection',e=>{const r=e&&e.reason;if(errN++<5)showErr('Ошибка: '+String(r&&r.message||r));});
+window.__onGLLost=()=>{try{if(save.settings){save.settings.gfx='low';persist();}}catch(_){}
+  showErr('Телефону не хватило памяти для 3D-графики. Включена низкая графика — перезапустите игру.',['Перезапустить',()=>location.reload()]);};
+function frame(t){requestAnimationFrame(frame);lastRaw=Math.min(.5,(t-last)/1000);const dt=Math.min(.033,(t-last)/1000);last=t;
+  try{if(vw!==cv.clientWidth||vh!==cv.clientHeight)resize();
+    if(lv||FW){update(dt);render(dt);}}
+  catch(e){if(errN++<5){console.error(e);showErr('Ошибка: '+(e&&e.message)+'\n'+String(e&&e.stack||'').split('\n').slice(0,2).join('\n'));}}}
 function boot(){resize();
   const cs=getComputedStyle(document.documentElement);void cs;
   goMenu();requestAnimationFrame(frame);
@@ -964,5 +976,6 @@ function boot(){resize();
 window.__PM={tick(n,dt){for(let i=0;i<n;i++)update(dt||1/60);},get ch(){return CH;},R3,get job(){return job;},get veh(){return VEH;},get fw(){return FW;},get trf(){return TRF;},skip(){introT=9;},cam(){camCycle();},validate,prep,hits,distPt,CARS,CAR,TOTAL,levelType,get lv(){return lv;},get P(){return P;},get mode(){return mode;},input,startLevel,save:()=>save,collide};
 const H=window.claude&&window.claude.hot;
 if(H&&H.snapshot)try{H.snapshot(()=>({last:save.last}));}catch(e){}
-if(H&&H.ready)H.ready(boot);else boot();
+const bootSafe=()=>{try{boot();}catch(e){console.error(e);showErr('Игра не запустилась: '+(e&&e.message));}};
+if(H&&H.ready)H.ready(bootSafe);else bootSafe();
 })();

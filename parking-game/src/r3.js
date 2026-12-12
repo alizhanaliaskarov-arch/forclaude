@@ -1,11 +1,12 @@
 /* ================= 3D renderer (three.js) ================= */
-const R3=(function(){
+const R3=(function(){try{return(function(){
 const T=window.THREE;if(!T)return null;
 const glc=document.getElementById('gl');
 let ren;
 try{ren=new T.WebGLRenderer({canvas:glc,antialias:true,powerPreference:'high-performance'});}catch(e){return null;}
 if(!ren||!ren.getContext())return null;
-const mobile=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+glc.addEventListener('webglcontextlost',e=>{e.preventDefault();if(window.__onGLLost)window.__onGLLost();},false);
+const mobile=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.05;
 ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
 const MAXANI=ren.capabilities.getMaxAnisotropy();
@@ -907,7 +908,8 @@ const GradeShader={uniforms:{tDiffuse:{value:null},vig:{value:.28},sat:{value:1.
 function setupPost(q){if(comp){comp.renderTarget1.dispose();comp.renderTarget2.dispose();comp=null;}postOn=false;
   if(q==='low'||!T.EffectComposer||!T.UnrealBloomPass||!T.ShaderPass)return;
   const w=Math.max(2,glc.clientWidth),h=Math.max(2,glc.clientHeight),w2=ren.capabilities.isWebGL2;
-  const opt={format:T.RGBAFormat,type:w2||ren.extensions.has('OES_texture_half_float')?T.HalfFloatType:T.UnsignedByteType};
+  const hf=w2?!!(ren.extensions.get('EXT_color_buffer_float')||ren.extensions.get('EXT_color_buffer_half_float')):!!(ren.extensions.get('OES_texture_half_float')&&ren.extensions.get('EXT_color_buffer_half_float'));
+  const opt={format:T.RGBAFormat,type:hf&&!mobile?T.HalfFloatType:T.UnsignedByteType};
   const rt=w2&&q==='high'&&T.WebGLMultisampleRenderTarget?new T.WebGLMultisampleRenderTarget(w,h,opt):new T.WebGLRenderTarget(w,h,opt);if(rt.samples!==undefined)rt.samples=4;
   try{comp=new T.EffectComposer(ren,rt);comp.addPass(new T.RenderPass(scene,cam));
     bloomPass=new T.UnrealBloomPass(new T.Vector2(w,h),.45,.5,.8);comp.addPass(bloomPass);
@@ -915,7 +917,7 @@ function setupPost(q){if(comp){comp.renderTarget1.dispose();comp.renderTarget2.d
     gradePass=new T.ShaderPass(GradeShader);comp.addPass(gradePass);postOn=true;vw=0;}catch(e){comp=null;postOn=false;}}
 /* ---------- city reflections: capture the real surroundings into the env map ---------- */
 let capX=1e9,capZ=1e9,needCapture=true,cubeRT=null,cubeCam=null,capT=0,envCap=null;
-function captureEnv(x,y,z){if(!cubeRT){cubeRT=new T.WebGLCubeRenderTarget(256,{format:T.RGBAFormat,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});cubeCam=new T.CubeCamera(8,12000,cubeRT);scene.add(cubeCam);}
+function captureEnv(x,y,z){if(!cubeRT){cubeRT=new T.WebGLCubeRenderTarget(mobile?128:256,{format:T.RGBAFormat,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});cubeCam=new T.CubeCamera(8,12000,cubeRT);scene.add(cubeCam);}
   const hide=[];if(player&&player.visible){player.visible=false;hide.push(player);}for(const o of trafficMeshes.values())if(o.visible){o.visible=false;hide.push(o);}
   const sp=sky.position.clone();sky.position.set(x,y,z);skyMat.uniforms.lin.value=1;const env=scene.environment;scene.environment=null;
   const au=ren.shadowMap.autoUpdate;ren.shadowMap.autoUpdate=false;cubeCam.position.set(x,y,z);cubeCam.update(ren,scene);ren.shadowMap.autoUpdate=au;capX=x;capZ=z;
@@ -1015,4 +1017,4 @@ function carImage(s,W_,H_,ang,elev){const key=s.id+'|'+(s.color||'')+'|'+(W_||48
 
 return{_cam:()=>cam.position,setChallenge,updateChallenge,setGps,setDirt(d){if(!player||!player.userData.pms)return;const u=player.userData;const mud=C('#6b5a44');for(const m of u.pms){m.color.copy(u.baseCol).lerp(mud,d*.55);m.roughness=.3+.5*d;m.clearcoat=1-.85*d;}},
   washFx(k){washSpin=k;},env:()=>ENVS,setEnv,setQuality,RIM_STYLES,RIM_COLORS,RIM_SIZES,defRim,info(){return{calls:ren.info.render.calls,tris:ren.info.render.triangles,geos:ren.info.memory.geometries,tex:ren.info.memory.textures};},_buildCar:buildCar,showroom,renderShowroom,setWorld,setJob,deform,repairBody,breakLights,resetCam(){camInit=false;},setLevel,frame,carImage,cycleCam(){camMode=(camMode+1)%5;return CAMS[camMode];},get camMode(){return camMode;},mobile};
-})();
+})();}catch(e){console.error('3D init failed',e);window.__R3ERR=e;try{document.getElementById('gl').style.display='none';}catch(_){}return null;}})();
