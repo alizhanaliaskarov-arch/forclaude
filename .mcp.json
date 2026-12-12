@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "node",
+      "args": ["tools/mcp/playwright.mjs"]
+    },
+    "context7": {
+      "command": "node",
+      "args": ["tools/mcp/context7.mjs"]
+    }
+  }
+}
