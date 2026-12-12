@@ -1,0 +1,31 @@
+import './styles/main.css';
+import { Game } from './core/Game.js';
+
+function webglAvailable() {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+function showFatal(text) {
+  const el = document.getElementById('fatal');
+  el.hidden = false;
+  el.textContent = text;
+  document.getElementById('loading')?.remove();
+}
+
+if (!webglAvailable()) {
+  showFatal('Ваш браузер не поддерживает WebGL, поэтому 3D-сцену показать нельзя.');
+} else {
+  try {
+    const game = new Game(document.getElementById('scene'));
+    game.start();
+    window.__game = game; // for debugging and automated checks
+  } catch (err) {
+    console.error(err);
+    showFatal('Не удалось запустить сцену: ' + (err && err.message ? err.message : err));
+  }
+}

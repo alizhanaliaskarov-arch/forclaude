@@ -1,0 +1,42 @@
+// Sun (shadow-casting directional light) plus soft sky/ground fill.
+import * as THREE from 'three';
+
+export class Lighting {
+  /**
+   * @param {THREE.Scene} scene
+   * @param {THREE.Vector3} sunDirection unit vector towards the sun
+   * @param {{shadowMapSize:number}} quality
+   * @param {number} shadowRadius half-size (m) of the area that receives sharp shadows
+   */
+  constructor(scene, sunDirection, quality, shadowRadius = 75) {
+    this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x5b5146, 0.9);
+    scene.add(this.hemi);
+
+    this.sun = new THREE.DirectionalLight(0xfff1de, 3.2);
+    this.sun.castShadow = true;
+    const s = this.sun.shadow;
+    s.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
+    s.camera.left = -shadowRadius;
+    s.camera.right = shadowRadius;
+    s.camera.top = shadowRadius;
+    s.camera.bottom = -shadowRadius;
+    s.camera.near = 1;
+    s.camera.far = 400;
+    s.bias = -0.0004;
+    s.normalBias = 0.03;
+    s.radius = 3;
+    scene.add(this.sun, this.sun.target);
+
+    this.setSunDirection(sunDirection);
+  }
+
+  setSunDirection(dir) {
+    this.sun.position.copy(dir).multiplyScalar(200);
+    this.sun.target.position.set(0, 0, 0);
+    this.sun.shadow.camera.updateProjectionMatrix();
+    // warmer, weaker light when the sun is low
+    const h = THREE.MathUtils.clamp(dir.y, 0, 1);
+    this.sun.intensity = 2 + 3.4 * Math.sqrt(h);
+    this.sun.color.setHSL(0.09, 0.6 - 0.45 * h, 0.75 + 0.2 * h);
+  }
+}

@@ -1,0 +1,205 @@
+// Procedural textures (generated at start-up, so the project ships no image files).
+import * as THREE from 'three';
+
+function mulberry32(seed) {
+  return function () {
+    let t = (seed += 0x6d2b79f5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeCanvas(size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  return c;
+}
+
+/** Tileable value noise with a few octaves, values 0..1. */
+function fractalNoise(size, octaves, seed) {
+  const rnd = mulberry32(seed);
+  const out = new Float32Array(size * size);
+  let amp = 1;
+  let total = 0;
+  for (let o = 0; o < octaves; o++) {
+    const cells = 4 << o;
+    const grid = new Float32Array(cells * cells);
+    for (let i = 0; i < grid.length; i++) grid[i] = rnd();
+    const step = size / cells;
+    for (let y = 0; y < size; y++) {
+      const gy = y / step;
+      const y0 = Math.floor(gy) % cells;
+      const y1 = (y0 + 1) % cells;
+      let fy = gy - Math.floor(gy);
+      fy = fy * fy * (3 - 2 * fy);
+      for (let x = 0; x < size; x++) {
+        const gx = x / step;
+        const x0 = Math.floor(gx) % cells;
+        const x1 = (x0 + 1) % cells;
+        let fx = gx - Math.floor(gx);
+        fx = fx * fx * (3 - 2 * fx);
+        const a = grid[y0 * cells + x0] + (grid[y0 * cells + x1] - grid[y0 * cells + x0]) * fx;
+        const b = grid[y1 * cells + x0] + (grid[y1 * cells + x1] - grid[y1 * cells + x0]) * fx;
+        out[y * size + x] += (a + (b - a) * fy) * amp;
+      }
+    }
+    total += amp;
+    amp *= 0.5;
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= total;
+  return out;
+}
+
+function normalFromHeight(height, size, strength) {
+  const c = makeCanvas(size);
+  const g = c.getContext('2d');
+  const img = g.createImageData(size, size);
+  const h = (x, y) => height[((y + size) % size) * size + ((x + size) % size)];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (h(x + 1, y) - h(x - 1, y)) * strength;
+      const dy = (h(x, y + 1) - h(x, y - 1)) * strength;
+      const l = Math.hypot(dx, dy, 1);
+      const i = (y * size + x) * 4;
+      img.data[i] = (-dx / l * 0.5 + 0.5) * 255;
+      img.data[i + 1] = (dy / l * 0.5 + 0.5) * 255;
+      img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+function finish(canvas, { srgb = false, repeat = 1, anisotropy = 8 } = {}) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.anisotropy = anisotropy;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Asphalt: colour, normal and roughness maps from one shared height field. */
+export function asphaltTextures(size, anisotropy) {
+  const coarse = fractalNoise(size, 5, 11);
+  const rnd = mulberry32(12);
+  // fine aggregate: per-pixel grains on top of the coarse wear pattern
+  const height = new Float32Array(size * size);
+  for (let i = 0; i < height.length; i++) height[i] = coarse[i] * 0.35 + rnd() * 0.65;
+
+  const col = makeCanvas(size);
+  const g = col.getContext('2d');
+  const img = g.createImageData(size, size);
+  for (let i = 0; i < height.length; i++) {
+    const wear = coarse[i];
+    const grain = height[i];
+    const v = 50 + wear * 10 + (grain - 0.5) * 18;
+    const stone = rnd() < 0.012 ? 30 : 0; // light stones in the mix
+    img.data[i * 4] = v + stone;
+    img.data[i * 4 + 1] = v + 1 + stone;
+    img.data[i * 4 + 2] = v + 2 + stone;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  // a few sealed cracks
+  g.strokeStyle = 'rgba(18,18,20,0.55)';
+  g.lineWidth = Math.max(1, size / 512);
+  for (let k = 0; k < 6; k++) {
+    let x = rnd() * size;
+    let y = rnd() * size;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let s = 0; s < 14; s++) {
+      x += (rnd() - 0.5) * size * 0.06;
+      y += (rnd() - 0.3) * size * 0.05;
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
+  const rough = makeCanvas(size);
+  const rg = rough.getContext('2d');
+  const rimg = rg.createImageData(size, size);
+  for (let i = 0; i < height.length; i++) {
+    const v = 200 + (1 - coarse[i]) * 50; // worn (lighter) parts are a bit smoother
+    rimg.data[i * 4] = rimg.data[i * 4 + 1] = rimg.data[i * 4 + 2] = Math.min(255, v);
+    rimg.data[i * 4 + 3] = 255;
+  }
+  rg.putImageData(rimg, 0, 0);
+
+  return {
+    map: finish(col, { srgb: true, anisotropy }),
+    normalMap: finish(normalFromHeight(height, size, 1.2), { anisotropy }),
+    roughnessMap: finish(rough, { anisotropy }),
+  };
+}
+
+export function concreteTexture(size, anisotropy) {
+  const n = fractalNoise(size, 5, 21);
+  const rnd = mulberry32(22);
+  const c = makeCanvas(size);
+  const g = c.getContext('2d');
+  const img = g.createImageData(size, size);
+  for (let i = 0; i < n.length; i++) {
+    const v = 150 + n[i] * 40 + (rnd() - 0.5) * 14;
+    img.data[i * 4] = v;
+    img.data[i * 4 + 1] = v - 2;
+    img.data[i * 4 + 2] = v - 6;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  // paving joints every quarter tile
+  g.strokeStyle = 'rgba(70,66,60,0.55)';
+  g.lineWidth = Math.max(1, size / 256);
+  for (let i = 0; i <= 4; i++) {
+    const p = (i * size) / 4;
+    g.beginPath();
+    g.moveTo(p, 0);
+    g.lineTo(p, size);
+    g.moveTo(0, p);
+    g.lineTo(size, p);
+    g.stroke();
+  }
+  return finish(c, { srgb: true, anisotropy });
+}
+
+export function grassTexture(size, anisotropy) {
+  const n = fractalNoise(size, 6, 31);
+  const rnd = mulberry32(32);
+  const c = makeCanvas(size);
+  const g = c.getContext('2d');
+  const img = g.createImageData(size, size);
+  for (let i = 0; i < n.length; i++) {
+    const k = n[i];
+    const blade = (rnd() - 0.5) * 26;
+    img.data[i * 4] = 70 + k * 26 + blade * 0.5;
+    img.data[i * 4 + 1] = 92 + k * 30 + blade * 0.8;
+    img.data[i * 4 + 2] = 50 + k * 12 + blade * 0.3;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return finish(c, { srgb: true, anisotropy });
+}
+
+/** Windows grid for distant buildings. */
+export function facadeTexture(seed) {
+  const rnd = mulberry32(seed);
+  const c = makeCanvas(256);
+  const g = c.getContext('2d');
+  const base = ['#8c96a0', '#b3ab9d', '#7d6a5c', '#9aa4ad', '#c8c1b4'][Math.floor(rnd() * 5)];
+  g.fillStyle = base;
+  g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      const lit = rnd();
+      g.fillStyle = lit < 0.15 ? '#9fb4c8' : lit < 0.6 ? '#3e4d5c' : '#2c3844';
+      g.fillRect(x * 32 + 6, y * 32 + 7, 20, 18);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}

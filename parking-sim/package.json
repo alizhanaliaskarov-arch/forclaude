@@ -1,0 +1,18 @@
+{
+  "name": "realistic-car-parking-simulator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Realistic Car Parking Simulator: stage 1, the 3D scene foundation (Three.js + Vite)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "vite": "6.4.6"
+  }
+}
