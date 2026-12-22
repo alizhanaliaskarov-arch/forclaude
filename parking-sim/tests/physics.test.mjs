@@ -4,6 +4,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 import { SEDAN } from '../src/vehicle/specs.js';
+import { LOT, PLAN, ROAD, builtUp, perimeterLamps } from '../src/world/layout.js';
+import { chooseParked } from '../src/world/ParkedCars.js';
 
 await RAPIER.init();
 const asphalt = { type: 'box', x: 0, z: 0, w: 4000, d: 4000, h: 1, y: -1 };
@@ -122,6 +124,42 @@ function check(name, value, lo, hi, unit = '') {
     run(5);
     check(`front wheels against a wheel stop after arriving at ${kmh} km/h`, pos().z + SEDAN.wheelbase / 2 - 6, lo, hi, ' m');
   }
+}
+{
+  // a parked car is solid: driving into its side at 20 km/h must not pass through
+  const points = new Float32Array([-0.9, 0.9].flatMap((x) => [-2.3, 2.3].flatMap((z) => [x, 0.25, z, x, 0.85, z, x * 0.75, 1.45, z * 0.4])));
+  const { car, run, pos } = setup([{ type: 'hull', points, x: 0, z: 9, rot: Math.PI / 2 }]);
+  car.body.setLinvel({ x: 0, y: 0, z: 20 / 3.6 }, true);
+  run(3);
+  check('a parked car stops the car (nose position)', pos().z + SEDAN.length / 2, 7, 8.3, ' m');
+}
+{
+  // the plan of the car park: every stall can be entered from an aisle, and its stop is at the far end
+  const south = PLAN.rows[PLAN.rows.length - 1].z1;
+  let bad = 0;
+  for (const s of PLAN.stalls) {
+    const open = s.z - s.nose * (LOT.stallDepth / 2);
+    const aisle = PLAN.aisles.some((a) => Math.abs(Math.abs(a.z - open) - LOT.aisle / 2) < 0.01) || Math.abs(open - south) < 0.01;
+    const stopAhead = (s.stopZ - s.z) * s.nose > 1.5;
+    const facesStop = Math.sign(Math.cos(s.angle)) === s.nose;
+    if (!aisle || !stopAhead || !facesStop) bad++;
+  }
+  check('stalls that cannot be entered from their aisle', bad, 0, 0);
+  check('stalls', PLAN.stalls.length, 200, 260);
+
+  // nothing stands where cars park or drive
+  const boxes = PLAN.cells.map((s) => [s.x - 1.0, s.z - 2.45, s.x + 1.0, s.z + 2.45]);
+  const lanes = [...PLAN.aisles.map((a) => [PLAN.x0, a.z - 3, PLAN.x1, a.z + 3]), [-ROAD.half, LOT.depth / 2, ROAD.half, LOT.depth / 2 + ROAD.length]];
+  const posts = [...PLAN.lamps, ...perimeterLamps()];
+  const hits = posts.filter((p) => [...boxes, ...lanes].some(([x0, z0, x1, z1]) => p.x > x0 - 0.2 && p.x < x1 + 0.2 && p.z > z0 - 0.2 && p.z < z1 + 0.2));
+  check('lamp posts in the way of cars', hits.length, 0, 0);
+  check('trees may not grow on the road or the car park', [[0, 0], [2, 100], [45, 30], [200, 161]].filter(([x, z]) => !builtUp(x, z)).length, 0, 0);
+
+  const cars = chooseParked(PLAN.stalls.map((s) => ({ ...s })), 96);
+  let close = 0;
+  cars.forEach((a, i) => cars.slice(i + 1).forEach((b) => { if (Math.abs(a.x - b.x) < 2 && Math.abs(a.z - b.z) < 4.6) close++; }));
+  check('parked cars', cars.length, 96, 96);
+  check('parked cars that touch each other', close, 0, 0);
 }
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

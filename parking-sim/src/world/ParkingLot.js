@@ -1,275 +1,154 @@
-// The parking lot: asphalt, painted markings, wheel stops, curbs, sidewalk and access road.
-// Units are metres; +y is up. The lot is centred on the origin.
+// The car park itself: markings, stall numbers, wheel stops, planted islands. The plan comes
+// from layout.js; the ground materials from Paving.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { asphaltTextures, concreteTexture } from './textures.js';
+import { KERB, LOT, PLAN, ROAD } from './layout.js';
+import { Batch, flatShape, roundedRect, worldUV } from './geometry.js';
+import { SYMBOL, glyphCell, lotUV } from './groundMaps.js';
+import { ARROW } from './Roads.js';
 
-export const LOT = {
-  width: 100, // x
-  depth: 72, // z
-  stallWidth: 2.6,
-  stallDepth: 5.2,
-  aisle: 7,
-  entranceHalf: 6, // half-width of the opening in the south curb
-};
-
-/** Access road: runs south from the lot along x = 0. */
-export const ROAD = { half: 5, length: 120 };
-
-const LINE_W = 0.12;
-const PAINT_Y = 0.012;
-const APRON = 3.3; // depth of the entrance: the curb and the sidewalk beside it
-
-/** A flat rectangle lying on the ground, centred at (x, z). */
-function strip(x, z, w, d, rot = 0) {
-  const g = new THREE.PlaneGeometry(w, d);
-  g.rotateX(-Math.PI / 2);
-  if (rot) g.rotateY(rot);
-  g.translate(x, PAINT_Y, z);
-  return g;
-}
-
-function arrowShape() {
-  const s = new THREE.Shape();
-  s.moveTo(0, 2.2);
-  s.lineTo(0.9, 0.9);
-  s.lineTo(0.3, 0.9);
-  s.lineTo(0.3, -2.2);
-  s.lineTo(-0.3, -2.2);
-  s.lineTo(-0.3, 0.9);
-  s.lineTo(-0.9, 0.9);
-  s.closePath();
-  return s;
-}
+const LINE = 0.12;
 
 export class ParkingLot {
-  constructor(scene, quality, anisotropy) {
+  constructor(paving, materials) {
     this.group = new THREE.Group();
     this.group.name = 'parking-lot';
-    this.stalls = []; // {x, z, angle} centre of each stall, angle = facing direction (for later stages)
-    this.solids = [
-      // the paved ground: the lot, its sidewalk ring and the access road
-      { type: 'box', x: 0, z: 0, w: LOT.width + 0.6, d: LOT.depth + 0.6, h: 1, y: -1 },
-      { type: 'box', x: 0, z: (LOT.depth + ROAD.length) / 2, w: ROAD.half * 2 + 0.6, d: ROAD.length, h: 1, y: -1 },
-      { type: 'box', x: 0, z: LOT.depth / 2 + APRON / 2, w: LOT.entranceHalf * 2, d: APRON, h: 1, y: -1 },
-    ]; // collision shapes, see PhysicsWorld
-    scene.add(this.group);
+    this.paving = paving;
+    this.stalls = PLAN.stalls;
+    this.solids = [];
+    this.soil = []; // planted ground on the islands
+    this.bushes = []; // {x, y, z, size}
+    this.trees = []; // {x, z, h, crown}
 
-    const tex = asphaltTextures(quality.textureSize, anisotropy);
-    this.asphaltMat = new THREE.MeshStandardMaterial({
-      map: tex.map,
-      normalMap: tex.normalMap,
-      normalScale: new THREE.Vector2(0.6, 0.6),
-      roughnessMap: tex.roughnessMap,
-      roughness: 1,
-      metalness: 0,
-    });
-    this.concrete = concreteTexture(quality.textureSize / 2, anisotropy);
-
-    this.buildAsphalt(tex);
-    this.buildMarkings();
-    this.buildWheelStops();
-    this.buildCurbsAndSidewalk();
-  }
-
-  buildAsphalt() {
     const { width, depth } = LOT;
-    const tile = 6; // metres per texture repeat
-    // lot + access road share the same material; uvs are world-scaled so the grain matches
-    const lot = new THREE.PlaneGeometry(width, depth, 10, 7);
-    const road = new THREE.PlaneGeometry(ROAD.half * 2, ROAD.length, 1, 12);
-    road.translate(0, -(depth / 2 + ROAD.length / 2), 0);
-    // the opening in the sidewalk is wider than the road: pave the two corners as well
-    const corner = LOT.entranceHalf - ROAD.half;
-    const corners = [-1, 1].map((side) => {
-      const g = new THREE.PlaneGeometry(corner, APRON);
-      g.translate(side * (ROAD.half + corner / 2), -(depth / 2 + APRON / 2), 0);
-      return g;
-    });
-    const geo = mergeGeometries([lot, road, ...corners]);
-    const pos = geo.attributes.position;
-    const uv = geo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / tile, pos.getY(i) / tile);
-    geo.rotateX(-Math.PI / 2);
-    const mesh = new THREE.Mesh(geo, this.asphaltMat);
-    mesh.receiveShadow = true;
-    mesh.name = 'asphalt';
-    this.group.add(mesh);
-    this.asphalt = mesh;
+    paving.asphalt([-width / 2, -depth / 2, width / 2, depth / 2], lotUV);
+    this.buildMarkings();
+    this.buildNumbers();
+    this.buildIslands();
+    this.buildWheelStops(materials.matte);
   }
 
   buildMarkings() {
-    const { width, depth, stallWidth: sw, stallDepth: sd, aisle } = LOT;
-    const white = [];
-    const yellow = [];
-    const blue = [];
+    const { depth, stallWidth: sw, stallDepth: sd } = LOT;
+    const p = this.paving;
+    const { rows, doubles, aisles, cells, x0, x1, count } = PLAN;
+    const bar = (x, z, w, d) => p.bar('white', x, z, w, d);
 
-    // rows: a single row along the north edge, then double rows separated by aisles
-    const rows = [];
-    let z = -depth / 2 + 1;
-    rows.push({ z0: z, z1: z + sd, faces: -1 }); // cars nose towards the north curb
-    z += sd + aisle;
-    while (z + 2 * sd < depth / 2 - aisle - 1) {
-      rows.push({ z0: z, z1: z + sd, faces: -1, back: 'south' });
-      rows.push({ z0: z + sd, z1: z + 2 * sd, faces: 1, back: 'north' });
-      z += 2 * sd + aisle;
-    }
-    this.aisles = [];
+    for (const r of rows) for (let i = 0; i <= count; i++) bar(x0 + i * sw, (r.z0 + r.z1) / 2, LINE, sd);
+    // the closed end of the stalls: along the north edge and in the middle of the double rows
+    bar(0, rows[0].z0, x1 - x0 + LINE, LINE);
+    for (const d of doubles) bar(0, d.mid, x1 - x0 + LINE, LINE);
 
-    const x0 = -width / 2 + 7;
-    const x1 = width / 2 - 7;
-    const count = Math.floor((x1 - x0) / sw);
-    const startX = -(count * sw) / 2;
-
-    rows.forEach((r, ri) => {
-      const cz = (r.z0 + r.z1) / 2;
-      for (let i = 0; i <= count; i++) white.push(strip(startX + i * sw, cz, LINE_W, sd));
-      // back line (the edge the car noses into)
-      const backZ = r.faces < 0 ? r.z0 : r.z1;
-      white.push(strip(0, backZ, count * sw, LINE_W));
-      for (let i = 0; i < count; i++) {
-        const x = startX + (i + 0.5) * sw;
-        const angle = r.faces < 0 ? Math.PI : 0;
-        this.stalls.push({ x, z: cz, angle, row: ri });
-        // the two stalls nearest the entrance on the first double row are accessible
-        if (ri === 1 && (i === Math.floor(count / 2) - 1 || i === Math.floor(count / 2))) {
-          blue.push(strip(x, cz, sw - LINE_W * 2, sd - 0.4));
+    for (const c of cells) {
+      if (c.kind === 'accessible') {
+        p.bar('blue', c.x, c.z, sw - LINE * 2.5, sd - 0.35);
+        p.symbol(SYMBOL.wheelchair, c.x, c.z - c.nose * 0.9, 1.5, 1.5, c.nose < 0 ? 0 : Math.PI);
+      } else if (c.kind === 'trolleys') {
+        p.symbol(SYMBOL.cart, c.x, c.z - c.nose * 3.1, 1.3, 1.3, c.nose < 0 ? 0 : Math.PI);
+      } else if (c.kind === 'crossing') {
+        // the way to the shop: a zebra over the aisle and between the stalls
+        for (let z = rows[0].z0 + 0.6; z < rows[1].z0 - 0.3; z += 1.05) {
+          const wide = z > rows[0].z1 + 0.3;
+          bar(c.x, z, wide ? 3.4 : sw - 0.5, 0.5);
         }
-      }
-    });
-
-    // driving direction arrows in the aisles
-    const arrows = [];
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
-      const next = rows[i + 1];
-      if (!next || next.z0 - r.z1 < aisle - 0.5) continue;
-      const az = (r.z1 + next.z0) / 2;
-      this.aisles.push(az);
-      for (const ax of [-30, 0, 30]) {
-        const g = new THREE.ShapeGeometry(arrowShape());
-        g.rotateX(-Math.PI / 2);
-        g.rotateY(i % 2 ? Math.PI / 2 : -Math.PI / 2);
-        g.translate(ax, PAINT_Y, az);
-        arrows.push(g);
+        p.symbol(SYMBOL.walker, c.x + 2.6, rows[0].z1 + 1.2, 1.1, 1.1);
+        p.symbol(SYMBOL.walker, c.x - 2.6, rows[0].z1 + 5.8, 1.1, 1.1, Math.PI);
       }
     }
 
-    // yellow edge line and a stop bar at the entrance
-    const m = 0.5;
-    yellow.push(strip(0, -depth / 2 + m, width - 2 * m, 0.15));
-    yellow.push(strip(-width / 2 + m, 0, 0.15, depth - 2 * m));
-    yellow.push(strip(width / 2 - m, 0, 0.15, depth - 2 * m));
-    const southSeg = (width - 2 * LOT.entranceHalf) / 2 - m;
-    yellow.push(strip(-(LOT.entranceHalf + southSeg / 2), depth / 2 - m, southSeg, 0.15));
-    yellow.push(strip(LOT.entranceHalf + southSeg / 2, depth / 2 - m, southSeg, 0.15));
-    white.push(strip(0, depth / 2 + 1.5, 9, 0.4));
-    // access road centre line (dashed)
-    for (let d = depth / 2 + 6; d < depth / 2 + 118; d += 6) yellow.push(strip(0, d, 0.15, 3));
+    // one-way aisles in turns, two-way lane at the entrance
+    for (const a of aisles) for (const x of [-34, -20, 20, 34]) p.shape('white', ARROW, x, a.z, a.dir > 0 ? -Math.PI / 2 : Math.PI / 2);
+    const south = rows[rows.length - 1].z1 + 6.4;
+    for (let x = -36; x <= 36; x += 6) if (Math.abs(x) > 5) bar(x, south, 3, LINE);
+    for (const s of [-1, 1]) {
+      p.shape('white', ARROW, s * 24, south - 2.9, Math.PI / 2);
+      p.shape('white', ARROW, s * 24, south + 2.9, -Math.PI / 2);
+    }
+    const lane = x1 + 4.4;
+    for (let z = -26; z < south - 5; z += 6) for (const s of [-1, 1]) bar(s * lane, z, LINE, 3);
+    p.symbol(SYMBOL.speed, 2.6, depth / 2 - 3, 1.9, 2.8);
+    bar(-ROAD.half / 2, depth / 2 - 0.4, ROAD.half - 0.4, 0.4); // cars leave on the west side
 
-    const paint = (color, rough) =>
-      new THREE.MeshStandardMaterial({
-        color,
-        roughness: rough,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-      });
-    const add = (geos, mat, name) => {
-      if (!geos.length) return;
-      const mesh = new THREE.Mesh(mergeGeometries(geos), mat);
-      mesh.receiveShadow = true;
-      mesh.name = name;
-      this.group.add(mesh);
-      geos.forEach((g) => g.dispose());
-    };
-    add(white.concat(arrows), paint(0xe9e7df, 0.6), 'markings-white');
-    add(yellow, paint(0xe2b42a, 0.6), 'markings-yellow');
-    add(blue, paint(0x2a5fae, 0.7), 'markings-blue');
+    // yellow line in front of the kerb: no stopping
+    const [w, d, e] = [LOT.width / 2 - 0.45, depth / 2 - 0.45, LOT.entranceHalf + 3.4];
+    const yellow = (x, z, a, b) => p.bar('yellow', x, z, a, b);
+    yellow(0, -d, 2 * (x1 - 0.2), 0.14);
+    for (const s of [-1, 1]) {
+      yellow(s * w, 3, 0.14, 2 * d - 6);
+      yellow((s * (w + e)) / 2, d, w - e, 0.14);
+    }
+
+    // manholes and drains
+    for (const [x, z] of [[-31, -26.4], [9.5, -8.4], [-12, 9.1], [36, 26], [3.1, 47], [-2.8, 88]]) p.symbol(SYMBOL.manhole, x, z, 0.72, 0.72, x);
+    for (const [x, z] of [[-49.6, -20], [-49.6, 12], [49.6, -6], [49.6, 24], [-24, 35.6], [27, 35.6], [-4.7, 60], [4.7, 60], [-4.7, 110], [4.7, 110]]) {
+      p.symbol(SYMBOL.drain, x, z, 0.55, 0.55, Math.abs(z) > 35 && Math.abs(x) > 6 ? Math.PI / 2 : 0);
+    }
+    for (const [x, z] of [[-40.4, 8.1], [22, -26.9], [14, 29]]) p.symbol(SYMBOL.hatch, x, z, 0.65, 0.65);
   }
 
-  buildWheelStops() {
-    const geo = new THREE.BoxGeometry(1.8, 0.14, 0.22);
-    geo.translate(0, 0.07, 0);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xbab5ab, roughness: 0.85, map: this.concrete });
-    const mesh = new THREE.InstancedMesh(geo, mat, this.stalls.length);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const one = new THREE.Vector3(1, 1, 1);
-    this.stalls.forEach((s, i) => {
-      // 0.7 m in front of the back line
-      const back = s.angle === Math.PI ? -1 : 1;
-      m.compose(new THREE.Vector3(s.x, 0, s.z + back * (LOT.stallDepth / 2 - 0.7)), q, one);
-      mesh.setMatrixAt(i, m);
-      this.solids.push({ type: 'bump', x: s.x, z: s.z + back * (LOT.stallDepth / 2 - 0.7), w: 1.7, d: 0.12, h: 0.14, slope: 0.08 });
+  /** A1, A2 ...: painted where a stall opens, readable for the driver who turns in. */
+  buildNumbers() {
+    const h = 0.42;
+    const w = 0.21;
+    for (const c of PLAN.stalls) {
+      const heading = c.nose < 0 ? 0 : Math.PI;
+      const z = c.z - c.nose * (LOT.stallDepth / 2 - 0.42);
+      const right = c.nose < 0 ? 1 : -1;
+      [...c.id].forEach((ch, i) => {
+        this.paving.symbol(glyphCell(ch), c.x + right * (i - (c.id.length - 1) / 2) * (w + 0.03), z, w, h, heading);
+      });
+    }
+  }
+
+  buildIslands() {
+    const top = KERB.height - 0.03;
+    const island = (i, r) => {
+      this.paving.kerb(roundedRect(i.x, i.z, i.halfW, i.halfL, r), true);
+      const inner = roundedRect(i.x, i.z, i.halfW - KERB.width, i.halfL - KERB.width, Math.max(0.2, r - KERB.width));
+      this.soil.push(worldUV(flatShape(inner, top), 5));
+      this.solids.push({ type: 'bump', x: i.x, z: i.z, w: 2 * i.halfW, d: 2 * i.halfL, h: KERB.height, slope: 0.12 });
+    };
+    PLAN.islands.forEach((i, n) => {
+      island(i, 0.78);
+      for (let k = -3; k <= 3; k++) {
+        if (k === 0) continue;
+        this.bushes.push({ x: i.x + (k % 2 ? 0.05 : -0.05), y: top, z: i.z + k * 1.28, size: 0.36 + 0.07 * ((k * 7 + n * 3 + 21) % 3) });
+      }
+      this.trees.push({ x: i.x, z: i.z, h: 2.5 + (n % 3) * 0.25, crown: 1.35 + (n % 2) * 0.2 });
     });
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    PLAN.corners.forEach((c) => {
+      island(c, 1.2);
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * 6.28;
+        this.bushes.push({ x: c.x + Math.cos(a) * 2.1, y: top, z: c.z + Math.sin(a) * 1.7, size: 0.4 + 0.08 * (k % 3) });
+      }
+      this.trees.push({ x: c.x, z: c.z, h: 3.2, crown: 1.9 });
+    });
+  }
+
+  /** Black rubber stops with yellow reflectors, bolted to the asphalt. */
+  buildWheelStops(material) {
+    const profile = new THREE.Shape([[-0.1, 0], [-0.06, 0.13], [0.06, 0.13], [0.1, 0]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const L = 1.7;
+    const bar = (from, to, grow) => {
+      const g = new THREE.ExtrudeGeometry(profile, { depth: to - from, bevelEnabled: false });
+      g.scale(grow, grow, 1);
+      g.rotateY(Math.PI / 2);
+      g.translate(from, 0, 0);
+      return g;
+    };
+    const b = new Batch();
+    b.add(bar(-L / 2, L / 2, 1), 0x1c1d1f);
+    for (const x of [-0.62, 0, 0.62]) b.add(bar(x - 0.09, x + 0.09, 1.02), 0xe0a81c);
+    for (const x of [-0.31, 0.31]) b.pole(0x8b8e92, x, 0.125, 0, 0.018, 0.014, 5);
+    const list = PLAN.stalls.concat(PLAN.cells.filter((c) => c.kind === 'trolleys'));
+    const mesh = new THREE.InstancedMesh(b.geometry(), material, list.length);
+    const m = new THREE.Matrix4();
+    list.forEach((s, i) => {
+      mesh.setMatrixAt(i, m.makeTranslation(s.x, 0, s.stopZ));
+      this.solids.push({ type: 'bump', x: s.x, z: s.stopZ, w: L, d: 0.12, h: 0.14, slope: 0.08 });
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
     mesh.name = 'wheel-stops';
     this.group.add(mesh);
-  }
-
-  buildCurbsAndSidewalk() {
-    const { width, depth, entranceHalf } = LOT;
-    const curbH = 0.15;
-    const curbW = 0.3;
-    const walkW = 3;
-    const hw = width / 2;
-    const hd = depth / 2;
-
-    const curbMat = new THREE.MeshStandardMaterial({ color: 0xc9c4ba, roughness: 0.8, map: this.concrete });
-    const walkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, map: this.concrete });
-
-    const curbs = [];
-    const walks = [];
-    const box = (list, x0, z0, x1, z1, h) => {
-      const g = new THREE.BoxGeometry(x1 - x0, h, z1 - z0);
-      // world-scaled uvs on the top face are enough for the concrete grain
-      g.translate((x0 + x1) / 2, h / 2, (z0 + z1) / 2);
-      const pos = g.attributes.position;
-      const uv = g.attributes.uv;
-      for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 3 + pos.getY(i) / 3, pos.getZ(i) / 3);
-      list.push(g);
-      // wheels roll over these, so their edges are slightly sloped
-      this.solids.push({ type: 'bump', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h, slope: 0.12 });
-    };
-    // curb ring (with the entrance gap on the south side)
-    box(curbs, -hw - curbW, -hd - curbW, hw + curbW, -hd, curbH);
-    box(curbs, -hw - curbW, -hd, -hw, hd + curbW, curbH);
-    box(curbs, hw, -hd, hw + curbW, hd + curbW, curbH);
-    box(curbs, -hw, hd, -entranceHalf, hd + curbW, curbH);
-    box(curbs, entranceHalf, hd, hw, hd + curbW, curbH);
-    // sidewalk ring, slightly lower than the curb top
-    const o = curbW;
-    box(walks, -hw - o - walkW, -hd - o - walkW, hw + o + walkW, -hd - o, curbH - 0.02);
-    box(walks, -hw - o - walkW, -hd - o, -hw - o, hd + o + walkW, curbH - 0.02);
-    box(walks, hw + o, -hd - o, hw + o + walkW, hd + o + walkW, curbH - 0.02);
-    box(walks, -hw - o, hd + o, -entranceHalf, hd + o + walkW, curbH - 0.02);
-    box(walks, entranceHalf, hd + o, hw + o, hd + o + walkW, curbH - 0.02);
-    // curbs along the access road
-    box(curbs, -5.3, hd + o + walkW, -5, hd + 120, curbH);
-    box(curbs, 5, hd + o + walkW, 5.3, hd + 120, curbH);
-
-    for (const [list, mat, name] of [
-      [curbs, curbMat, 'curbs'],
-      [walks, walkMat, 'sidewalk'],
-    ]) {
-      const mesh = new THREE.Mesh(mergeGeometries(list), mat);
-      mesh.castShadow = name === 'curbs';
-      mesh.receiveShadow = true;
-      mesh.name = name;
-      this.group.add(mesh);
-      list.forEach((g) => g.dispose());
-    }
-
-    this.lampSpots = [];
-    for (let x = -hw + 5; x <= hw - 5; x += 22.5) {
-      this.lampSpots.push({ x, z: -hd - o - walkW / 2, face: 1 });
-      if (Math.abs(x) > entranceHalf + 2) this.lampSpots.push({ x, z: hd + o + walkW / 2, face: -1 });
-    }
-    for (let z = -hd + 14; z <= hd - 10; z += 22) {
-      this.lampSpots.push({ x: -hw - o - walkW / 2, z, face: 0 });
-      this.lampSpots.push({ x: hw + o + walkW / 2, z, face: 2 });
-    }
   }
 }

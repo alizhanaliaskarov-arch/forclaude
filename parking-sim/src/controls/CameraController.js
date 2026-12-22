@@ -17,6 +17,7 @@ export class CameraController {
   constructor(camera, el, car, startView = 'chase') {
     this.camera = camera;
     this.car = car;
+    this.room = 1; // share of the wanted distance that is free of buildings
     this.yaw = 0; // offsets from a drag
     this.pitch = 0;
     this.zoom = 1;
@@ -170,12 +171,18 @@ export class CameraController {
     const portrait = camera.aspect < 0.8 ? 1.25 : 1;
     const dist = view.distance * this.zoom * portrait * (1 + Math.min(car.kmh, 160) * 0.0012);
     const flat = Math.cos(pitch) * dist;
+    const target = new THREE.Vector3(this.follow.x, this.follow.y + view.aim, this.follow.z);
     camera.position.set(
-      this.follow.x - Math.sin(yaw) * flat,
-      Math.max(0.5, this.follow.y + view.aim + Math.sin(pitch) * dist),
-      this.follow.z - Math.cos(yaw) * flat,
+      target.x - Math.sin(yaw) * flat,
+      Math.max(0.5, target.y + Math.sin(pitch) * dist),
+      target.z - Math.cos(yaw) * flat,
     );
+    // in front of a wall the camera moves in at once and drifts back out slowly
+    const free = car.physics.clearView(target, camera.position);
+    const room = free < 1 ? Math.max(0.2, free - 0.4 / dist) : 1;
+    this.room = Math.min(room, this.room + (1 - this.room) * (1 - Math.exp(-dt * 3)));
+    camera.position.lerpVectors(target, camera.position, this.room);
     camera.up.copy(UP);
-    camera.lookAt(this.follow.x, this.follow.y + view.aim, this.follow.z);
+    camera.lookAt(target);
   }
 }

@@ -19,7 +19,8 @@ const tags = html.match(/<script type="module"[^>]*><\/script>|<link rel="(?:sty
 const body = html.match(/<body>([\s\S]*)<\/body>/)[1];
 writeFileSync(
   `${OUT}/index.html`,
-  `<title>Realistic car parking simulator</title>
+  `<title>Parking simulator scene</title>
+<meta name="claude:search" content="Realistic car parking simulator built with Three.js and Rapier physics: drive a detailed sedan around a car park, with sprung suspension, automatic gearbox, handbrake, five cameras, a cabin with live gauges and working mirrors. Keyboard on a computer, on-screen wheel and pedals on a phone.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script>
   // answers the game's request for models/*.glb from the bundled module

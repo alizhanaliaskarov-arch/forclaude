@@ -1,0 +1,278 @@
+// Cars standing in the car park. Three body types in three levels of detail; every type is drawn
+// in one call, because all its surfaces are packed into a single geometry (colour, roughness and
+// metalness travel in vertex attributes) and the paint colour and number plate belong to the instance.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { contactShadowTexture, drawPlate } from '../vehicle/materials.js';
+import { mulberry32 } from './textures.js';
+
+const TYPES = ['hatch', 'suv', 'sedan2'];
+
+// colour, roughness, metalness, share of the paint colour
+const LOOK = {
+  paint: [0xffffff, 0.3, 0.35, 1],
+  glass: [0x0a0f14, 0.04, 0.35, 0],
+  frit: [0x050506, 0.1, 0.1, 0],
+  trim: [0x111214, 0.5, 0.1, 0],
+  chrome: [0xd8dce0, 0.12, 1, 0],
+  underbody: [0x141415, 0.92, 0, 0],
+  wheelwell: [0x070707, 1, 0, 0],
+  grille: [0x0d0e10, 0.42, 0.4, 0],
+  plate: [0xffffff, 0.5, 0, 0],
+  headlight: [0xc3cfd9, 0.06, 0.75, 0],
+  drl: [0xdfe5ea, 0.25, 0.1, 0],
+  taillight: [0x860b0e, 0.12, 0.1, 0],
+  reverse_light: [0xb9bec3, 0.15, 0.1, 0],
+  mirror: [0xc4cbd2, 0.04, 1, 0],
+  tire: [0x171717, 0.93, 0, 0],
+  rim: [0xaeb3b8, 0.3, 1, 0],
+};
+const PAINTS = [
+  0xe8e9ea, 0xdfe1e2, 0xa9adb1, 0x8d9297, 0x54585d, 0x2c2f33, 0x101113, 0x15171a,
+  0x16365f, 0x2a5d93, 0x7a1218, 0x8f8167, 0x24402f, 0x6b3a1e, 0xc7cacc, 0x3d4247,
+];
+
+const GRID = 8; // number plates: an 8 x 32 atlas, the last cell is plain white
+const ROWS = 32;
+
+function plateAtlas(rnd) {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, 1024, 1024);
+  const letters = 'ABEKMHOPCTX';
+  const L = () => letters[Math.floor(rnd() * letters.length)];
+  for (let i = 0; i < GRID * ROWS - 1; i++) {
+    const text = `${L()} ${String(100 + Math.floor(rnd() * 900))} ${L()}${L()}`;
+    drawPlate(g, (i % GRID) * 128, Math.floor(i / GRID) * 32, 128, 32, text);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** One geometry out of the exported object: a mesh per material becomes vertex attributes. */
+function pack(object, extras) {
+  const parts = [];
+  const color = new THREE.Color();
+  object.updateWorldMatrix(true, true);
+  object.traverse((m) => {
+    if (!m.isMesh) return;
+    let { name } = m.material;
+    if (name.startsWith('mirror')) name = 'mirror';
+    const [hex, rough, metal, paint] = LOOK[name];
+    color.set(hex);
+    const src = m.geometry;
+    const g = new THREE.BufferGeometry();
+    g.setIndex(src.index);
+    g.setAttribute('position', src.attributes.position);
+    g.setAttribute('normal', src.attributes.normal);
+    const n = src.attributes.position.count;
+    const col = new Float32Array(n * 3);
+    const mat = new Float32Array(n * 3);
+    const uv = new Float32Array(n * 2).fill(-1); // -1: not a number plate
+    for (let i = 0; i < n; i++) {
+      color.toArray(col, i * 3);
+      mat.set([rough, metal, paint], i * 3);
+    }
+    if (name === 'plate') {
+      const p = src.attributes.position;
+      for (let i = 0; i < n; i++) {
+        const front = p.getZ(i) > 0;
+        const [y0, y1] = front ? extras.plate_f : extras.plate_r;
+        const u = (p.getX(i) + 0.26) / 0.52;
+        uv[i * 2] = Math.min(0.999, Math.max(0.001, front ? u : 1 - u));
+        uv[i * 2 + 1] = Math.min(0.999, Math.max(0.001, (p.getY(i) - y0) / (y1 - y0)));
+      }
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aLook', new THREE.BufferAttribute(mat, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    parts.push(g);
+  });
+  return mergeGeometries(parts);
+}
+
+/** Points of a coarse convex outline of the body: enough for a collision shape. */
+function hullPoints(geometry, maxHalfWidth) {
+  const p = geometry.attributes.position;
+  const out = [];
+  const seen = new Set();
+  const dirs = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    for (const y of [-1.2, -0.25, 0.25, 0.8, 2]) dirs.push([Math.sin(a), y, Math.cos(a)]);
+  }
+  for (const [dx, dy, dz] of dirs) {
+    let best = -Infinity;
+    let k = 0;
+    for (let i = 0; i < p.count; i++) {
+      if (Math.abs(p.getX(i)) > maxHalfWidth) continue; // door mirrors fold away
+      const d = p.getX(i) * dx + p.getY(i) * dy + p.getZ(i) * dz;
+      if (d > best) {
+        best = d;
+        k = i;
+      }
+    }
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(p.getX(k), p.getY(k), p.getZ(k));
+  }
+  return new Float32Array(out);
+}
+
+/** Standard three.js shading with roughness, metalness, paint and plate taken from attributes. */
+function makeMaterial(atlas, clearcoat) {
+  const Material = clearcoat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+  const mat = new Material({ vertexColors: true, map: atlas, ...(clearcoat ? { clearcoat: 1, clearcoatRoughness: 0.04 } : {}) });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aLook;\nattribute vec2 aCell;\nvarying vec3 vLook;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>
+        vMapUv = uv.x < 0.0 ? vec2(1.0 - 0.5 / ${GRID}.0, 0.5 / ${ROWS}.0) : (uv + aCell) / vec2(${GRID}.0, ${ROWS}.0);
+        vLook = aLook;`)
+      .replace('#include <color_vertex>', 'vColor = mix(color, instanceColor, aLook.z);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLook;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLook.x;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vLook.y;')
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>${clearcoat ? '\nmaterial.clearcoat = vLook.z;' : ''}`);
+  };
+  return mat;
+}
+
+export class ParkedCars {
+  /** @param cars list of {type 0..2, x, z, yaw, paint, plate} */
+  constructor(gltf, cars, { detail = 'high' } = {}) {
+    this.group = new THREE.Group();
+    this.group.name = 'parked-cars';
+    this.cars = cars;
+    this.reach = detail === 'high' ? [20, 75] : [13, 40]; // metres up to which the fine and the middle model are used
+    const atlas = plateAtlas(mulberry32(404));
+    const fine = makeMaterial(atlas, detail === 'high');
+    const coarse = makeMaterial(atlas, false);
+    this.materials = [fine, coarse];
+
+    this.solids = [];
+    this.sets = TYPES.map((name, type) => {
+      const near = gltf.getObjectByName(name);
+      const list = cars.filter((c) => c.type === type);
+      const extras = near.userData;
+      const mesh = (object, material) => {
+        const m = new THREE.InstancedMesh(pack(object, extras), material, Math.max(1, list.length));
+        m.geometry.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array(m.count * 2), 2));
+        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.count * 3), 3);
+        m.receiveShadow = true;
+        m.frustumCulled = false; // the instances move between the meshes all the time
+        this.group.add(m);
+        return m;
+      };
+      const levels = [mesh(near, fine), mesh(gltf.getObjectByName(name + '_far'), coarse), mesh(gltf.getObjectByName(name + '_low'), coarse)];
+      const set = { list, levels, caster: this.addCaster(levels[2].geometry, list.length) };
+      const points = hullPoints(levels[1].geometry, extras.half_width + 0.02);
+      list.forEach((c, i) => {
+        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw);
+        c.matrix = new THREE.Matrix4().compose(new THREE.Vector3(c.x, 0, c.z), q, new THREE.Vector3(1, 1, 1));
+        c.color = new THREE.Color(c.paint);
+        c.cell = [c.plate % GRID, ROWS - 1 - Math.floor(c.plate / GRID)];
+        c.size = { length: extras.length, halfWidth: extras.half_width };
+        this.solids.push({ type: 'hull', points, x: c.x, z: c.z, rot: c.yaw });
+        set.caster.setMatrixAt(i, c.matrix);
+      });
+      return set;
+    });
+    this.addContactShadows();
+    this.timer = 0;
+    this.sort(new THREE.Vector3(0, 0, 0));
+  }
+
+  /** Throws the shadows of all cars of one type; itself invisible, and light on triangles. */
+  addCaster(geometry, count) {
+    const caster = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), Math.max(1, count));
+    caster.count = count;
+    caster.castShadow = true;
+    caster.frustumCulled = false;
+    this.group.add(caster);
+    return caster;
+  }
+
+  addContactShadows() {
+    const g = new THREE.PlaneGeometry(1, 1);
+    g.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({ map: contactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.8, color: 0x000000 });
+    const mesh = new THREE.InstancedMesh(g, mat, Math.max(1, this.cars.length));
+    const s = new THREE.Matrix4();
+    this.cars.forEach((c, i) => {
+      s.makeScale(c.size.halfWidth * 2 + 0.75, 1, c.size.length + 0.7);
+      s.setPosition(0, 0.021, 0);
+      mesh.setMatrixAt(i, s.premultiply(c.matrix));
+    });
+    mesh.count = this.cars.length;
+    mesh.renderOrder = 1;
+    mesh.frustumCulled = false;
+    this.group.add(mesh);
+  }
+
+  setReflections({ map, intensity }) {
+    for (const m of this.materials) {
+      m.envMap = map;
+      m.envMapIntensity = intensity;
+    }
+  }
+
+  /** The closer a car is to the camera, the finer its model. */
+  sort(eye) {
+    for (const { list, levels } of this.sets) {
+      const n = [0, 0, 0];
+      for (const c of list) {
+        const d = Math.hypot(c.x - eye.x, c.z - eye.z, eye.y);
+        const level = d < this.reach[0] ? 0 : d < this.reach[1] ? 1 : 2;
+        const mesh = levels[level];
+        const i = n[level]++;
+        mesh.setMatrixAt(i, c.matrix);
+        mesh.setColorAt(i, c.color);
+        mesh.geometry.attributes.aCell.setXY(i, c.cell[0], c.cell[1]);
+      }
+      for (const [k, m] of levels.entries()) {
+        m.count = n[k];
+        m.visible = m.count > 0;
+        m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.aCell.needsUpdate = true;
+      }
+    }
+  }
+
+  update(dt, eye) {
+    this.timer -= dt;
+    if (this.timer > 0) return;
+    this.timer = 0.25;
+    this.sort(eye);
+  }
+}
+
+/** Fills part of the stalls: the closer to the shop, the busier. The same seed gives the same car park. */
+export function chooseParked(stalls, count, seed = 77) {
+  const rnd = mulberry32(seed);
+  const free = stalls.filter((s) => !s.reserved);
+  const rows = Math.max(...stalls.map((s) => s.row)) + 1;
+  const ranked = free
+    .map((s) => ({ s, k: rnd() / (1.25 - (s.row / rows) * 0.85) }))
+    .sort((a, b) => a.k - b.k)
+    .slice(0, count);
+  return ranked.map(({ s }) => {
+    const type = [0, 0, 1, 1, 2, 2, 2][Math.floor(rnd() * 7)];
+    const backedIn = rnd() < 0.22;
+    s.occupied = true;
+    const forward = s.angle === Math.PI ? -1 : 1; // towards the wheel stop
+    return {
+      type,
+      x: s.x + (rnd() - 0.5) * 0.26,
+      z: s.z - forward * rnd() * 0.3,
+      yaw: s.angle + (backedIn ? Math.PI : 0) + (rnd() - 0.5) * 0.05,
+      paint: PAINTS[Math.floor(rnd() * PAINTS.length)],
+      plate: Math.floor(rnd() * (GRID * ROWS - 1)),
+    };
+  });
+}

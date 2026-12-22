@@ -1,0 +1,141 @@
+// Faces of the traffic signs, painted into one 1024 x 1024 atlas of 256 px cells.
+import * as THREE from 'three';
+
+const CELLS = ['parking', 'speed10', 'speed40', 'giveway', 'stop', 'crosswalk', 'wheelchair', 'noentry', 'onewayRight', 'onewayLeft', 'carts', 'mainroad'];
+export const ROUND = new Set(['speed10', 'speed40', 'noentry', 'stop']);
+
+export function signCell(name) {
+  const i = CELLS.indexOf(name);
+  return [i % 4, Math.floor(i / 4)];
+}
+
+export function signAtlas(anisotropy) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1024;
+  const g = c.getContext('2d');
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = g.lineCap = 'round';
+
+  const disc = (r, color) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(128, 128, r, 0, 7);
+    g.fill();
+  };
+  const poly = (pts, color) => {
+    g.fillStyle = color;
+    g.beginPath();
+    pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y));
+    g.closePath();
+    g.fill();
+  };
+  const plate = (color) => {
+    g.fillStyle = '#f5f5f2';
+    g.fillRect(2, 2, 252, 252);
+    g.fillStyle = color;
+    g.fillRect(12, 12, 232, 232);
+  };
+  const line = (w, pts, color) => {
+    g.strokeStyle = color;
+    g.lineWidth = w;
+    g.beginPath();
+    pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y));
+    g.stroke();
+  };
+  const text = (t, size, y = 134, color = '#f7f7f4') => {
+    g.fillStyle = color;
+    g.font = `800 ${size}px Arial, sans-serif`;
+    g.fillText(t, 128, y);
+  };
+  const limit = (t) => {
+    disc(126, '#c3141c');
+    disc(96, '#f7f7f4');
+    text(t, 118, 136, '#141414');
+  };
+  const arrow = (dir) => {
+    plate('#1b57b5');
+    const f = (x) => 128 + dir * x;
+    poly([[f(-88), 106], [f(18), 106], [f(18), 66], [f(92), 128], [f(18), 190], [f(18), 150], [f(-88), 150]], '#f7f7f4');
+  };
+  const walker = (color) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(134, 88, 11, 0, 7);
+    g.fill();
+    line(15, [[132, 112], [126, 150]], color);
+    line(11, [[126, 150], [148, 176], [152, 200]], color);
+    line(11, [[126, 150], [112, 178], [92, 198]], color);
+    line(9, [[134, 114], [154, 134]], color);
+    line(9, [[130, 114], [108, 134]], color);
+  };
+  const draw = {
+    parking: () => { plate('#1b57b5'); text('P', 190, 140); },
+    speed10: () => limit('10'),
+    speed40: () => limit('40'),
+    giveway: () => {
+      poly([[4, 24], [252, 24], [128, 240]], '#c3141c');
+      poly([[46, 48], [210, 48], [128, 190]], '#f7f7f4');
+    },
+    stop: () => {
+      const oct = (r) => Array.from({ length: 8 }, (_, i) => [128 + r * Math.cos(((i + 0.5) * Math.PI) / 4), 128 + r * Math.sin(((i + 0.5) * Math.PI) / 4)]);
+      poly(oct(127), '#f7f7f4');
+      poly(oct(118), '#c3141c');
+      text('STOP', 76, 134);
+    },
+    crosswalk: () => {
+      plate('#1b57b5');
+      poly([[128, 28], [236, 222], [20, 222]], '#f7f7f4');
+      walker('#141414');
+      for (let i = 0; i < 5; i++) line(7, [[62 + i * 26, 206], [54 + i * 28, 216]], '#141414');
+    },
+    wheelchair: () => {
+      plate('#1b57b5');
+      g.fillStyle = '#f7f7f4';
+      g.beginPath();
+      g.arc(110, 58, 15, 0, 7);
+      g.fill();
+      line(17, [[112, 88], [116, 138], [160, 138], [180, 190], [200, 182]], '#f7f7f4');
+      line(12, [[114, 110], [152, 110]], '#f7f7f4');
+      g.lineWidth = 13;
+      g.strokeStyle = '#f7f7f4';
+      g.beginPath();
+      g.arc(114, 160, 44, -2.2, 1.0, true);
+      g.stroke();
+    },
+    noentry: () => {
+      disc(126, '#f7f7f4');
+      disc(119, '#c3141c');
+      g.fillStyle = '#f7f7f4';
+      g.fillRect(38, 104, 180, 48);
+    },
+    onewayRight: () => arrow(1),
+    onewayLeft: () => arrow(-1),
+    carts: () => {
+      plate('#1f7a46');
+      line(13, [[44, 74], [74, 74], [102, 166], [188, 166]], '#f7f7f4');
+      line(10, [[82, 96], [208, 96], [192, 142], [96, 142]], '#f7f7f4');
+      g.fillStyle = '#f7f7f4';
+      for (const x of [114, 178]) {
+        g.beginPath();
+        g.arc(x, 194, 14, 0, 7);
+        g.fill();
+      }
+    },
+    mainroad: () => {
+      poly([[128, 4], [252, 128], [128, 252], [4, 128]], '#f7f7f4');
+      poly([[128, 44], [212, 128], [128, 212], [44, 128]], '#f0b41e');
+    },
+  };
+  for (const name of CELLS) {
+    const [x, y] = signCell(name);
+    g.save();
+    g.translate(x * 256, y * 256);
+    draw[name]();
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = anisotropy;
+  return t;
+}

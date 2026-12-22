@@ -11,13 +11,16 @@
     <script type="module">
       // Dev tool: open /tools/model-viewer.html?view=34 while `npm run dev` runs.
       // Views: 34 (front three-quarter), r34 (rear three-quarter), side, front, back, top, wheel.
+      // Any other angle: ?cam=x,y,z,targetX,targetY,targetZ[,fov]
+      // ?parked shows the car park models in rows: fine, middle, light.
       import * as THREE from 'three';
       import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
       import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
       import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
       import { CarModel } from '../src/vehicle/CarModel.js';
+      import { ParkedCars } from '../src/world/ParkedCars.js';
 
-      const view = new URLSearchParams(location.search).get('view') || '34';
+      const query = new URLSearchParams(location.search);
       const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
       r.setPixelRatio(devicePixelRatio);
       r.setSize(innerWidth, innerHeight);
@@ -40,15 +43,29 @@
         34: [5.5, 2.2, 6.5, 0, 0.6, 0.3], r34: [-5.5, 2.4, -6.5, 0, 0.6, -0.2], side: [9, 1.0, 0, 0, 0.7, 0],
         front: [0, 1.0, 9, 0, 0.7, 0], back: [0, 1.2, -9, 0, 0.7, 0], top: [0.01, 12, 0, 0, 0, 0], wheel: [2.6, 0.6, 2.8, 0.8, 0.35, 1.4],
       };
-      const v = views[view] || views['34'];
+      const v = query.get('cam')?.split(',').map(Number) || views[query.get('view')] || views['34'];
+      if (v[6]) {
+        cam.fov = v[6];
+        cam.updateProjectionMatrix();
+      }
       cam.position.set(v[0], v[1], v[2]);
       const controls = new OrbitControls(cam, r.domElement);
       controls.target.set(v[3], v[4], v[5]);
       controls.update();
-      const car = await CarModel.load(new GLTFLoader(), './../models/sedan.glb');
-      scene.add(car.root);
-      car.setWheelPose(0, 0, 0.35, 0);
-      car.setWheelPose(1, 0, 0.35, 0);
+      if (query.has('parked')) {
+        const gltf = await new GLTFLoader().loadAsync('./../models/parked.glb');
+        const yaw = query.has('back') ? Math.PI : 0;
+        const list = [0, 1, 2].flatMap((type) => [0, 1, 2].map((k) => ({ type, x: 2.8 - type * 2.8, z: -6.5 * k, yaw, paint: [0x2a5d93, 0xdfe1e2, 0x54585d][type], plate: type * 9 + k })));
+        const parked = new ParkedCars(gltf.scene, list);
+        parked.reach = [100, 107]; // one row per level of detail, seen from z = 97
+        parked.sort(new THREE.Vector3(0, 0, 97));
+        scene.add(parked.group);
+      } else {
+        const car = await CarModel.load(new GLTFLoader(), './../models/sedan.glb');
+        scene.add(car.root);
+        const lights = query.get('lights') || '';
+        car.setLights({ brake: lights.includes('b'), reverse: lights.includes('r') });
+      }
       window.__ready = true;
       r.setAnimationLoop(() => { controls.update(); r.render(scene, cam); });
     </script>

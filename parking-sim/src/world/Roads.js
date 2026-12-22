@@ -1,0 +1,66 @@
+// The access road and the street it meets: asphalt, kerbs, sidewalks and lane markings.
+import { ASPHALT, CROSSING_Z, KERB, LOT, PATHS, ROAD, STREET, TURN, WALK, kerbLines } from './layout.js';
+import { roadUV, streetUV } from './groundMaps.js';
+
+const HD = LOT.depth / 2;
+const NORTH = STREET.z - STREET.half;
+const SOUTH = STREET.z + STREET.half;
+
+/** Lane arrow: straight ahead, 2.6 m long. */
+export const ARROW = [[0, 1.3], [0.42, 0.45], [0.13, 0.45], [0.13, -1.3], [-0.13, -1.3], [-0.13, 0.45], [-0.42, 0.45]];
+const TURN_ARROW = [[0.13, -1.3], [0.13, 0.25], [0.45, 0.62], [0.72, 0.62], [0.72, 0.28], [1.25, 0.78], [0.72, 1.28], [0.72, 0.92], [0.32, 0.92], [-0.13, 0.42], [-0.13, -1.3]];
+
+export function buildRoads(paving) {
+  // asphalt: everything but the car park itself
+  for (const r of ASPHALT.slice(1)) {
+    const street = r[1] >= NORTH;
+    paving.asphalt(r, street ? (x, z) => streetUV(x + 20, z - STREET.z) : (x, z) => roadUV(z - HD, x));
+  }
+
+  const lines = kerbLines();
+  paving.kerb(lines.main);
+  paving.kerb(lines.south);
+  for (const l of [lines.aroundLot, lines.streetEast, lines.streetWest, lines.south]) paving.walk(l);
+  for (const pts of lines.corners) paving.solids.push({ type: 'prism', pts, h: KERB.height, slope: 0.12 });
+  // the sidewalk goes on along the road as far as the crossing
+  const [x0, x1, z0, z1] = [ROAD.half + KERB.width, ROAD.half + KERB.width + WALK, HD + TURN.lot, CROSSING_Z + 2];
+  for (const s of [-1, 1]) {
+    paving.slab([[s * x0, z0], [s * x1, z0], [s * x1, z1], [s * x0, z1]]);
+    paving.step(Math.min(s * x0, s * x1), z0, Math.max(s * x0, s * x1), z1);
+  }
+
+  for (const [x0, z0, x1, z1] of PATHS) paving.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0.02);
+
+  // what the wheels feel: kerb and sidewalk as low steps
+  const [w, k, e] = [LOT.width / 2, KERB.width + WALK, STREET.length / 2];
+  paving.step(-w - k, -HD - k, w + k, -HD);
+  for (const s of [-1, 1]) {
+    const box = (x0, z0, x1, z1) => paving.step(Math.min(s * x0, s * x1), z0, Math.max(s * x0, s * x1), z1);
+    box(w, -HD, w + k, HD + k);
+    box(ROAD.half + TURN.lot, HD, w, HD + k);
+    box(ROAD.half, HD + TURN.lot, ROAD.half + KERB.width, NORTH - TURN.street);
+    box(ROAD.half + TURN.street, NORTH - k, e, NORTH);
+  }
+  paving.step(-e, SOUTH, e, SOUTH + k);
+
+  // access road
+  for (let z = HD + 13; z < NORTH - 14; z += 6) paving.bar('white', 0, z, 0.12, 3);
+  paving.bar('white', 0, HD + 6.5, 0.12, 6); // solid near the car park
+  paving.bar('white', 0, NORTH - 8.5, 0.12, 9);
+  for (const s of [-1, 1]) paving.bar('white', s * (ROAD.half - 0.35), (HD + 5 + NORTH - 7) / 2, 0.12, NORTH - 12 - HD);
+  paving.bar('white', -2.5, NORTH - 3.6, 4.2, 0.4); // give way before the street
+  for (let i = 0; i < 9; i++) paving.bar('white', -4.4 + i * 1.1, CROSSING_Z, 0.55, 3);
+  paving.shape('white', ARROW, 2.5, HD + 24);
+  paving.shape('white', ARROW, -2.5, HD + 24, Math.PI);
+  paving.shape('white', TURN_ARROW, -2.7, NORTH - 11, Math.PI);
+
+  // street
+  const gap = 9;
+  for (const s of [-1, 1]) {
+    for (let x = gap + 2; x < e - 4; x += 6) paving.bar('white', s * x, STREET.z, 3, 0.12);
+    paving.bar('white', s * (gap + e) / 2, NORTH + 0.35, e - gap, 0.12);
+  }
+  paving.bar('white', 0, SOUTH - 0.35, 2 * e, 0.12);
+  for (let i = 0; i < 9; i++) paving.bar('white', 17, STREET.z - 4.4 + i * 1.1, 3, 0.55);
+  return paving;
+}

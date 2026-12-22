@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node tests/physics.test.mjs",
-    "model": "blender -b --factory-startup --python tools/blender/make_sedan.py -- public/models/sedan.glb",
+    "model": "blender -b --factory-startup --python tools/blender/make_cars.py -- public/models",
     "pack": "npm run build && node tools/pack-preview.mjs"
   },
   "dependencies": {

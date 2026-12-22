@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { pickQuality, AdaptiveResolution, isMobile } from './Quality.js';
 import { SkyEnvironment } from '../world/SkyEnvironment.js';
 import { Lighting } from '../world/Lighting.js';
-import { ParkingLot } from '../world/ParkingLot.js';
-import { Surroundings } from '../world/Surroundings.js';
+import { World } from '../world/World.js';
+import { ParkedCars, chooseParked } from '../world/ParkedCars.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PhysicsWorld } from '../physics/PhysicsWorld.js';
 import { Vehicle } from '../vehicle/Vehicle.js';
@@ -16,6 +16,8 @@ import { Hud } from '../ui/Hud.js';
 
 // on the access road, facing the car park
 const SPAWN = { x: 2.4, z: 62, yaw: Math.PI };
+const PARKED_CARS = 'models/parked.glb';
+const REFLECTION_POINT = { x: 0, y: 1.1, z: 8.5 }; // in the middle aisle
 
 export class Game {
   constructor(canvas) {
@@ -42,7 +44,7 @@ export class Game {
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.maxPixelRatio));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 0.62;
+    r.toneMappingExposure = 0.7;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -51,10 +53,10 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.2, 6000);
 
     const anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy());
-    this.sky = new SkyEnvironment(r, this.scene, { elevation: 34, azimuth: 140 });
+    this.sky = new SkyEnvironment(r, this.scene, { elevation: 36, azimuth: 38 });
     this.lighting = new Lighting(this.scene, this.sky.sunDirection, this.quality);
-    this.lot = new ParkingLot(this.scene, this.quality, anisotropy);
-    this.surroundings = new Surroundings(this.scene, this.lot, this.quality, anisotropy);
+    this.world = new World(this.scene, this.quality, anisotropy);
+    this.lot = this.world.lot;
 
     this.adaptive = new AdaptiveResolution(r, this.quality.maxPixelRatio);
     this.clock = new THREE.Clock();
@@ -76,16 +78,24 @@ export class Game {
     this.onResize();
   }
 
-  /** Loads what comes over the network: the physics engine and the car. */
+  /** Loads what comes over the network: the physics engine and the cars. */
   async load() {
-    const [rapier, model] = await Promise.all([
+    const loader = new GLTFLoader();
+    const [rapier, model, others] = await Promise.all([
       import('@dimforge/rapier3d-compat').then(async (m) => {
         await m.default.init();
         return m.default;
       }),
-      CarModel.load(new GLTFLoader(), SEDAN.model, { paint: SEDAN.paint, mirrorEvery: this.quality.name === 'low' ? 2 : 1 }),
+      CarModel.load(loader, SEDAN.model, { paint: SEDAN.paint, detail: this.quality.name }),
+      loader.loadAsync(PARKED_CARS),
     ]);
-    this.physics = new PhysicsWorld(rapier, [...this.lot.solids, ...this.surroundings.solids]);
+    this.parked = new ParkedCars(others.scene, chooseParked(this.lot.stalls, this.quality.parkedCars), { detail: this.quality.name });
+    this.scene.add(this.parked.group);
+    this.physics = new PhysicsWorld(rapier, [...this.world.solids, ...this.parked.solids]);
+    // paint, glass and chrome mirror the real car park, not just the sky
+    const reflections = this.sky.captureSurroundings(REFLECTION_POINT);
+    this.parked.setReflections(reflections);
+    model.setReflections(reflections);
     this.car = new Vehicle(this.physics, model, SEDAN, SPAWN);
     this.scene.add(model.root);
     this.cameraController = new CameraController(this.camera, this.canvas, this.car, isMobile ? 'high' : 'chase');
@@ -125,6 +135,7 @@ export class Game {
     this.car.sync(alpha);
     this.lighting.followShadow(this.car.position);
     this.cameraController.update(dt);
+    this.parked.update(dt, this.camera.position);
     this.car.model.mirrors.update(this.renderer, this.scene, this.car);
     this.renderer.render(this.scene, this.camera);
     this.hud.update(dt, this.car, this.input.lever);
@@ -149,6 +160,7 @@ export class Game {
       speed: this.car.sim.speed,
       position: this.car.position.toArray(),
       stalls: this.lot.stalls.length,
+      parkedCars: this.parked.cars.length,
     };
   }
 }

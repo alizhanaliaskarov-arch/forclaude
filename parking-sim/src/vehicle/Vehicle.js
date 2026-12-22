@@ -4,6 +4,7 @@ import { VehiclePhysics } from './VehiclePhysics.js';
 
 export class Vehicle {
   constructor(physics, model, spec, spawn) {
+    this.physics = physics;
     this.spec = spec;
     this.model = model;
     this.sim = new VehiclePhysics(physics, spec, spawn);
@@ -29,6 +30,7 @@ export class Vehicle {
       const o = prev.wheels[i];
       this.model.setWheelPose(i, mix(o.steer, w.steer), mix(o.y, w.y), mix(o.spin, w.spin));
     });
+    this.model.layContactShadow();
     this.model.setSteeringWheel(this.sim.steer * this.spec.steer.wheelTurns * Math.PI * 2);
     this.model.setLights({ brake: this.sim.braking, reverse: this.sim.reverse });
     this.model.setGauges(this.kmh, this.sim.drivetrain.rpm, this.sim.gearLabel);

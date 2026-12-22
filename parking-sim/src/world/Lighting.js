@@ -9,7 +9,7 @@ export class Lighting {
    * @param {number} shadowRadius half-size (m) of the area that receives sharp shadows
    */
   constructor(scene, sunDirection, quality, shadowRadius = 48) {
-    this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x5b5146, 0.9);
+    this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x5b5146, 0.25);
     scene.add(this.hemi);
 
     this.sun = new THREE.DirectionalLight(0xfff1de, 3.2);
@@ -49,7 +49,7 @@ export class Lighting {
     this.sun.shadow.camera.updateProjectionMatrix();
     // warmer, weaker light when the sun is low
     const h = THREE.MathUtils.clamp(dir.y, 0, 1);
-    this.sun.intensity = 2 + 3.4 * Math.sqrt(h);
+    this.sun.intensity = 3.1 + 5.3 * Math.sqrt(h);
     this.sun.color.setHSL(0.09, 0.6 - 0.45 * h, 0.75 + 0.2 * h);
   }
 }
