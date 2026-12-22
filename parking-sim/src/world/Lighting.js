@@ -8,7 +8,7 @@ export class Lighting {
    * @param {{shadowMapSize:number}} quality
    * @param {number} shadowRadius half-size (m) of the area that receives sharp shadows
    */
-  constructor(scene, sunDirection, quality, shadowRadius = 75) {
+  constructor(scene, sunDirection, quality, shadowRadius = 48) {
     this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x5b5146, 0.9);
     scene.add(this.hemi);
 
@@ -27,10 +27,23 @@ export class Lighting {
     s.radius = 3;
     scene.add(this.sun, this.sun.target);
 
+    this.texel = (2 * shadowRadius) / quality.shadowMapSize;
     this.setSunDirection(sunDirection);
   }
 
+  /** Keeps the sharp shadow area around a point. Moves in whole texels, so edges do not shimmer. */
+  followShadow(p) {
+    const cam = this.sun.shadow.camera;
+    const local = p.clone().applyQuaternion(cam.quaternion.clone().invert());
+    local.x = Math.round(local.x / this.texel) * this.texel;
+    local.y = Math.round(local.y / this.texel) * this.texel;
+    const c = local.applyQuaternion(cam.quaternion);
+    this.sun.target.position.copy(c);
+    this.sun.position.copy(this.dir).multiplyScalar(200).add(c);
+  }
+
   setSunDirection(dir) {
+    this.dir = dir.clone();
     this.sun.position.copy(dir).multiplyScalar(200);
     this.sun.target.position.set(0, 0, 0);
     this.sun.shadow.camera.updateProjectionMatrix();

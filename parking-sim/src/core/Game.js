@@ -1,18 +1,37 @@
-// Owns the renderer, scene, camera and the main loop. Later stages (car, physics, levels) plug in here.
+// Owns the renderer, scene, physics, car, camera and the main loop.
 import * as THREE from 'three';
-import { pickQuality, AdaptiveResolution } from './Quality.js';
+import { pickQuality, AdaptiveResolution, isMobile } from './Quality.js';
 import { SkyEnvironment } from '../world/SkyEnvironment.js';
 import { Lighting } from '../world/Lighting.js';
 import { ParkingLot } from '../world/ParkingLot.js';
 import { Surroundings } from '../world/Surroundings.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { PhysicsWorld } from '../physics/PhysicsWorld.js';
+import { Vehicle } from '../vehicle/Vehicle.js';
+import { CarModel } from '../vehicle/CarModel.js';
+import { SEDAN } from '../vehicle/specs.js';
+import { DriveInput } from '../controls/DriveInput.js';
 import { CameraController } from '../controls/CameraController.js';
 import { Hud } from '../ui/Hud.js';
+
+// on the access road, facing the car park
+const SPAWN = { x: 2.4, z: 62, yaw: Math.PI };
 
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.quality = pickQuality();
-    this.hud = new Hud({ onReset: () => this.cameraController.reset() });
+    const actions = {
+      camera: () => this.cameraController && this.hud.toast('Камера: ' + this.cameraController.next().label),
+      reset: () => this.resetCar(true),
+      respawn: () => this.resetCar(false),
+      lever: () => {
+        this.input.touch = true;
+        this.input.lever = !this.input.lever;
+      },
+    };
+    this.hud = new Hud(actions);
+    this.input = new DriveInput(actions, isMobile);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -36,7 +55,6 @@ export class Game {
     this.lighting = new Lighting(this.scene, this.sky.sunDirection, this.quality);
     this.lot = new ParkingLot(this.scene, this.quality, anisotropy);
     this.surroundings = new Surroundings(this.scene, this.lot, this.quality, anisotropy);
-    this.cameraController = new CameraController(this.camera, canvas);
 
     this.adaptive = new AdaptiveResolution(r, this.quality.maxPixelRatio);
     this.clock = new THREE.Clock();
@@ -58,27 +76,58 @@ export class Game {
     this.onResize();
   }
 
+  /** Loads what comes over the network: the physics engine and the car. */
+  async load() {
+    const [rapier, model] = await Promise.all([
+      import('@dimforge/rapier3d-compat').then(async (m) => {
+        await m.default.init();
+        return m.default;
+      }),
+      CarModel.load(new GLTFLoader(), SEDAN.model, { paint: SEDAN.paint, mirrorEvery: this.quality.name === 'low' ? 2 : 1 }),
+    ]);
+    this.physics = new PhysicsWorld(rapier, [...this.lot.solids, ...this.surroundings.solids]);
+    this.car = new Vehicle(this.physics, model, SEDAN, SPAWN);
+    this.scene.add(model.root);
+    this.cameraController = new CameraController(this.camera, this.canvas, this.car, isMobile ? 'high' : 'chase');
+  }
+
+  resetCar(inPlace) {
+    if (!this.car) return;
+    this.car.reset(inPlace);
+    this.input.lever = false;
+    this.cameraController.snap();
+  }
+
   onResize() {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // a portrait phone needs a wider vertical view to show the lot
-    this.camera.fov = w / h < 0.8 ? 68 : 55;
     this.camera.updateProjectionMatrix();
+    this.cameraController?.fitFov();
   }
 
   start() {
     this.running = true;
+    this.clock.getDelta(); // loading time is not driving time
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
   frame() {
     if (!this.running) return;
     const dt = Math.min(this.clock.getDelta(), 0.1);
+    const { sim } = this.car;
+    const alpha = this.physics.advance(
+      dt,
+      (h) => sim.step(h, this.input.read(h, sim.reverse)),
+      () => sim.afterStep(),
+    );
+    this.car.sync(alpha);
+    this.lighting.followShadow(this.car.position);
     this.cameraController.update(dt);
+    this.car.model.mirrors.update(this.renderer, this.scene, this.car);
     this.renderer.render(this.scene, this.camera);
-    this.hud.update(dt);
+    this.hud.update(dt, this.car, this.input.lever);
     this.adaptive.update(dt);
     if (!this.firstFrame) {
       this.firstFrame = true;
@@ -96,6 +145,9 @@ export class Game {
       triangles: i.render.triangles,
       geometries: i.memory.geometries,
       textures: i.memory.textures,
+      colliders: this.physics.world.colliders.len(),
+      speed: this.car.sim.speed,
+      position: this.car.position.toArray(),
       stalls: this.lot.stalls.length,
     };
   }

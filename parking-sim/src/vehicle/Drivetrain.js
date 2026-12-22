@@ -1,0 +1,78 @@
+// Engine and automatic gearbox: throttle + wheel speed in, force at the road out.
+export class Drivetrain {
+  constructor(spec) {
+    this.spec = spec;
+    this.reset();
+  }
+
+  reset() {
+    this.gear = 1; // -1 reverse, 1..n forward
+    this.rpm = this.spec.engine.idle;
+    this.shiftTimer = 0;
+    this.sinceShift = 1;
+  }
+
+  torqueAt(rpm) {
+    const t = this.spec.engine.torque;
+    if (rpm <= t[0][0]) return t[0][1];
+    for (let i = 1; i < t.length; i++) {
+      if (rpm <= t[i][0]) {
+        const [r0, a] = t[i - 1];
+        const [r1, b] = t[i];
+        return a + ((b - a) * (rpm - r0)) / (r1 - r0);
+      }
+    }
+    return 0; // rev limiter
+  }
+
+  ratio(gear = this.gear) {
+    const g = this.spec.gearbox;
+    return (gear < 0 ? g.reverse : g.ratios[gear - 1]) * g.final;
+  }
+
+  /** @param speed forward speed in m/s (negative when rolling backwards) @returns newtons, signed */
+  update(dt, throttle, speed, reverse) {
+    const { engine, gearbox } = this.spec;
+    if (reverse !== this.gear < 0) {
+      this.gear = reverse ? -1 : 1;
+      this.shiftTimer = 0;
+    }
+    const wheelRpm = (gear) => ((Math.abs(speed) / this.spec.wheelRadius) * 60 * this.ratio(gear)) / (2 * Math.PI);
+
+    this.sinceShift += dt;
+    if (this.shiftTimer > 0) this.shiftTimer -= dt;
+    else if (this.gear > 0 && this.sinceShift > 0.6) {
+      const rpm = wheelRpm(this.gear);
+      const up = 2300 + throttle * 3900;
+      const down = 1150 + throttle * 1500;
+      let next = this.gear;
+      if (rpm > up && this.gear < gearbox.ratios.length) next++;
+      else if (rpm < down && this.gear > 1 && wheelRpm(this.gear - 1) < up * 0.92) next--;
+      if (next !== this.gear) {
+        this.gear = next;
+        this.shiftTimer = gearbox.shiftTime;
+        this.sinceShift = 0;
+      }
+    }
+
+    // the torque converter lets the engine rev above the wheels when pulling away
+    const coupled = wheelRpm(this.gear);
+    const slip = engine.idle + throttle * 1500;
+    const target = Math.min(engine.redline + 100, Math.max(coupled, slip));
+    this.rpm += (target - this.rpm) * Math.min(1, dt * 12);
+
+    if (this.shiftTimer > 0 || throttle <= 0) return 0;
+    const revs = Math.max(coupled, slip);
+    // closing the throttle a little must not feel like an on/off switch: soften the pedal
+    const pedal = throttle * (0.55 + 0.45 * throttle);
+    const limit = this.gear < 0 && Math.abs(speed) > 9 ? 0 : 1; // about 32 km/h in reverse
+    const f = (this.torqueAt(revs) * pedal * this.ratio() * gearbox.efficiency * limit) / this.spec.wheelRadius;
+    return this.gear < 0 ? -f : f;
+  }
+
+  /** Engine braking at the road with the throttle closed, newtons (always positive). */
+  engineBraking(speed) {
+    if (Math.abs(speed) < 1.5) return 0;
+    return (this.spec.engine.braking * this.ratio()) / this.spec.wheelRadius / 2.5;
+  }
+}

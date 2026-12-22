@@ -1,8 +1,9 @@
 // Everything around the lot: grass, street lamps, trees, distant buildings and hills.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { grassTexture, facadeTexture } from './textures.js';
-import { LOT } from './ParkingLot.js';
+import { grassTexture, facadeTexture, foliageTexture } from './textures.js';
+import { LOT, ROAD } from './ParkingLot.js';
+import { GRASS_Y } from '../physics/PhysicsWorld.js';
 
 function mulberry32(seed) {
   return function () {
@@ -21,12 +22,18 @@ export class Surroundings {
     this.group.name = 'surroundings';
     scene.add(this.group);
     this.rnd = mulberry32(2024);
+    this.solids = []; // collision shapes, see PhysicsWorld
 
     this.buildGround(quality, anisotropy);
     this.buildLamps(lot.lampSpots);
     this.buildTrees(quality.trees);
     this.buildBuildings();
     this.buildHills();
+    // invisible fence before the hills
+    const E = 1200;
+    for (const [x, z, w, d] of [[E, 0, 2, 2 * E], [-E, 0, 2, 2 * E], [0, E, 2 * E, 2], [0, -E, 2 * E, 2]]) {
+      this.solids.push({ type: 'box', x, z, w, d, h: 30 });
+    }
   }
 
   /** true if (x, z) is on the lot, its sidewalk or the access road (plus a margin) */
@@ -40,12 +47,34 @@ export class Surroundings {
 
   buildGround(quality, anisotropy) {
     const tex = grassTexture(quality.textureSize / 2, anisotropy);
-    tex.repeat.set(500, 500);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: 0xc9cfbd });
-    const geo = new THREE.PlaneGeometry(5000, 5000);
-    geo.rotateX(-Math.PI / 2);
+    // One 5 km quad under the asphalt looks fine from most angles, but depth is interpolated
+    // so coarsely across it that the grass can win over the road. So the lawn is tiled, with
+    // small tiles nearby, and has real holes where the ground is paved.
+    const hw = LOT.width / 2;
+    const hd = LOT.depth / 2;
+    const xs = [-2500, -1100, -500, -240, -120, -hw, -ROAD.half, ROAD.half, hw, 120, 240, 500, 1100, 2500];
+    const zs = [-2500, -1100, -500, -240, -120, -hd, hd, 70, 110, hd + ROAD.length, 240, 500, 1100, 2500];
+    const pos = [];
+    const uv = [];
+    for (let i = 0; i < xs.length - 1; i++) {
+      for (let j = 0; j < zs.length - 1; j++) {
+        const [x0, x1, z0, z1] = [xs[i], xs[i + 1], zs[j], zs[j + 1]];
+        const onLot = x0 >= -hw && x1 <= hw && z0 >= -hd && z1 <= hd;
+        const onRoad = x0 >= -ROAD.half && x1 <= ROAD.half && z0 >= hd && z1 <= hd + ROAD.length;
+        if (onLot || onRoad) continue;
+        for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]]) {
+          pos.push(x, 0, z);
+          uv.push(x / 10, z / 10);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.y = -0.06; // below the asphalt (0), so they never z-fight
+    mesh.position.y = GRASS_Y;
     mesh.receiveShadow = true;
     mesh.name = 'grass';
     this.group.add(mesh);
@@ -77,6 +106,7 @@ export class Surroundings {
       m.compose(new THREE.Vector3(s.x, 0.13, s.z), q, one);
       body.setMatrixAt(i, m);
       glass.setMatrixAt(i, m);
+      this.solids.push({ type: 'pole', x: s.x, z: s.z, r: 0.2, h: 8 });
     });
     body.castShadow = true;
     body.receiveShadow = true;
@@ -84,24 +114,49 @@ export class Surroundings {
     this.group.add(body, glass);
   }
 
+  /** Tufts of leaves scattered over a ball; lit as one round shape, so the crown looks full. */
+  crownGeometry(tufts) {
+    const rnd = mulberry32(5);
+    const parts = [];
+    const n = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const Z = new THREE.Vector3(0, 0, 1);
+    for (let i = 0; i < tufts; i++) {
+      // even spread (golden spiral), a little more leaves on top than underneath
+      const y = 1 - ((i + 0.5) / tufts) * 1.75;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const a = i * 2.39996;
+      n.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      const g = new THREE.PlaneGeometry(1.25, 1.25);
+      // tilted at random, otherwise tufts at the outline would be seen edge-on
+      const tilt = n.clone().add(new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(2.2)).normalize();
+      q.setFromUnitVectors(Z, tilt);
+      g.rotateZ(rnd() * 6.28);
+      g.applyQuaternion(q);
+      g.translate(n.x * 0.62, n.y * 0.62, n.z * 0.62);
+      const p = g.attributes.position;
+      const nrm = g.attributes.normal;
+      const v = new THREE.Vector3();
+      for (let k = 0; k < p.count; k++) {
+        v.fromBufferAttribute(p, k);
+        v.y += 0.25;
+        v.normalize();
+        nrm.setXYZ(k, v.x, v.y, v.z);
+      }
+      parts.push(g);
+    }
+    return mergeGeometries(parts);
+  }
+
   buildTrees(count) {
     const rnd = this.rnd;
-    // crown: a lumpy icosphere, so trees do not look like perfect balls
-    const crown = new THREE.IcosahedronGeometry(1, 2);
-    const p = crown.attributes.position;
-    const v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i);
-      const k = 1 + Math.sin(v.x * 5.1) * 0.08 + Math.sin(v.y * 6.3 + 1) * 0.08 + Math.sin(v.z * 4.7 + 2) * 0.08;
-      v.multiplyScalar(k);
-      p.setXYZ(i, v.x, v.y * 1.15, v.z);
-    }
-    crown.computeVertexNormals();
+    const crown = this.crownGeometry(26);
     const trunk = new THREE.CylinderGeometry(0.14, 0.24, 1, 7);
     trunk.translate(0, 0.5, 0);
 
-    const trunks = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.95 }), count);
-    const crowns = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), count * 2);
+    const trunks = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: 0x4f453a, roughness: 0.95 }), count);
+    const leaves = new THREE.MeshStandardMaterial({ map: foliageTexture(256), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 });
+    const crowns = new THREE.InstancedMesh(crown, leaves, count * 2);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const s = new THREE.Vector3();
@@ -120,6 +175,7 @@ export class Surroundings {
       const cr = 1.6 + rnd() * 1.6;
       m.compose(new THREE.Vector3(x, 0, z), q.identity(), s.set(1, h, 1));
       trunks.setMatrixAt(n, m);
+      this.solids.push({ type: 'pole', x, z, r: 0.22, h });
       for (let k = 0; k < 2; k++) {
         const ox = (rnd() - 0.5) * cr * 0.7;
         const oz = (rnd() - 0.5) * cr * 0.7;
@@ -127,7 +183,7 @@ export class Surroundings {
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28);
         m.compose(new THREE.Vector3(x + ox * k, h + cr * (0.55 + 0.5 * k), z + oz * k), q, s.set(sc, sc, sc));
         crowns.setMatrixAt(n * 2 + k, m);
-        col.setHSL(0.24 + rnd() * 0.07, 0.35 + rnd() * 0.2, 0.22 + rnd() * 0.1);
+        col.setHSL(0.24 + rnd() * 0.08, 0.26 + rnd() * 0.16, 0.27 + rnd() * 0.1);
         crowns.setColorAt(n * 2 + k, col);
       }
       n++;
@@ -167,6 +223,7 @@ export class Surroundings {
       }
       g.rotateY(-a);
       g.translate(x, h / 2, z);
+      this.solids.push({ type: 'box', x, z, w, d, h, rot: -a });
       byMat[i % mats.length].push(g);
     }
     byMat.forEach((list, i) => {

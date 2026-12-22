@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Model viewer (dev tool)</title>
+    <style>html,body{margin:0;height:100%;background:#8a96a3}canvas{display:block;width:100%;height:100%}</style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script type="module">
+      // Dev tool: open /tools/model-viewer.html?view=34 while `npm run dev` runs.
+      // Views: 34 (front three-quarter), r34 (rear three-quarter), side, front, back, top, wheel.
+      import * as THREE from 'three';
+      import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+      import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+      import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+      import { CarModel } from '../src/vehicle/CarModel.js';
+
+      const view = new URLSearchParams(location.search).get('view') || '34';
+      const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+      r.setPixelRatio(devicePixelRatio);
+      r.setSize(innerWidth, innerHeight);
+      r.toneMapping = THREE.ACESFilmicToneMapping;
+      r.toneMappingExposure = 0.9;
+      r.shadowMap.enabled = true;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x9aa7b4);
+      scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+      const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+      sun.position.set(4, 8, 5);
+      sun.castShadow = true;
+      scene.add(sun);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x55595e, roughness: 0.9 }));
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+      const cam = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.05, 200);
+      const views = {
+        34: [5.5, 2.2, 6.5, 0, 0.6, 0.3], r34: [-5.5, 2.4, -6.5, 0, 0.6, -0.2], side: [9, 1.0, 0, 0, 0.7, 0],
+        front: [0, 1.0, 9, 0, 0.7, 0], back: [0, 1.2, -9, 0, 0.7, 0], top: [0.01, 12, 0, 0, 0, 0], wheel: [2.6, 0.6, 2.8, 0.8, 0.35, 1.4],
+      };
+      const v = views[view] || views['34'];
+      cam.position.set(v[0], v[1], v[2]);
+      const controls = new OrbitControls(cam, r.domElement);
+      controls.target.set(v[3], v[4], v[5]);
+      controls.update();
+      const car = await CarModel.load(new GLTFLoader(), './../models/sedan.glb');
+      scene.add(car.root);
+      car.setWheelPose(0, 0, 0.35, 0);
+      car.setWheelPose(1, 0, 0.35, 0);
+      window.__ready = true;
+      r.setAnimationLoop(() => { controls.update(); r.render(scene, cam); });
+    </script>
+  </body>
+</html>

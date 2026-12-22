@@ -13,8 +13,12 @@ export const LOT = {
   entranceHalf: 6, // half-width of the opening in the south curb
 };
 
+/** Access road: runs south from the lot along x = 0. */
+export const ROAD = { half: 5, length: 120 };
+
 const LINE_W = 0.12;
 const PAINT_Y = 0.012;
+const APRON = 3.3; // depth of the entrance: the curb and the sidewalk beside it
 
 /** A flat rectangle lying on the ground, centred at (x, z). */
 function strip(x, z, w, d, rot = 0) {
@@ -43,6 +47,12 @@ export class ParkingLot {
     this.group = new THREE.Group();
     this.group.name = 'parking-lot';
     this.stalls = []; // {x, z, angle} centre of each stall, angle = facing direction (for later stages)
+    this.solids = [
+      // the paved ground: the lot, its sidewalk ring and the access road
+      { type: 'box', x: 0, z: 0, w: LOT.width + 0.6, d: LOT.depth + 0.6, h: 1, y: -1 },
+      { type: 'box', x: 0, z: (LOT.depth + ROAD.length) / 2, w: ROAD.half * 2 + 0.6, d: ROAD.length, h: 1, y: -1 },
+      { type: 'box', x: 0, z: LOT.depth / 2 + APRON / 2, w: LOT.entranceHalf * 2, d: APRON, h: 1, y: -1 },
+    ]; // collision shapes, see PhysicsWorld
     scene.add(this.group);
 
     const tex = asphaltTextures(quality.textureSize, anisotropy);
@@ -66,10 +76,17 @@ export class ParkingLot {
     const { width, depth } = LOT;
     const tile = 6; // metres per texture repeat
     // lot + access road share the same material; uvs are world-scaled so the grain matches
-    const lot = new THREE.PlaneGeometry(width, depth);
-    const road = new THREE.PlaneGeometry(10, 120);
-    road.translate(0, -(depth / 2 + 60), 0);
-    const geo = mergeGeometries([lot, road]);
+    const lot = new THREE.PlaneGeometry(width, depth, 10, 7);
+    const road = new THREE.PlaneGeometry(ROAD.half * 2, ROAD.length, 1, 12);
+    road.translate(0, -(depth / 2 + ROAD.length / 2), 0);
+    // the opening in the sidewalk is wider than the road: pave the two corners as well
+    const corner = LOT.entranceHalf - ROAD.half;
+    const corners = [-1, 1].map((side) => {
+      const g = new THREE.PlaneGeometry(corner, APRON);
+      g.translate(side * (ROAD.half + corner / 2), -(depth / 2 + APRON / 2), 0);
+      return g;
+    });
+    const geo = mergeGeometries([lot, road, ...corners]);
     const pos = geo.attributes.position;
     const uv = geo.attributes.uv;
     for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / tile, pos.getY(i) / tile);
@@ -184,6 +201,7 @@ export class ParkingLot {
       const back = s.angle === Math.PI ? -1 : 1;
       m.compose(new THREE.Vector3(s.x, 0, s.z + back * (LOT.stallDepth / 2 - 0.7)), q, one);
       mesh.setMatrixAt(i, m);
+      this.solids.push({ type: 'bump', x: s.x, z: s.z + back * (LOT.stallDepth / 2 - 0.7), w: 1.7, d: 0.12, h: 0.14, slope: 0.08 });
     });
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -212,6 +230,8 @@ export class ParkingLot {
       const uv = g.attributes.uv;
       for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 3 + pos.getY(i) / 3, pos.getZ(i) / 3);
       list.push(g);
+      // wheels roll over these, so their edges are slightly sloped
+      this.solids.push({ type: 'bump', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h, slope: 0.12 });
     };
     // curb ring (with the entrance gap on the south side)
     box(curbs, -hw - curbW, -hd - curbW, hw + curbW, -hd, curbH);

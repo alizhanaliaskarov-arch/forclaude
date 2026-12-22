@@ -22,8 +22,14 @@ if (!webglAvailable()) {
 } else {
   try {
     const game = new Game(document.getElementById('scene'));
-    game.start();
     window.__game = game; // for debugging and automated checks
+    game.load().then(
+      () => game.start(),
+      (err) => {
+        console.error(err);
+        showFatal('Не удалось загрузить машину или физику. Проверьте интернет и обновите страницу.');
+      },
+    );
   } catch (err) {
     console.error(err);
     showFatal('Не удалось запустить сцену: ' + (err && err.message ? err.message : err));

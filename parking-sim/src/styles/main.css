@@ -127,6 +127,8 @@ body {
   transition: opacity 0.6s ease;
 }
 .hint b { color: var(--text); font-weight: 600; }
+/* on a computer the instruments sit in the same corner: leave them room */
+body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 .hint.faded { opacity: 0; }
 
 /* ---------- loading / errors ---------- */
@@ -164,16 +166,107 @@ body {
 }
 .fatal[hidden] { display: none; }
 
+/* ---------- instruments and on-screen controls ---------- */
+.dash {
+  position: absolute;
+  right: calc(14px + var(--safe-r));
+  bottom: calc(14px + var(--safe-b));
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: end;
+  gap: 6px 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+}
+.dash-speed span { display: inline-block; min-width: 3ch; text-align: right; font-size: 44px; font-weight: 750; line-height: 0.95; }
+.dash-speed small { margin-left: 6px; color: var(--muted); font-size: 13px; }
+.dash-gear { min-width: 2ch; text-align: right; font-size: 26px; font-weight: 750; color: var(--accent); line-height: 1.1; }
+.dash-rpm {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.18) 86%, rgba(255, 70, 60, 0.6) 86%);
+}
+.dash-rpm div { height: 100%; transform-origin: left; transform: scaleX(0); background: #fff; border-radius: 3px; }
+
+.steer,
+.pedals { display: none; }
+
+.touch .steer {
+  display: block;
+  position: absolute;
+  left: calc(18px + var(--safe-l));
+  bottom: calc(18px + var(--safe-b));
+  width: 156px;
+  height: 156px;
+  pointer-events: auto;
+  touch-action: none;
+  opacity: 0.88;
+}
+.rim { width: 100%; height: 100%; display: block; }
+.rim.returning { transition: transform 0.22s ease-out; }
+
+.touch .pedals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  position: absolute;
+  right: calc(16px + var(--safe-r));
+  bottom: calc(16px + var(--safe-b));
+}
+.pedal-row { display: flex; gap: 10px; }
+.pad {
+  pointer-events: auto;
+  touch-action: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text);
+  font: 700 14px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+.pedal { width: 82px; height: 112px; --base: var(--panel); background: var(--base); }
+.pedal.gas { --base: rgba(28, 96, 58, 0.78); }
+.lever, .hand { width: 82px; height: 48px; font-size: 19px; }
+.lever { color: var(--accent); }
+.pad.pressed { transform: scale(0.95); background: rgba(255, 255, 255, 0.32); }
+/* the lit part shows how hard the pedal is pressed; slide the finger to change it */
+.pedal.pressed {
+  background:
+    linear-gradient(to top, rgba(255, 255, 255, 0.34) var(--fill, 0%), transparent var(--fill, 0%)),
+    var(--base);
+}
+.hand.pressed { background: #c93a2e; }
+
+.touch .dash {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+}
+.touch .dash-speed span { font-size: 32px; }
+.touch .dash-gear { font-size: 20px; }
+.touch .hud { justify-content: flex-start; gap: 10px; }
+
 /* ---------- small screens ---------- */
+@media (max-width: 860px) {
+  body:not(.touch) .hint { max-width: 100%; margin-bottom: 100px; }
+}
+@media (max-width: 720px) {
+  .brand > div:last-child { display: none; }
+  .brand { padding: 5px; }
+  .hud-right { gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+}
 @media (max-width: 560px) {
-  .brand-title { font-size: 13px; }
-  .brand-sub { font-size: 11px; }
-  .brand-mark { width: 30px; height: 30px; font-size: 17px; }
   .chip { padding: 8px 10px; font-size: 12px; }
   .hint { font-size: 12px; }
+  .touch .steer { width: 138px; height: 138px; }
+  .touch .pedal, .touch .lever, .touch .hand { width: 74px; }
+  .touch .dash { bottom: calc(196px + var(--safe-b)); }
 }
-
 @media (max-height: 430px) {
-  .brand-sub { display: none; }
   .hint { padding: 6px 12px; }
 }

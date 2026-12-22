@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#0f1216" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232167d8'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='800' font-size='20' fill='white' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E" />
     <title>Realistic Car Parking Simulator</title>
   </head>
   <body>
@@ -18,15 +19,44 @@
             <span class="brand-mark">P</span>
             <div>
               <div class="brand-title">Realistic Car Parking</div>
-              <div class="brand-sub">Этап 1 · 3D-сцена</div>
+              <div class="brand-sub">Этап 2 · машина и физика</div>
             </div>
           </div>
           <div class="hud-right">
             <span id="fps" class="chip" title="Кадров в секунду">— FPS</span>
-            <button id="btnReset" class="chip btn" type="button" title="Вернуть камеру">Сбросить вид</button>
+            <button id="btnCamera" class="chip btn" type="button" title="Сменить камеру (C)">Камера</button>
+            <button id="btnReset" class="chip btn" type="button" title="Поставить на колёса здесь же (R)">На колёса</button>
+            <button id="btnRespawn" class="chip btn" type="button" title="Вернуть машину на старт (T)">На старт</button>
           </div>
         </div>
         <div id="hint" class="hint"></div>
+
+        <div id="dash" class="dash" aria-label="Приборы">
+          <div class="dash-speed"><span id="speed">0</span><small>км/ч</small></div>
+          <div id="gear" class="dash-gear">D1</div>
+          <div class="dash-rpm"><div id="rpmFill"></div></div>
+        </div>
+
+        <div id="steer" class="steer" aria-label="Руль">
+          <svg class="rim" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="43" fill="none" stroke="#16191e" stroke-width="12" />
+            <circle cx="50" cy="50" r="48.5" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5" />
+            <path d="M8 50h84M50 50v42" stroke="#16191e" stroke-width="10" />
+            <circle cx="50" cy="50" r="15" fill="#16191e" stroke="rgba(255,255,255,.3)" stroke-width="1.5" />
+            <path d="M46 7.500h8" stroke="#ffc928" stroke-width="7" />
+          </svg>
+        </div>
+
+        <div class="pedals">
+          <div class="pedal-row small">
+            <button id="btnLever" class="pad lever" type="button" title="Вперёд или назад">D</button>
+            <button id="btnHand" class="pad hand" type="button" title="Ручной тормоз">P</button>
+          </div>
+          <div class="pedal-row">
+            <button id="pedBrake" class="pad pedal" type="button">Тормоз</button>
+            <button id="pedGas" class="pad pedal gas" type="button">Газ</button>
+          </div>
+        </div>
       </div>
 
       <div id="loading" class="loading">

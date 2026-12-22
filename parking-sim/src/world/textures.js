@@ -183,6 +183,45 @@ export function grassTexture(size, anisotropy) {
   return finish(c, { srgb: true, anisotropy });
 }
 
+/** A tuft of leaves with a ragged, see-through edge (use with alphaTest). */
+export function foliageTexture(size) {
+  const rnd = mulberry32(77);
+  const c = makeCanvas(size);
+  const g = c.getContext('2d');
+  // leaves are neutral in hue: each tree tints them with its own colour. The backdrop is
+  // leaf-coloured too, so mipmaps do not bleed a dark outline into the edges.
+  const N = 900;
+  for (let i = 0; i < N; i++) {
+    const a = rnd() * Math.PI * 2;
+    const d = Math.sqrt(rnd()) * 0.47;
+    const lobes = 0.8 + 0.2 * Math.sin(a * 5 + 1.3) * Math.cos(a * 3);
+    const x = (0.5 + Math.cos(a) * d * lobes) * size;
+    const y = (0.5 + Math.sin(a) * d * lobes) * size;
+    const layer = i / N; // later leaves lie on top and catch more light
+    const v = 105 + layer * 95 + rnd() * 45;
+    g.fillStyle = `rgb(${v * 0.92}, ${v}, ${v * 0.62})`;
+    g.save();
+    g.translate(x, y);
+    g.rotate(rnd() * Math.PI * 2);
+    const l = (0.018 + rnd() * 0.016) * size;
+    g.beginPath();
+    g.ellipse(0, 0, l, l * 0.48, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+  const img = g.getImageData(0, 0, size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    if (img.data[i + 3] > 8) continue;
+    img.data[i] = 138;
+    img.data[i + 1] = 150;
+    img.data[i + 2] = 93;
+  }
+  g.putImageData(img, 0, 0);
+  const t = finish(c, { srgb: true, anisotropy: 4 });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
 /** Windows grid for distant buildings. */
 export function facadeTexture(seed) {
   const rnd = mulberry32(seed);

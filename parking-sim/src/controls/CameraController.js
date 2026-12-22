@@ -1,60 +1,181 @@
-// Orbit camera: mouse (rotate / pan / zoom) on desktop, one- and two-finger gestures on touch screens.
+// Cameras around the car. The driving views follow it and can be turned with a drag;
+// the free view is a full orbit camera (rotate, pan, zoom) that travels with the car.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
-const HOME = {
-  position: new THREE.Vector3(-38, 26, 58),
-  target: new THREE.Vector3(0, 0, 4),
-};
+export const VIEWS = [
+  { id: 'chase', label: 'Сзади', distance: 6.6, pitch: 0.24, aim: 0.95 },
+  { id: 'high', label: 'Сверху-сзади', distance: 11, pitch: 0.72, aim: 0.4 },
+  { id: 'top', label: 'Сверху', distance: 19, pitch: 1.5, aim: 0 },
+  { id: 'cockpit', label: 'Из салона', fov: 66 },
+  { id: 'free', label: 'Свободная' },
+];
+const EYE = new THREE.Vector3(0.37, 1.18, -0.56); // the driver's head, in car space
+const UP = new THREE.Vector3(0, 1, 0);
 
 export class CameraController {
-  constructor(camera, domElement) {
+  constructor(camera, el, car, startView = 'chase') {
     this.camera = camera;
-    this.controls = new OrbitControls(camera, domElement);
-    const c = this.controls;
+    this.car = car;
+    this.yaw = 0; // offsets from a drag
+    this.pitch = 0;
+    this.zoom = 1;
+    this.idle = 0;
+    this.follow = car.position.clone();
+    this.heading = 0;
+
+    const c = new OrbitControls(camera, el);
+    this.controls = c;
     c.enableDamping = true;
     c.dampingFactor = 0.08;
-    c.minDistance = 4;
+    c.minDistance = 3;
     c.maxDistance = 190;
-    c.minPolarAngle = 0.05;
     c.maxPolarAngle = THREE.MathUtils.degToRad(86); // never look from below the ground
-    c.screenSpacePanning = false; // pan along the ground, not the screen plane
-    c.zoomToCursor = true;
+    c.screenSpacePanning = false;
     c.rotateSpeed = 0.7;
-    c.panSpeed = 0.9;
     c.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     c.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-    c.keys = { LEFT: 'KeyA', UP: 'KeyW', RIGHT: 'KeyD', BOTTOM: 'KeyS' };
-    c.listenToKeyEvents(window);
-    c.keyPanSpeed = 14;
 
-    this.bounds = 260; // the target stays within this square (m), so the camera cannot wander off
-    this.reset();
+    this.bindDrag(el);
+    this.setView(startView);
   }
 
-  reset() {
-    // flush any rotation still being damped, then jump to the home view
-    this.controls.enableDamping = false;
-    this.controls.update();
-    this.camera.position.copy(HOME.position);
-    this.controls.target.copy(HOME.target);
-    this.controls.update();
-    this.controls.enableDamping = true;
+  bindDrag(el) {
+    const pts = new Map();
+    let pinch = 0;
+    el.addEventListener('pointerdown', (e) => {
+      if (this.view.id === 'free') return;
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      el.setPointerCapture?.(e.pointerId);
+      pinch = 0;
+    });
+    el.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p[0];
+      const dy = e.clientY - p[1];
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      this.idle = 0;
+      if (pts.size === 1) {
+        this.yaw -= dx * 0.006;
+        this.pitch += dy * 0.005;
+      } else if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch) this.zoomBy(pinch / d);
+        pinch = d;
+      }
+    });
+    const end = (e) => pts.delete(e.pointerId);
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, end);
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.view.id === 'free') return;
+        e.preventDefault();
+        this.zoomBy(Math.exp(e.deltaY * 0.001));
+      },
+      { passive: false },
+    );
   }
 
-  update() {
-    const t = this.controls.target;
-    const before = t.clone();
-    t.x = THREE.MathUtils.clamp(t.x, -this.bounds, this.bounds);
-    t.z = THREE.MathUtils.clamp(t.z, -this.bounds, this.bounds);
-    t.y = THREE.MathUtils.clamp(t.y, 0, 20);
-    this.camera.position.add(t.clone().sub(before)); // move the camera with a clamped target
-    this.controls.update();
-    // keep the eye above the ground even while zooming to the cursor
-    if (this.camera.position.y < 1.2) this.camera.position.y = 1.2;
+  zoomBy(k) {
+    this.zoom = THREE.MathUtils.clamp(this.zoom * k, 0.6, 2.2);
   }
 
-  dispose() {
-    this.controls.dispose();
+  next() {
+    const i = VIEWS.indexOf(this.view);
+    this.setView(VIEWS[(i + 1) % VIEWS.length].id);
+    return this.view;
+  }
+
+  setView(id) {
+    this.view = VIEWS.find((v) => v.id === id);
+    this.yaw = this.pitch = 0;
+    this.zoom = 1;
+    const free = id === 'free';
+    this.controls.enabled = free;
+    this.car.model.setInteriorView(id === 'cockpit');
+    this.fitFov();
+    this.snap();
+    if (free) {
+      const p = this.car.position;
+      this.controls.target.copy(p).setY(p.y + 0.7);
+      this.camera.up.copy(UP);
+      this.camera.position.set(-5.2, 2.6, 6.2).applyAxisAngle(UP, this.heading).add(p);
+      this.controls.update();
+    }
+  }
+
+  /** Field of view for this camera; a portrait phone needs a wider vertical one. */
+  fitFov() {
+    const fov = this.view.fov || 55;
+    this.camera.fov = this.camera.aspect < 0.8 ? fov + 13 : fov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  carHeading() {
+    return Math.atan2(this.car.forward.x, this.car.forward.z);
+  }
+
+  /** Jump to the car at once (after a respawn or a view change). */
+  snap() {
+    this.heading = this.carHeading();
+    this.follow.copy(this.car.position);
+  }
+
+  update(dt) {
+    const { car, camera, view } = this;
+    if (view.id === 'free') {
+      const move = car.position.clone().sub(this.follow);
+      this.follow.copy(car.position);
+      camera.position.add(move);
+      this.controls.target.add(move);
+      this.controls.update();
+      if (camera.position.y < 0.4) camera.position.y = 0.4;
+      return;
+    }
+
+    // drift back behind the car once it is moving and the view is left alone
+    this.idle += dt;
+    if (this.idle > 1.5 && car.kmh > 4) {
+      const k = Math.exp(-dt * 2.5);
+      this.yaw *= k;
+      this.pitch *= k;
+    }
+
+    if (view.id === 'cockpit') {
+      this.yaw = THREE.MathUtils.clamp(this.yaw, -2.4, 2.4);
+      this.pitch = THREE.MathUtils.clamp(this.pitch, -0.6, 0.6);
+      camera.position.copy(EYE).applyQuaternion(car.quaternion).add(car.position);
+      const look = new THREE.Vector3(0, 0, 1)
+        .applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.09 + this.pitch)
+        .applyAxisAngle(UP, this.yaw)
+        .applyQuaternion(car.quaternion);
+      camera.up.copy(UP).applyQuaternion(car.quaternion);
+      camera.lookAt(look.add(camera.position));
+      return;
+    }
+
+    let turn = this.carHeading() - this.heading;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    this.heading += turn * (1 - Math.exp(-dt * 5));
+    // vertical bumps are smoothed; the horizontal position is exact, so the car never lags
+    const y = this.follow.y + (car.position.y - this.follow.y) * (1 - Math.exp(-dt * 6));
+    this.follow.copy(car.position).setY(y);
+
+    this.pitch = THREE.MathUtils.clamp(this.pitch, 0.04 - view.pitch, 1.5 - view.pitch);
+    const pitch = view.pitch + this.pitch;
+    const yaw = this.heading + this.yaw;
+    const portrait = camera.aspect < 0.8 ? 1.25 : 1;
+    const dist = view.distance * this.zoom * portrait * (1 + Math.min(car.kmh, 160) * 0.0012);
+    const flat = Math.cos(pitch) * dist;
+    camera.position.set(
+      this.follow.x - Math.sin(yaw) * flat,
+      Math.max(0.5, this.follow.y + view.aim + Math.sin(pitch) * dist),
+      this.follow.z - Math.cos(yaw) * flat,
+    );
+    camera.up.copy(UP);
+    camera.lookAt(this.follow.x, this.follow.y + view.aim, this.follow.z);
   }
 }

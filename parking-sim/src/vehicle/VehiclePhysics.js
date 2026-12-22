@@ -1,0 +1,213 @@
+// The car as a rigid body on four sprung wheels. Local axes: +x left, +y up, +z forward;
+// the origin is on the ground in the middle of the car, the same as in the 3D model.
+import { Drivetrain } from './Drivetrain.js';
+
+const G = 9.81;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+function rotate(q, v) {
+  const tx = 2 * (q.y * v.z - q.z * v.y);
+  const ty = 2 * (q.z * v.x - q.x * v.z);
+  const tz = 2 * (q.x * v.y - q.y * v.x);
+  return {
+    x: v.x + q.w * tx + q.y * tz - q.z * ty,
+    y: v.y + q.w * ty + q.z * tx - q.x * tz,
+    z: v.z + q.w * tz + q.x * ty - q.y * tx,
+  };
+}
+
+export class VehiclePhysics {
+  constructor(physics, spec, spawn) {
+    this.physics = physics;
+    this.spec = spec;
+    this.spawn = spawn; // {x, z, yaw}
+    const R = physics.R;
+    const { world } = physics;
+
+    const body = R.RigidBodyDesc.dynamic()
+      .setAdditionalMassProperties(
+        spec.mass,
+        { x: 0, y: spec.comHeight, z: spec.comForward },
+        spec.inertia,
+        { x: 0, y: 0, z: 0, w: 1 },
+      )
+      .setCcdEnabled(true)
+      .setCanSleep(false);
+    this.body = world.createRigidBody(body);
+    const part = (hx, hy, hz, y, z) =>
+      world.createCollider(
+        R.ColliderDesc.roundCuboid(hx - 0.1, hy - 0.1, hz - 0.1, 0.1)
+          .setTranslation(0, y, z)
+          .setDensity(0)
+          .setFriction(0.35)
+          .setRestitution(0.1),
+        this.body,
+      );
+    this.colliders = [part(0.91, 0.36, 2.33, 0.62, 0), part(0.7, 0.3, 1.0, 1.14, -0.4)];
+
+    const c = world.createVehicleController(this.body);
+    c.indexUpAxis = 1;
+    c.setIndexForwardAxis = 2;
+    this.controller = c;
+    const sus = spec.suspension;
+    const sag = G / (4 * sus.stiffness);
+    const hardY = spec.wheelRadius + sus.rest - sag; // wheels sit at ride height when parked
+    const zf = spec.wheelbase / 2;
+    this.wheelPos = [
+      { x: spec.trackHalf, z: zf },
+      { x: -spec.trackHalf, z: zf },
+      { x: spec.trackHalf, z: -zf },
+      { x: -spec.trackHalf, z: -zf },
+    ];
+    this.hardY = hardY;
+    this.wheelPos.forEach((p, i) => {
+      c.addWheel({ x: p.x, y: hardY, z: p.z }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, sus.rest, spec.wheelRadius);
+      c.setWheelSuspensionStiffness(i, sus.stiffness);
+      c.setWheelSuspensionCompression(i, sus.compression);
+      c.setWheelSuspensionRelaxation(i, sus.relaxation);
+      c.setWheelMaxSuspensionTravel(i, sus.travel);
+      c.setWheelMaxSuspensionForce(i, spec.mass * G * 3);
+      c.setWheelFrictionSlip(i, i < 2 ? spec.grip.front : spec.grip.rear);
+      c.setWheelSideFrictionStiffness(i, 1);
+    });
+
+    this.drivetrain = new Drivetrain(spec);
+    this.spin = [0, 0, 0, 0];
+    this.reset();
+  }
+
+  /** Back to the start, or upright on the spot when `inPlace` is set. */
+  reset(inPlace = false) {
+    let { x, z, yaw } = this.spawn;
+    if (inPlace) {
+      const t = this.body.translation();
+      const f = rotate(this.body.rotation(), { x: 0, y: 0, z: 1 });
+      x = t.x;
+      z = t.z;
+      yaw = Math.atan2(f.x, f.z);
+    }
+    this.place(x, inPlace ? 0.4 : 0.02, z, yaw);
+  }
+
+  place(x, y, z, yaw) {
+    this.body.setTranslation({ x, y, z }, true);
+    this.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
+    this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.steer = 0; // -1..1, + = left
+    this.speed = 0;
+    this.lateral = 0;
+    this.reverse = false;
+    this.braking = false;
+    this.stopTime = 0;
+    this.drivetrain.reset();
+    this.prev = this.curr = this.snapshot();
+  }
+
+  snapshot() {
+    const c = this.controller;
+    return {
+      p: { ...this.body.translation() },
+      q: { ...this.body.rotation() },
+      wheels: this.wheelPos.map((_, i) => ({
+        y: this.hardY - (c.wheelSuspensionLength(i) ?? this.spec.suspension.rest),
+        steer: c.wheelSteering(i) || 0,
+        spin: this.spin[i],
+      })),
+    };
+  }
+
+  /**
+   * One physics step before world.step().
+   * input: {throttle, brake, steer, handbrake, autoReverse}. With autoReverse the brake pedal
+   * also reverses once the car has stopped (keyboard); otherwise `reverse` is set by a lever.
+   */
+  step(dt, input) {
+    const { spec, controller: c, body } = this;
+    let { throttle, brake } = input;
+    const q = body.rotation();
+    const v = body.linvel();
+    const fwd = rotate(q, { x: 0, y: 0, z: 1 });
+    this.speed = v.x * fwd.x + v.y * fwd.y + v.z * fwd.z;
+    const abs = Math.abs(this.speed);
+
+    if (input.autoReverse) {
+      if (this.reverse) [throttle, brake] = [brake, throttle]; // S drives backwards, W brakes
+      this.stopTime = abs < 0.35 && brake > 0.1 && throttle < 0.1 ? this.stopTime + dt : 0;
+      if (this.stopTime > 0.22) {
+        this.reverse = !this.reverse;
+        this.stopTime = 0;
+      }
+    } else if (input.reverse !== undefined && input.reverse !== this.reverse && abs < 1.2) {
+      this.reverse = input.reverse;
+    }
+    this.braking = brake > 0.02;
+
+    // steering: the rack moves at a finite speed, and less lock is offered at speed
+    const lock = Math.min(spec.steer.max, Math.atan((spec.wheelbase * spec.steer.lateralLimit) / Math.max(1, abs * abs)) + 0.03);
+    const goal = (clamp(input.steer, -1, 1) * lock) / spec.steer.max;
+    const rate = (Math.abs(goal) < Math.abs(this.steer) ? 3.4 : 2.1) * dt;
+    this.steer += clamp(goal - this.steer, -rate, rate);
+    const angle = this.steer * spec.steer.max;
+    // Ackermann: the inner wheel turns tighter than the outer one
+    const t = Math.tan(angle);
+    const ack = (x) => Math.atan((spec.wheelbase * t) / (spec.wheelbase - x * t));
+    c.setWheelSteering(0, ack(spec.trackHalf));
+    c.setWheelSteering(1, ack(-spec.trackHalf));
+
+    // engine
+    const force = this.drivetrain.update(dt, this.braking ? 0 : throttle, this.speed, this.reverse);
+    const driven = spec.drive === 'rear' ? [2, 3] : [0, 1];
+    for (let i = 0; i < 4; i++) {
+      const pulling = driven.includes(i) && !(input.handbrake && i > 1);
+      c.setWheelEngineForce(i, pulling ? force / 2 : 0);
+    }
+
+    // brakes: Rapier takes an impulse per step, so newtons are multiplied by dt
+    // auto hold: a stopped car stays put, and it does not roll against the selected gear
+    // (for example after touching a wheel stop)
+    const wrongWay = this.reverse ? this.speed > 0.1 : this.speed < -0.1;
+    const holding = throttle < 0.02 && (abs < 0.45 || (wrongWay && abs < 3)) ? 0.25 : 0;
+    const pedal = Math.max(brake, holding) * spec.brakes.max;
+    const front = (pedal * spec.brakes.frontShare) / 2;
+    const rear = (pedal * (1 - spec.brakes.frontShare)) / 2;
+    const hb = input.handbrake ? spec.brakes.handbrake / 2 : 0;
+    for (let i = 0; i < 4; i++) c.setWheelBrake(i, (i < 2 ? front : rear + hb) * dt);
+    const rearGrip = input.handbrake && abs > 2 ? spec.grip.handbrakeRear : spec.grip.rear;
+    c.setWheelFrictionSlip(2, rearGrip);
+    c.setWheelFrictionSlip(3, rearGrip);
+
+    // air drag, rolling resistance and engine braking act on the body as a whole
+    const grounded = [0, 1, 2, 3].some((i) => c.wheelIsInContact(i));
+    let resist = spec.drag * abs * abs;
+    if (grounded) {
+      resist += spec.rolling * spec.mass * G;
+      if (throttle < 0.02) resist += this.drivetrain.engineBraking(this.speed);
+    }
+    const imp = -Math.min(resist * dt, abs * spec.mass) * Math.sign(this.speed);
+    body.applyImpulse({ x: fwd.x * imp, y: fwd.y * imp, z: fwd.z * imp }, true);
+
+    // Rapier applies tyre side forces close to the centre of mass, so the body would corner
+    // flat. Add the missing overturning moment (mass x lateral acceleration x height).
+    const lateral = grounded ? clamp(body.angvel().y * this.speed, -G * 1.1, G * 1.1) : 0;
+    this.lateral += (lateral - this.lateral) * Math.min(1, dt * 10);
+    const roll = spec.mass * this.lateral * spec.comHeight * dt;
+    body.applyTorqueImpulse({ x: fwd.x * roll, y: fwd.y * roll, z: fwd.z * roll }, true);
+
+    c.updateVehicle(dt);
+
+    for (let i = 0; i < 4; i++) {
+      const locked = input.handbrake && i > 1;
+      if (!locked) this.spin[i] += (this.speed / spec.wheelRadius) * dt;
+    }
+  }
+
+  afterStep() {
+    this.prev = this.curr;
+    this.curr = this.snapshot();
+  }
+
+  get gearLabel() {
+    return this.reverse ? 'R' : `D${this.drivetrain.gear}`;
+  }
+}
