@@ -415,7 +415,10 @@ body:not(.task-mode) .task,
 .rims { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
 .rimpick { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 4px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
 .rimpick .wheel { width: 100%; max-width: 54px; border-radius: 50%; }
-.rimpick .gap { stroke: #0c0d0f; }
+.rims { --behind: #0c0d0f; }
+.rims.dark { --behind: #8f949b; } /* black rims need something light behind them */
+.rimpick .behind { fill: var(--behind); }
+.rimpick .gap { stroke: var(--behind); }
 .rimpick .need { color: var(--paint); }
 .rimpick[aria-pressed='true'] .wheel { box-shadow: 0 0 0 3px var(--accent); }
 .rimpick[aria-disabled='true'] { cursor: default; }

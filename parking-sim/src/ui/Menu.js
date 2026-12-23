@@ -46,7 +46,7 @@ function rimSvg(id) {
     turbine: () => ring(10, 'M0-3Q0-9 5.500-15', 2.4),
     mesh: () => ring(10, 'M0-3Q0-8 4.500-15.400', 1.1) + ring(10, 'M0-3Q0-8-4.500-15.400', 1.1),
   }[id]();
-  return `<svg class="wheel" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="19.500" fill="#0c0d0f"/><g fill="none" stroke="currentColor">${arms}<circle r="16" stroke-width="1.300"/></g><circle r="3.600" fill="currentColor"/></svg>`;
+  return `<svg class="wheel" viewBox="-20 -20 40 40" aria-hidden="true"><circle class="behind" r="19.500"/><g fill="none" stroke="currentColor">${arms}<circle r="16" stroke-width="1.300"/></g><circle r="3.600" fill="currentColor"/></svg>`;
 }
 const plural = (n, [one, few, many]) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
 const forStars = (n) => `${n} ${plural(n, ['звезду', 'звезды', 'звёзд'])}`;
@@ -149,7 +149,7 @@ export class Menu {
       <div class="row">${CARS.map(stall).join('')}</div>
       <h2>${car.name}</h2><p class="lead">${car.about}</p>
       ${open ? `<h3>Цвет кузова</h3><div class="dots">${PAINTS.map((c) => dot('paint', c)).join('')}</div>
-      <h3>Диски</h3><div class="rims" style="color:${metal}">${RIMS.map(rim).join('')}</div>
+      <h3>Диски</h3><div class="rims${look.rimColor === 'black' ? ' dark' : ''}" style="color:${metal}">${RIMS.map(rim).join('')}</div>
       <div class="dots">${RIM_COLORS.map((c) => dot('rimColor', c)).join('')}</div>`
       : `<p class="shut">${star(true)}<span>Откроется за ${forStars(car.stars)}. У вас ${p.stars}, осталось собрать ${car.stars - p.stars}.</span></p><div class="acts">${button(`level:${p.next}`, `К заданию ${p.next}`, 'main')}</div>`}
       <dl class="facts">${fact('Длина', `${comma(car.length, 2)} м`)}${fact('Разворот', `${comma(turningCircle(car))} м`)}${fact('Мощность', `${power(car)} л. с.`)}${fact('До 100 км/ч', `${comma(car.zeroToHundred)} с`)}${fact('Масса', `${car.mass} кг`)}${fact('Привод', DRIVE[car.drive])}</dl>
