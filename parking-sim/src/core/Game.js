@@ -4,36 +4,68 @@ import { pickQuality, AdaptiveResolution, isMobile } from './Quality.js';
 import { SkyEnvironment } from '../world/SkyEnvironment.js';
 import { Lighting } from '../world/Lighting.js';
 import { World } from '../world/World.js';
-import { ParkedCars, chooseParked } from '../world/ParkedCars.js';
+import { ParkedCars } from '../world/ParkedCars.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { PhysicsWorld } from '../physics/PhysicsWorld.js';
+import { PhysicsWorld, STEP } from '../physics/PhysicsWorld.js';
 import { Vehicle } from '../vehicle/Vehicle.js';
 import { CarModel } from '../vehicle/CarModel.js';
 import { SEDAN } from '../vehicle/specs.js';
 import { DriveInput } from '../controls/DriveInput.js';
-import { CameraController } from '../controls/CameraController.js';
+import { CameraController, VIEWS } from '../controls/CameraController.js';
+import { Sensors, RANGE } from '../vehicle/Sensors.js';
+import { LEVELS, START, randomLevel, sceneryOf, targetOf } from '../game/levels.js';
+import { Session } from '../game/Session.js';
+import { Progress } from '../game/Progress.js';
+import { Marker } from '../game/Marker.js';
+import { Obstacles } from '../game/Obstacles.js';
+import { Sound } from '../audio/Sound.js';
 import { Hud } from '../ui/Hud.js';
+import { Menu } from '../ui/Menu.js';
 
-// on the access road, facing the car park
-const SPAWN = { x: 2.4, z: 62, yaw: Math.PI };
+const FREE = { number: 0, start: START, cars: [], clear: [] }; // the site without a task
 const PARKED_CARS = 'models/parked.glb';
 const REFLECTION_POINT = { x: 0, y: 1.1, z: 8.5 }; // in the middle aisle
+const LOBBY = { x: 6, z: 29.5, yaw: 2.3 }; // where the car stands while the start screen is open
+const WRECKED = { throttle: 0, brake: 0.7, steer: 0, handbrake: true, autoReverse: false };
+const PARKED = { throttle: 0, brake: 0, steer: 0, handbrake: true, autoReverse: false };
+const CRASH_PAUSE = 0.9; // seconds between the bang and the message
 
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.quality = pickQuality();
+    this.progress = new Progress(LEVELS.length);
+    this.sound = new Sound(this.progress.settings.sound);
+    this.mode = 'menu'; // 'menu', 'task' or 'free'
+    this.paused = true;
+    const driving = (fn) => () => !this.paused && fn();
     const actions = {
-      camera: () => this.cameraController && this.hud.toast('Камера: ' + this.cameraController.next().label),
-      reset: () => this.resetCar(true),
-      respawn: () => this.resetCar(false),
-      lever: () => {
+      camera: driving(() => this.nextCamera()),
+      reset: driving(() => (this.mode === 'task' ? this.restart() : this.resetCar(true))),
+      respawn: driving(() => this.mode === 'free' && this.resetCar(false)),
+      restart: driving(() => this.restart()),
+      pause: () => this.togglePause(),
+      lever: driving(() => {
         this.input.touch = true;
         this.input.lever = !this.input.lever;
-      },
+      }),
     };
     this.hud = new Hud(actions);
     this.input = new DriveInput(actions, isMobile);
+    this.menu = new Menu(this.progress, {
+      any: () => this.sound.unlock(),
+      home: () => this.goHome(),
+      levels: () => this.goLevels(),
+      level: (n) => this.startLevel(LEVELS[n - 1]),
+      random: () => this.startLevel(randomLevel(1 + Math.floor(Math.random() * 1e6))),
+      free: () => this.startFree(),
+      go: () => this.go(),
+      restart: () => this.restart(),
+      resume: () => this.togglePause(),
+      toggle: (key) => this.toggle(key),
+    });
+    window.addEventListener('keydown', (e) => this.menuKey(e));
+    document.body.classList.toggle('show-fps', this.progress.settings.fps);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -61,6 +93,8 @@ export class Game {
     this.adaptive = new AdaptiveResolution(r, this.quality.maxPixelRatio);
     this.clock = new THREE.Clock();
     this.running = false;
+    this._focus = new THREE.Vector3();
+    this._look = new THREE.Vector3();
 
     this.onResize = this.onResize.bind(this);
     window.addEventListener('resize', this.onResize);
@@ -74,6 +108,8 @@ export class Game {
     });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) this.clock.getDelta(); // no big time jump after the tab returns
+      else if (this.mode !== 'menu' && !this.menu.open) this.togglePause();
+      this.sound.setHidden(document.hidden);
     });
     this.onResize();
   }
@@ -89,16 +125,198 @@ export class Game {
       CarModel.load(loader, SEDAN.model, { paint: SEDAN.paint, detail: this.quality.name }),
       loader.loadAsync(PARKED_CARS),
     ]);
-    this.parked = new ParkedCars(others.scene, chooseParked(this.lot.stalls, this.quality.parkedCars), { detail: this.quality.name });
-    this.scene.add(this.parked.group);
-    this.physics = new PhysicsWorld(rapier, [...this.world.solids, ...this.parked.solids]);
+    this.physics = new PhysicsWorld(rapier, this.world.solids);
+    this.parked = new ParkedCars(others.scene, this.quality.parkedCars, { detail: this.quality.name });
+    this.obstacles = new Obstacles(this.physics);
+    this.marker = new Marker();
+    this.scene.add(this.parked.group, this.obstacles.group);
+    this.setScenery(FREE);
+    this.parked.sort(new THREE.Vector3(REFLECTION_POINT.x, REFLECTION_POINT.y, REFLECTION_POINT.z));
     // paint, glass and chrome mirror the real car park, not just the sky
     const reflections = this.sky.captureSurroundings(REFLECTION_POINT);
     this.parked.setReflections(reflections);
     model.setReflections(reflections);
-    this.car = new Vehicle(this.physics, model, SEDAN, SPAWN);
-    this.scene.add(model.root);
+    this.car = new Vehicle(this.physics, model, SEDAN, START);
+    this.scene.add(model.root, this.marker.group);
+    this.sensors = new Sensors(this.car);
     this.cameraController = new CameraController(this.camera, this.canvas, this.car, isMobile ? 'high' : 'chase');
+    this.goHome();
+  }
+
+  // ---------------------------------------------------------------- what is going on
+
+  /** Puts the cars, cones and barriers of a task on the site and takes away the previous ones. */
+  setScenery(level) {
+    const scene = sceneryOf(level, this.quality.parkedCars);
+    this.physics.remove(this.placed || []);
+    this.placed = [...this.parked.setCars(scene.cars), ...scene.solids].map((s) => this.physics.add(s));
+    this.obstacles.set(scene.cones, scene.barriers);
+  }
+
+  place(start) {
+    this.car.sim.spawn = start;
+    this.input.releaseAll();
+    this.input.throttle = this.input.brake = 0;
+    this.resetCar(false);
+    // let the springs take the weight before anybody looks
+    for (let i = 0; i < 90; i++) this.physics.advance(STEP, (h) => this.car.sim.step(h, PARKED), () => this.car.sim.afterStep());
+    this.car.sync(1);
+    this.cameraController.snap();
+  }
+
+  goHome() {
+    this.leave();
+    this.setScenery(FREE);
+    this.place(LOBBY);
+    this.menu.home();
+    this.showLobby();
+  }
+
+  goLevels() {
+    if (this.mode !== 'menu') this.goHome();
+    this.menu.levels();
+  }
+
+  showLobby() {
+    this.cameraController.showcase({ ...LOBBY, yaw: 1.55, distance: 8.6, pitch: 0.17 });
+  }
+
+  leave() {
+    this.unlockView();
+    this.mode = 'menu';
+    this.paused = true;
+    this.session = this.level = null;
+    this.marker.hide();
+    this.hud.setMode(null);
+    document.body.classList.remove('driving');
+  }
+
+  startFree() {
+    this.leave();
+    this.mode = 'free';
+    this.setScenery(FREE);
+    this.place(START);
+    this.hud.setMode(null);
+    this.go();
+  }
+
+  startLevel(level) {
+    this.leave();
+    this.mode = 'task';
+    this.level = level;
+    this.prepare();
+    const t = this.session.next;
+    this.cameraController.showcase({ x: t.x, z: t.z, yaw: this.session.target.yaw + Math.PI + 0.5, distance: 12, pitch: 0.62 });
+    this.menu.intro(level);
+  }
+
+  /** The task from its beginning: everything back in place, the clock at zero. */
+  prepare() {
+    const { level } = this;
+    this.setScenery(level);
+    this.place(level.start);
+    const target = targetOf(level);
+    this.session = new Session(level, target);
+    this.marker.setPlace(target, level.mode === 'tail');
+    this.hud.setMode(level);
+    this.crashTimer = 0;
+  }
+
+  /** From a menu into the driver's seat. */
+  go() {
+    this.menu.hide();
+    if (this.level?.view && this.cameraController.view.id !== this.level.view) {
+      this.ownView = this.cameraController.view.id;
+      this.cameraController.view = VIEWS.find((v) => v.id === this.level.view);
+    }
+    this.cameraController.showcase(null);
+    this.paused = false;
+    document.body.classList.add('driving');
+    if (this.mode === 'free' || !this.taught) this.hud.controlsHint(this.level);
+    this.taught = true;
+  }
+
+  /** After a task that is driven from the cabin only, the player's own camera comes back. */
+  unlockView() {
+    if (this.ownView) this.cameraController.view = VIEWS.find((v) => v.id === this.ownView);
+    this.ownView = null;
+  }
+
+  restart() {
+    if (this.mode !== 'task') return;
+    this.prepare();
+    this.go();
+  }
+
+  togglePause() {
+    if (this.mode === 'menu' || this.menu.open === 'intro' || this.menu.open === 'result' || this.menu.open === 'crash') return;
+    if (this.menu.open) {
+      this.menu.hide();
+      this.paused = false;
+    } else if (this.session?.state !== 'crash') {
+      this.paused = true;
+      this.input.releaseAll();
+      this.menu.pause(this.level);
+    }
+  }
+
+  menuKey(e) {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Escape') {
+      if (this.menu.open === 'plan') this.menu.home();
+      else if (['intro', 'result', 'crash'].includes(this.menu.open)) this.level.number ? this.goLevels() : this.goHome();
+      else this.togglePause();
+    } else if (e.code === 'KeyR' && ['crash', 'result', 'pause'].includes(this.menu.open)) {
+      this.sound.unlock();
+      this.restart();
+    }
+  }
+
+  toggle(key) {
+    const on = !this.progress.settings[key];
+    this.progress.set(key, on);
+    if (key === 'sound') this.sound.setOn(on);
+    if (key === 'fps') document.body.classList.toggle('show-fps', on);
+    this.menu.refreshSwitch(key);
+  }
+
+  nextCamera() {
+    if (this.level?.view) this.hud.toast('В этом задании работает только вид из салона');
+    else this.hud.toast('Камера: ' + this.cameraController.next().label);
+  }
+
+  /** The rules, once per physics step. */
+  judge(h) {
+    const { sim } = this.car;
+    const hit = sim.touching();
+    if (this.mode === 'free') {
+      if (hit && !this.wasHit && this.speedBefore > 0.6) this.bang(this.speedBefore);
+      this.wasHit = !!hit;
+    } else {
+      const event = this.session.update(h, sim.pose(), hit);
+      if (event === 'gate') this.sound.gate();
+      if (event === 'crash') this.bang(this.speedBefore);
+      if (event === 'done') {
+        const { result } = this.session;
+        if (this.level.number) this.progress.record(this.level.number, result);
+        this.sound.success(result.stars);
+        this.finish(() => this.menu.result(this.level, result));
+      }
+    }
+    this.speedBefore = Math.hypot(sim.body.linvel().x, sim.body.linvel().z);
+  }
+
+  bang(speed) {
+    const force = Math.min(1, 0.15 + speed / 9);
+    this.sound.crash(force);
+    this.cameraController.shake = 0.05 + 0.3 * force;
+  }
+
+  finish(show) {
+    this.paused = true;
+    this.input.releaseAll();
+    document.body.classList.remove('driving');
+    show();
   }
 
   resetCar(inPlace) {
@@ -127,18 +345,36 @@ export class Game {
     if (!this.running) return;
     const dt = Math.min(this.clock.getDelta(), 0.1);
     const { sim } = this.car;
-    const alpha = this.physics.advance(
-      dt,
-      (h) => sim.step(h, this.input.read(h, sim.reverse)),
-      () => sim.afterStep(),
-    );
-    this.car.sync(alpha);
-    this.lighting.followShadow(this.car.position);
+    const { session } = this;
+    if (!this.paused) {
+      const alpha = this.physics.advance(
+        dt,
+        (h) => sim.step(h, session?.state === 'crash' ? WRECKED : this.input.read(h, sim.reverse)),
+        (h) => {
+          sim.afterStep();
+          if (!this.paused) this.judge(h);
+        },
+      );
+      this.car.sync(alpha);
+      this.obstacles.update();
+      this.sensors.update(dt);
+      if (session?.state === 'crash' && (this.crashTimer += dt) > CRASH_PAUSE) this.finish(() => this.menu.crash(this.level, session.hit));
+      else if (this.progress.settings.sensors && Math.abs(sim.speed) < 4 && session?.state !== 'crash') this.sound.sensor(this.sensors.nearest, RANGE);
+    }
+    this.sound.update(this.paused ? null : this.car, this.cameraController.view.id === 'cockpit');
+    if (session) this.marker.update(dt, session);
     this.cameraController.update(dt);
+    const { show } = this.cameraController;
+    this.lighting.followShadow(show ? this._focus.set(show.x, 0, show.z) : this.car.position);
     this.parked.update(dt, this.camera.position);
     this.car.model.mirrors.update(this.renderer, this.scene, this.car);
     this.renderer.render(this.scene, this.camera);
-    this.hud.update(dt, this.car, this.input.lever);
+    this.hud.update(dt, this.car, this.input.lever, this.sensors, session);
+    if (session && !this.paused) {
+      this.camera.getWorldDirection(this._look);
+      const top = this.cameraController.view.id === 'top';
+      this.hud.updateTask(session, { yaw: top ? this.cameraController.heading + this.cameraController.yaw : Math.atan2(this._look.x, this._look.z) }, this.car.position);
+    }
     this.adaptive.update(dt);
     if (!this.firstFrame) {
       this.firstFrame = true;
@@ -161,6 +397,8 @@ export class Game {
       position: this.car.position.toArray(),
       stalls: this.lot.stalls.length,
       parkedCars: this.parked.cars.length,
+      mode: this.mode,
+      task: this.session && { number: this.level.number, state: this.session.state, gate: this.session.gate, time: this.session.time },
     };
   }
 }

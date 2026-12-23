@@ -1,8 +1,8 @@
 # Realistic Car Parking Simulator
 
 3D parking simulator on **Three.js + Vite**, with **Rapier** for the physics.
-Done so far: stage 1 (the scene) and stage 2 (a car with real physics, in a detailed car park).
-There are no parking tasks, scores or levels yet.
+Done so far: stage 1 (the scene), stage 2 (a car with real physics, in a detailed car park)
+and stage 3 (30 parking tasks, crashes, stars, parking sensors, sound, menus).
 
 ## Run
 
@@ -11,7 +11,8 @@ npm install
 npm run dev      # dev server at http://localhost:5173 (also on your local network, for a phone)
 npm run build    # production build into dist/
 npm run preview  # serve the build at http://localhost:4173
-npm test         # physics and car park layout checks, no browser needed
+npm test         # physics, rules, and an autopilot that parks in every task; no browser needed
+npm run test:levels -- 7 12   # only these tasks
 npm run model    # rebuild the car models (needs Blender 4)
 npm run pack     # build plus a copy in preview/ for hosts that do not serve .glb files
 ```
@@ -27,11 +28,21 @@ Add `?q=low` or `?q=high` to the address to force a quality preset. By default p
 | Reverse | hold S after stopping | the D / R selector |
 | Handbrake | Space | P |
 | Next camera | C | «Камера» |
-| Put the car back on its wheels | R | «На колёса» |
-| Back to the start | T | «На старт» |
+| Start the task again | R | «Заново» |
+| Pause | Esc | the pause button |
+| Free driving: back on the wheels, back to the start | R, T | «На колёса», «На старт» |
 | Look around, zoom | drag, wheel | one finger, pinch |
 
 Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the car).
+
+## The game
+
+- 30 tasks in five chapters: nose first, tail first, cones, along the kerb, rush hour. A finished task opens the next one.
+- Parked means: all of the car inside the lines, facing the right way, standing still for 1.2 seconds.
+- Touching a car, post, wall, barrier or cone ends the attempt. Kerbs and wheel stops may be touched.
+- Three stars: one for parking, one for standing straight (20 cm, 3 degrees), one for the time.
+- «Случайное место» makes a new task every time; «Свободная езда» has no tasks and no crash screen.
+- Progress and settings are kept in the browser's localStorage under `parking-sim`.
 
 ## What is in it
 
@@ -55,10 +66,13 @@ src/main.js                   entry: WebGL check, starts the game
 src/core/Game.js              renderer, scene, loading, main loop
 src/core/Quality.js           device detection, quality presets, adaptive resolution
 src/controls/                 DriveInput (keys, wheel, pedals), CameraController (five cameras)
-src/ui/Hud.js                 instruments, buttons, loading and error screens
+src/game/levels.js            the tasks: place, start, cars, cones, gates, star time. Add a task here
+src/game/                     Session (rules), Progress (saved results), Marker (what glows), Obstacles (cones, barriers)
+src/audio/Sound.js            engine, tyres, sensors, crash; all synthesised
+src/ui/                       Hud (instruments), Menu (all screens), Radar (parking sensors picture)
 src/physics/PhysicsWorld.js   Rapier world built from the scenery's list of solids; fixed 60 Hz steps
 src/vehicle/                  VehiclePhysics + Drivetrain (simulation), CarModel + materials (looks),
-                              Instruments, Mirrors, Vehicle (joins both), specs (all numbers of the car)
+                              Instruments, Mirrors, Sensors, Vehicle (joins both), specs (all numbers of the car)
 src/world/layout.js           the plan: stalls, aisles, roads, kerbs, buildings. Plain numbers, no rendering
 src/world/World.js            builds everything below from the plan
   Paving, ParkingLot, Roads     asphalt, kerbs, sidewalks, markings
@@ -70,6 +84,8 @@ tools/blender/                make_cars.py + carlib.py: generate public/models/*
 tools/model-viewer.html       looks at one model, open /tools/model-viewer.html while the dev server runs
 tools/pack-preview.mjs        used by npm run pack
 tests/physics.test.mjs        acceleration, braking, cornering, crashes, kerbs, and the car park plan
+tests/rules.test.mjs          what counts as parked and as a crash, stars, opening of tasks
+tests/levels.test.mjs         finds a way for every task (autopilot.mjs) and drives it with the real physics
 ```
 
 Units are metres: x points east, z south, y up. In car space +z is forward and +x is left.

@@ -1,0 +1,163 @@
+// All sounds are made on the spot with Web Audio: engine, tyres, parking sensors, crash, signals.
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+export class Sound {
+  constructor(on) {
+    this.on = on;
+    this.beepAt = 0;
+  }
+
+  /** Browsers allow sound only after a tap or a key press: call this from one. */
+  unlock() {
+    if (!this.on) return;
+    if (!this.ctx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      try {
+        this.ctx = new Ctx();
+        this.build();
+      } catch {
+        this.ctx = null;
+        return;
+      }
+    }
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+  }
+
+  setOn(on) {
+    this.on = on;
+    if (on) this.unlock();
+    else this.ctx?.suspend();
+  }
+
+  /** The page went to the background or came back. */
+  setHidden(hidden) {
+    if (hidden) this.ctx?.suspend();
+    else if (this.on) this.ctx?.resume().catch(() => {});
+  }
+
+  build() {
+    const c = this.ctx;
+    this.out = c.createDynamicsCompressor();
+    const master = c.createGain();
+    master.gain.value = 0.75;
+    this.out.connect(master).connect(c.destination);
+
+    const noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.noise = noise;
+
+    // engine: a four-cylinder fires twice per turn; the other orders give it its growl
+    const amp = [0, 0.34, 1, 0.3, 0.62, 0.16, 0.34, 0.1, 0.2, 0.06, 0.12, 0.04, 0.08];
+    const wave = c.createPeriodicWave(new Float32Array(amp.length), new Float32Array(amp));
+    this.tone = c.createBiquadFilter();
+    this.tone.type = 'lowpass';
+    this.engineGain = c.createGain();
+    this.engineGain.gain.value = 0;
+    this.engine = [0, 7].map((detune) => {
+      const o = c.createOscillator();
+      o.setPeriodicWave(wave);
+      o.detune.value = detune;
+      o.connect(this.tone);
+      o.start();
+      return o;
+    });
+    this.tone.connect(this.engineGain).connect(this.out);
+
+    const hiss = (type, freq, q) => {
+      const n = c.createBufferSource();
+      n.buffer = noise;
+      n.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      const g = c.createGain();
+      g.gain.value = 0;
+      n.connect(f).connect(g).connect(this.out);
+      n.start();
+      return { f, g };
+    };
+    this.road = hiss('lowpass', 420, 0.4);
+    this.squeal = hiss('bandpass', 1500, 9);
+  }
+
+  /** Every frame. @param car null while nobody drives */
+  update(car, inside) {
+    if (!this.ctx || !this.on) return;
+    const t = this.ctx.currentTime;
+    const to = (param, v, k = 0.05) => param.setTargetAtTime(v, t, k);
+    if (!car) {
+      for (const g of [this.engineGain, this.road.g, this.squeal.g]) to(g.gain, 0, 0.08);
+      return;
+    }
+    const { sim } = car;
+    const { rpm } = sim.drivetrain;
+    const load = sim.load || 0;
+    for (const o of this.engine) to(o.frequency, rpm / 60, 0.03);
+    to(this.tone.frequency, (inside ? 160 : 260) + rpm * (inside ? 0.1 : 0.2) + load * 500);
+    to(this.engineGain.gain, (0.05 + (rpm / 6500) * 0.09 + load * 0.07) * (inside ? 0.8 : 1));
+    const v = Math.abs(sim.speed);
+    to(this.road.g.gain, clamp(v / 40, 0, 1) * 0.35);
+    to(this.road.f.frequency, 260 + v * 26);
+    to(this.squeal.g.gain, clamp(((sim.slip || 0) - 1.2) / 5, 0, 1) * 0.5);
+  }
+
+  note(freq, at, length, volume, type = 'sine') {
+    const c = this.ctx;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(volume, at + 0.006);
+    g.gain.setValueAtTime(volume, at + length * 0.5);
+    g.gain.exponentialRampToValueAtTime(0.0008, at + length);
+    o.connect(g).connect(this.out);
+    o.start(at);
+    o.stop(at + length + 0.02);
+  }
+
+  get ready() {
+    return this.ctx && this.on && this.ctx.state === 'running';
+  }
+
+  /** Beeps faster the closer the obstacle is. */
+  sensor(distance, range) {
+    if (!this.ready || distance >= range * 0.75) return;
+    const t = this.ctx.currentTime;
+    if (t < this.beepAt) return;
+    this.beepAt = t + (distance < 0.25 ? 0.09 : 0.1 + distance * 0.42);
+    this.note(1050, t, 0.07, 0.09, 'triangle');
+  }
+
+  gate() {
+    if (this.ready) [880, 1320].forEach((f, i) => this.note(f, this.ctx.currentTime + i * 0.08, 0.16, 0.14));
+  }
+
+  success(stars) {
+    if (this.ready) [523, 659, 784, 1047].slice(0, stars + 1).forEach((f, i) => this.note(f, this.ctx.currentTime + i * 0.13, 0.42, 0.17, 'triangle'));
+  }
+
+  /** @param force 0..1 */
+  crash(force) {
+    if (!this.ready) return;
+    const c = this.ctx;
+    const t = c.currentTime;
+    const n = c.createBufferSource();
+    n.buffer = this.noise;
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(900 + 3200 * force, t);
+    f.frequency.exponentialRampToValueAtTime(160, t + 0.45);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.25 + 0.6 * force, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3 + 0.4 * force);
+    n.connect(f).connect(g).connect(this.out);
+    n.start(t, Math.random());
+    n.stop(t + 0.8);
+    this.note(62, t, 0.28, 0.35 + 0.3 * force);
+    for (const k of [410, 633, 987]) this.note(k, t + 0.01, 0.12 + 0.2 * force, 0.05 * force, 'square');
+  }
+}

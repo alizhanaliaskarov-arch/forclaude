@@ -27,7 +27,7 @@ const LOOK = {
   tire: [0x171717, 0.93, 0, 0],
   rim: [0xaeb3b8, 0.3, 1, 0],
 };
-const PAINTS = [
+export const PAINTS = [
   0xe8e9ea, 0xdfe1e2, 0xa9adb1, 0x8d9297, 0x54585d, 0x2c2f33, 0x101113, 0x15171a,
   0x16365f, 0x2a5d93, 0x7a1218, 0x8f8167, 0x24402f, 0x6b3a1e, 0xc7cacc, 0x3d4247,
 ];
@@ -144,76 +144,95 @@ function makeMaterial(atlas, clearcoat) {
   return mat;
 }
 
+/** Collision outline and size of every type. Also used by the tests, which have no renderer. */
+export function carShapes(gltf) {
+  return TYPES.map((name) => {
+    const extras = gltf.getObjectByName(name).userData;
+    const points = hullPoints(pack(gltf.getObjectByName(name + '_far'), extras), extras.half_width + 0.02);
+    return { points, length: extras.length, halfWidth: extras.half_width };
+  });
+}
+
+export const carSolids = (cars, shapes) => cars.map((c) => ({ type: 'hull', points: shapes[c.type].points, x: c.x, z: c.z, rot: c.yaw, kind: 'car' }));
+
 export class ParkedCars {
-  /** @param cars list of {type 0..2, x, z, yaw, paint, plate} */
-  constructor(gltf, cars, { detail = 'high' } = {}) {
+  /** @param capacity the most cars setCars() will ever be given */
+  constructor(gltf, capacity, { detail = 'high' } = {}) {
     this.group = new THREE.Group();
     this.group.name = 'parked-cars';
-    this.cars = cars;
     this.reach = detail === 'high' ? [20, 75] : [13, 40]; // metres up to which the fine and the middle model are used
+    this.shapes = carShapes(gltf);
     const atlas = plateAtlas(mulberry32(404));
     const fine = makeMaterial(atlas, detail === 'high');
     const coarse = makeMaterial(atlas, false);
     this.materials = [fine, coarse];
 
-    this.solids = [];
-    this.sets = TYPES.map((name, type) => {
+    this.sets = TYPES.map((name) => {
       const near = gltf.getObjectByName(name);
-      const list = cars.filter((c) => c.type === type);
-      const extras = near.userData;
       const mesh = (object, material) => {
-        const m = new THREE.InstancedMesh(pack(object, extras), material, Math.max(1, list.length));
-        m.geometry.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array(m.count * 2), 2));
-        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.count * 3), 3);
+        const m = new THREE.InstancedMesh(pack(object, near.userData), material, capacity);
+        m.geometry.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2));
+        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
         m.receiveShadow = true;
         m.frustumCulled = false; // the instances move between the meshes all the time
         this.group.add(m);
         return m;
       };
       const levels = [mesh(near, fine), mesh(gltf.getObjectByName(name + '_far'), coarse), mesh(gltf.getObjectByName(name + '_low'), coarse)];
-      const set = { list, levels, caster: this.addCaster(levels[2].geometry, list.length) };
-      const points = hullPoints(levels[1].geometry, extras.half_width + 0.02);
-      list.forEach((c, i) => {
-        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw);
+      return { list: [], levels, caster: this.addCaster(levels[2].geometry, capacity) };
+    });
+    this.contact = this.makeContactShadows(capacity);
+    this.timer = 0;
+  }
+
+  /** Replaces all cars. @param cars list of {type 0..2, x, z, yaw, paint, plate} */
+  setCars(cars) {
+    this.cars = cars;
+    const flat = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    this.sets.forEach((set, type) => {
+      set.list = cars.filter((c) => c.type === type);
+      set.list.forEach((c, i) => {
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw);
         c.matrix = new THREE.Matrix4().compose(new THREE.Vector3(c.x, 0, c.z), q, new THREE.Vector3(1, 1, 1));
         c.color = new THREE.Color(c.paint);
         c.cell = [c.plate % GRID, ROWS - 1 - Math.floor(c.plate / GRID)];
-        c.size = { length: extras.length, halfWidth: extras.half_width };
-        this.solids.push({ type: 'hull', points, x: c.x, z: c.z, rot: c.yaw });
         set.caster.setMatrixAt(i, c.matrix);
       });
-      return set;
+      set.caster.count = set.list.length;
+      set.caster.visible = set.list.length > 0;
+      set.caster.instanceMatrix.needsUpdate = true;
     });
-    this.addContactShadows();
+    cars.forEach((c, i) => {
+      const { halfWidth, length } = this.shapes[c.type];
+      flat.makeScale(halfWidth * 2 + 0.75, 1, length + 0.7).setPosition(0, 0.021, 0);
+      this.contact.setMatrixAt(i, flat.premultiply(c.matrix));
+    });
+    this.contact.count = cars.length;
+    this.contact.visible = cars.length > 0;
+    this.contact.instanceMatrix.needsUpdate = true;
     this.timer = 0;
-    this.sort(new THREE.Vector3(0, 0, 0));
+    return carSolids(cars, this.shapes);
   }
 
   /** Throws the shadows of all cars of one type; itself invisible, and light on triangles. */
-  addCaster(geometry, count) {
-    const caster = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), Math.max(1, count));
-    caster.count = count;
+  addCaster(geometry, capacity) {
+    const caster = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), capacity);
     caster.castShadow = true;
     caster.frustumCulled = false;
     this.group.add(caster);
     return caster;
   }
 
-  addContactShadows() {
+  makeContactShadows(capacity) {
     const g = new THREE.PlaneGeometry(1, 1);
     g.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({ map: contactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.8, color: 0x000000 });
-    const mesh = new THREE.InstancedMesh(g, mat, Math.max(1, this.cars.length));
-    const s = new THREE.Matrix4();
-    this.cars.forEach((c, i) => {
-      s.makeScale(c.size.halfWidth * 2 + 0.75, 1, c.size.length + 0.7);
-      s.setPosition(0, 0.021, 0);
-      mesh.setMatrixAt(i, s.premultiply(c.matrix));
-    });
-    mesh.count = this.cars.length;
+    const mesh = new THREE.InstancedMesh(g, mat, capacity);
     mesh.renderOrder = 1;
     mesh.frustumCulled = false;
     this.group.add(mesh);
+    return mesh;
   }
 
   setReflections({ map, intensity }) {
@@ -255,7 +274,7 @@ export class ParkedCars {
 /** Fills part of the stalls: the closer to the shop, the busier. The same seed gives the same car park. */
 export function chooseParked(stalls, count, seed = 77) {
   const rnd = mulberry32(seed);
-  const free = stalls.filter((s) => !s.reserved);
+  const free = stalls;
   const rows = Math.max(...stalls.map((s) => s.row)) + 1;
   const ranked = free
     .map((s) => ({ s, k: rnd() / (1.25 - (s.row / rows) * 0.85) }))
@@ -264,7 +283,6 @@ export function chooseParked(stalls, count, seed = 77) {
   return ranked.map(({ s }) => {
     const type = [0, 0, 1, 1, 2, 2, 2][Math.floor(rnd() * 7)];
     const backedIn = rnd() < 0.22;
-    s.occupied = true;
     const forward = s.angle === Math.PI ? -1 : 1; // towards the wheel stop
     return {
       type,

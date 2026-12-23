@@ -27,6 +27,7 @@ export class DriveInput {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = KEYS[e.code];
       if (k) {
+        if (document.body.classList.contains('in-menu')) return; // there the keys move the focus
         e.preventDefault();
         this.touch = false;
         this.held.add(k);

@@ -14,5 +14,6 @@ export default defineConfig({
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 4600,
+    assetsInlineLimit: 40000, // the four small font files travel inside the stylesheet
   },
 });

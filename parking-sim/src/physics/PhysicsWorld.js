@@ -1,6 +1,7 @@
 // Rapier world with the static scenery. Knows nothing about rendering, so tests run it in Node.
 export const STEP = 1 / 60;
 export const GRASS_Y = -0.06;
+export const CONE = { height: 0.7, radius: 0.17 };
 
 export class PhysicsWorld {
   /**
@@ -12,6 +13,7 @@ export class PhysicsWorld {
    *   {type:'pole', x, z, r, h}
    *   {type:'hull', points, x, z, rot}        convex shape around the given points
    *   wall: true marks buildings, which the camera must stay out of
+   *   kind: what the driver is told after hitting it (see `kindOf`)
    */
   constructor(RAPIER, solids = []) {
     this.R = RAPIER;
@@ -19,6 +21,8 @@ export class PhysicsWorld {
     this.world.timestep = STEP;
     this.accumulator = 0;
     this.walls = new Set(); // colliders that a camera must not look through
+    this.low = new Set(); // ground, kerbs and wheel stops: touching them is not a crash
+    this.kinds = new Map(); // collider handle -> name of the thing
     this.fixed = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     this.add({ type: 'box', x: 0, z: 0, w: 5000, d: 5000, h: 1, y: GRASS_Y - 1 });
     solids.forEach((s) => this.add(s));
@@ -58,7 +62,54 @@ export class PhysicsWorld {
     }
     const collider = this.world.createCollider(desc.setFriction(0.5).setRestitution(0.05), this.fixed);
     if (s.wall) this.walls.add(collider.handle);
+    if (s.type === 'bump' || s.type === 'prism' || (s.type === 'box' && (s.y || 0) + s.h < 0.3)) this.low.add(collider.handle);
+    this.kinds.set(collider.handle, s.kind || { hull: 'car', pole: 'pole' }[s.type] || (s.wall ? 'wall' : 'object'));
     return collider;
+  }
+
+  /** A traffic cone that can be knocked over. Its body tells where it is. */
+  addCone(x, z) {
+    const R = this.R;
+    const body = this.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x, CONE.height / 2, z).setAngularDamping(0.6));
+    const collider = this.world.createCollider(R.ColliderDesc.cone(CONE.height / 2, CONE.radius).setMass(2.5).setFriction(0.8), body);
+    this.kinds.set(collider.handle, 'cone');
+    return body;
+  }
+
+  /** Takes away what add() returned. */
+  remove(colliders) {
+    for (const c of colliders) {
+      for (const list of [this.walls, this.low, this.kinds]) list.delete(c.handle);
+      this.world.removeCollider(c, false);
+    }
+  }
+
+  removeBodies(bodies) {
+    for (const b of bodies) {
+      for (let i = 0; i < b.numColliders(); i++) this.kinds.delete(b.collider(i).handle);
+      this.world.removeRigidBody(b);
+    }
+  }
+
+  /** The first thing (not ground or kerb) that really touches one of the colliders, or null. */
+  touching(colliders) {
+    let kind = null;
+    for (const own of colliders) {
+      this.world.contactPairsWith(own, (other) => {
+        if (kind || this.low.has(other.handle)) return;
+        this.world.contactPair(own, other, (m) => {
+          for (let i = 0; i < m.numContacts(); i++) if (m.contactDist(i) < 0.002 || m.contactImpulse(i) > 0) kind = this.kinds.get(other.handle) || 'object';
+        });
+      });
+    }
+    return kind;
+  }
+
+  /** Metres from a point along a level direction to the nearest obstacle, up to `max`. */
+  distance(from, dir, max, body) {
+    const seen = (c) => !this.low.has(c.handle);
+    const hit = this.world.castRay(new this.R.Ray(from, dir), max, true, undefined, undefined, undefined, body, seen);
+    return hit ? hit.timeOfImpact : max;
   }
 
   /** How far one can see from `from` towards `to` before a building is in the way, 0..1. */

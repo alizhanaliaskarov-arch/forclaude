@@ -23,6 +23,8 @@ export class CameraController {
     this.zoom = 1;
     this.idle = 0;
     this.follow = car.position.clone();
+    this.shake = 0; // metres, after a crash
+    this.show = null; // {x, z, yaw, distance, pitch}: a slow turn around a place instead of driving views
     this.heading = 0;
 
     const c = new OrbitControls(camera, el);
@@ -45,7 +47,7 @@ export class CameraController {
     const pts = new Map();
     let pinch = 0;
     el.addEventListener('pointerdown', (e) => {
-      if (this.view.id === 'free') return;
+      if (this.view.id === 'free' || this.show) return;
       pts.set(e.pointerId, [e.clientX, e.clientY]);
       el.setPointerCapture?.(e.pointerId);
       pinch = 0;
@@ -72,7 +74,7 @@ export class CameraController {
     el.addEventListener(
       'wheel',
       (e) => {
-        if (this.view.id === 'free') return;
+        if (this.view.id === 'free' || this.show) return;
         e.preventDefault();
         this.zoomBy(Math.exp(e.deltaY * 0.001));
       },
@@ -108,9 +110,41 @@ export class CameraController {
     }
   }
 
+  /** Circles around a place while a menu is open; null goes back to the driving view. */
+  showcase(place) {
+    this.show = place && { ...place, turn: 0 };
+    this.car.model.setInteriorView(!place && this.view.id === 'cockpit');
+    this.controls.enabled = !place && this.view.id === 'free';
+    if (!place) this.setView(this.view.id);
+    else this.fitFov();
+  }
+
+  /** Shifts the picture into the part of the screen that an open panel leaves free. */
+  frameBesidePanel() {
+    const { camera } = this;
+    // the panel covers a part of the screen: put the place into the free part
+    const { clientWidth: w, clientHeight: h } = this.controls.domElement;
+    const panel = document.querySelector('.menu:not([hidden]) .panel');
+    const covered = panel ? [panel.offsetWidth, panel.offsetHeight] : [0, 0];
+    const below = covered[0] > w * 0.9; // the panel lies at the bottom
+    camera.setViewOffset(w, h, below ? 0 : -covered[0] / 2, below ? Math.min(covered[1], h * 0.8) / 2 : 0, w, h);
+  }
+
+  circle(dt) {
+    const { show, camera } = this;
+    show.turn += dt * 0.07;
+    const portrait = camera.aspect < 0.8 ? 1.45 : 1;
+    const a = show.yaw + 0.55 * Math.sin(show.turn);
+    const target = new THREE.Vector3(show.x, 0.7, show.z);
+    const flat = Math.cos(show.pitch) * show.distance * portrait;
+    camera.position.set(show.x + Math.sin(a) * flat, 0.7 + Math.sin(show.pitch) * show.distance * portrait, show.z + Math.cos(a) * flat);
+    camera.up.copy(UP);
+    camera.lookAt(target);
+  }
+
   /** Field of view for this camera; a portrait phone needs a wider vertical one. */
   fitFov() {
-    const fov = this.view.fov || 55;
+    const fov = (!this.show && this.view.fov) || 55;
     this.camera.fov = this.camera.aspect < 0.8 ? fov + 13 : fov;
     this.camera.updateProjectionMatrix();
   }
@@ -127,6 +161,13 @@ export class CameraController {
 
   update(dt) {
     const { car, camera, view } = this;
+    if (this.show || document.body.classList.contains('in-menu')) this.frameBesidePanel();
+    else if (camera.view?.enabled) camera.clearViewOffset();
+    if (this.show) {
+      this.circle(dt);
+      return;
+    }
+    this.shake *= Math.exp(-dt * 6);
     if (view.id === 'free') {
       const move = car.position.clone().sub(this.follow);
       this.follow.copy(car.position);
@@ -182,6 +223,10 @@ export class CameraController {
     const room = free < 1 ? Math.max(0.2, free - 0.4 / dist) : 1;
     this.room = Math.min(room, this.room + (1 - this.room) * (1 - Math.exp(-dt * 3)));
     camera.position.lerpVectors(target, camera.position, this.room);
+    if (this.shake > 0.004) {
+      const jolt = () => (Math.random() - 0.5) * 2 * this.shake;
+      camera.position.add(new THREE.Vector3(jolt(), jolt(), jolt()));
+    }
     camera.up.copy(UP);
     camera.lookAt(target);
   }

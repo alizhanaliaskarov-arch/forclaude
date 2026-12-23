@@ -12,6 +12,8 @@ export const SEDAN = {
   trackHalf: 0.79,
   wheelRadius: 0.335,
   length: 4.7,
+  // plan view of the bodywork without the door mirrors: [z, half-width]
+  outline: [[2.36, 0.73], [2.3, 0.83], [2.2, 0.885], [2, 0.91], [1, 0.925], [-1, 0.925], [-2, 0.895], [-2.2, 0.862], [-2.3, 0.813], [-2.35, 0.747]],
 
   suspension: {
     rest: 0.3, // free length of the spring

@@ -1,10 +1,12 @@
-// On-screen overlay: instruments, buttons, hints, loading and error screens.
+// What is on the screen while driving: instruments, buttons, the way to the place, messages.
 import { isMobile } from '../core/Quality.js';
+import { Radar } from './Radar.js';
+import { clock } from './Menu.js';
 
 const $ = (id) => document.getElementById(id);
 
 export class Hud {
-  /** @param actions {camera, reset, respawn, lever} */
+  /** @param actions {camera, reset, respawn, lever, pause, restart} */
   constructor(actions) {
     this.fpsEl = $('fps');
     this.hintEl = $('hint');
@@ -13,6 +15,14 @@ export class Hud {
     this.gearEl = $('gear');
     this.rpmEl = $('rpmFill');
     this.leverEl = $('btnLever');
+    this.compassEl = $('compass');
+    this.arrowEl = this.compassEl.querySelector('svg');
+    this.distanceEl = $('distance');
+    this.statusEl = $('status');
+    this.statusText = $('statusText');
+    this.holdEl = $('hold');
+    this.timerEl = $('timer');
+    this.radar = new Radar($('radar'));
     const press = (id, fn) =>
       $(id).addEventListener('click', (e) => {
         e.currentTarget.blur(); // otherwise the space bar would press it again
@@ -22,26 +32,38 @@ export class Hud {
     press('btnReset', actions.reset);
     press('btnRespawn', actions.respawn);
     press('btnLever', actions.lever);
-
-    this.hintEl.innerHTML = isMobile
-      ? '<b>Руль</b> слева, <b>педали</b> справа · <b>D / R</b> — вперёд или назад · <b>P</b> — ручник · ведите пальцем по экрану, чтобы осмотреться'
-      : '<b>WASD</b> или <b>стрелки</b> — ехать · <b>пробел</b> — ручник · <b>C</b> — камера · <b>R</b> — поставить на колёса · <b>T</b> — на старт · <b>мышь</b> — осмотреться';
-    this.toastTimer = setTimeout(() => this.hintEl.classList.add('faded'), 11000);
+    press('btnPause', actions.pause);
+    press('btnRestart', actions.restart);
     this.acc = 0;
     this.frames = 0;
     this.shown = {};
-    this.setTouch(isMobile);
+    document.body.classList.toggle('touch', isMobile);
   }
 
-  setTouch(on) {
-    document.body.classList.toggle('touch', on);
+  /** @param level the running task, or null for free driving */
+  setMode(level) {
+    document.body.classList.toggle('task-mode', !!level);
+    $('taskName').textContent = level ? (level.number ? `Задание ${level.number}` : level.title) : '';
+    this.compassEl.hidden = this.statusEl.hidden = true;
+    this.shown = {};
   }
 
-  toast(text) {
+  /** How to drive; shown until the player has got it. */
+  controlsHint(level) {
+    const last = level ? '<b>R</b> — заново' : '<b>R</b> — поставить на колёса · <b>T</b> — на старт';
+    this.toast(
+      isMobile
+        ? '<b>Руль</b> слева, <b>педали</b> справа · <b>D / R</b> — вперёд или назад · <b>P</b> — ручник'
+        : `<b>WASD</b> или <b>стрелки</b> — ехать · <b>пробел</b> — ручник · <b>C</b> — камера · ${last} · <b>мышь</b> — осмотреться`,
+      9000,
+    );
+  }
+
+  toast(html, ms = 1800) {
     clearTimeout(this.toastTimer);
-    this.hintEl.textContent = text;
+    this.hintEl.innerHTML = html;
     this.hintEl.classList.remove('faded');
-    this.toastTimer = setTimeout(() => this.hintEl.classList.add('faded'), 1600);
+    this.toastTimer = setTimeout(() => this.hintEl.classList.add('faded'), ms);
   }
 
   ready() {
@@ -53,22 +75,57 @@ export class Hud {
     if (this.shown[key] === value) return; // touch the page only when something changed
     this.shown[key] = value;
     if (prop === 'text') el.textContent = value;
+    else if (prop === 'class') el.className = value;
+    else if (prop === 'hidden') el.hidden = value;
     else el.style[prop] = value;
   }
 
-  update(dt, car, lever) {
+  update(dt, car, lever, sensors, session) {
     this.set('speed', this.speedEl, 'text', String(Math.round(car.kmh)));
     this.set('gear', this.gearEl, 'text', car.sim.gearLabel);
     const { rpm } = car.sim.drivetrain;
     this.set('rpm', this.rpmEl, 'transform', `scaleX(${Math.min(1, rpm / car.spec.engine.redline).toFixed(2)})`);
     this.set('lever', this.leverEl, 'text', lever ? 'R' : 'D');
+    this.radar.draw(dt, sensors, session?.fit, session?.target);
+    this.countFrames(dt);
+  }
+
+  /** @param view {yaw: where the camera looks} @param position of the car */
+  updateTask(session, view, position) {
+    this.set('timer', this.timerEl, 'text', clock(session.time));
+    this.set('late', this.timerEl, 'class', session.time > session.level.par ? 'late' : '');
+    const { next, fit } = session;
+    const dx = next.x - position.x;
+    const dz = next.z - position.z;
+    const d = Math.hypot(dx, dz);
+    const far = d > 7;
+    this.set('compass', this.compassEl, 'hidden', !far);
+    if (far) {
+      this.set('turn', this.arrowEl, 'transform', `rotate(${Math.round(((view.yaw - Math.atan2(dx, dz)) * 180) / Math.PI)}deg)`);
+      this.set('distance', this.distanceEl, 'text', `${Math.round(d)} м`);
+    }
+    let text = '';
+    let kind = '';
+    if (fit?.wrongWay) {
+      text = session.level.mode === 'tail' ? 'Здесь нужно встать задним ходом' : 'Здесь нужно встать передом';
+      kind = ' bad';
+    } else if (fit?.ok) {
+      text = session.hold > 0 ? 'Стойте на месте' : 'Вы на месте, остановитесь';
+      kind = ' good';
+    }
+    this.set('status', this.statusEl, 'hidden', !text);
+    if (!text) return;
+    this.set('statusText', this.statusText, 'text', text);
+    this.set('statusKind', this.statusEl, 'class', 'status' + kind);
+    this.set('hold', this.holdEl, 'transform', `scaleX(${session.progress.toFixed(2)})`);
+  }
+
+  countFrames(dt) {
     this.acc += dt;
     this.frames++;
-    if (this.acc >= 0.5) {
-      this.fpsEl.textContent = `${Math.round(this.frames / this.acc)} FPS`;
-      this.acc = 0;
-      this.frames = 0;
-    }
+    if (this.acc < 0.5) return;
+    this.fpsEl.textContent = `${Math.round(this.frames / this.acc)} FPS`;
+    this.acc = this.frames = 0;
   }
 
   fatal(message) {

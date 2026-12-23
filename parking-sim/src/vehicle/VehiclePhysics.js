@@ -34,16 +34,18 @@ export class VehiclePhysics {
       .setCcdEnabled(true)
       .setCanSleep(false);
     this.body = world.createRigidBody(body);
-    const part = (hx, hy, hz, y, z) =>
+    const part = (shape, y = 0, z = 0) =>
       world.createCollider(
-        R.ColliderDesc.roundCuboid(hx - 0.1, hy - 0.1, hz - 0.1, 0.1)
+        shape
           .setTranslation(0, y, z)
           .setDensity(0)
           .setFriction(0.35)
           .setRestitution(0.1),
         this.body,
       );
-    this.colliders = [part(0.91, 0.36, 2.33, 0.62, 0), part(0.7, 0.3, 1.0, 1.14, -0.4)];
+    // the lower body follows the outline of the visible car: a touch must look like a touch
+    const points = spec.outline.flatMap(([z, w]) => [-1, 1].flatMap((s) => [[0.27, 0.95], [0.36, 1], [0.86, 1], [0.98, 0.93]].flatMap(([y, k]) => [s * w * k, y, z])));
+    this.colliders = [part(R.ColliderDesc.convexHull(new Float32Array(points))), part(R.ColliderDesc.roundCuboid(0.6, 0.2, 0.9, 0.1), 1.14, -0.4)];
 
     const c = world.createVehicleController(this.body);
     c.indexUpAxis = 1;
@@ -130,6 +132,7 @@ export class VehiclePhysics {
     const fwd = rotate(q, { x: 0, y: 0, z: 1 });
     this.speed = v.x * fwd.x + v.y * fwd.y + v.z * fwd.z;
     const abs = Math.abs(this.speed);
+    this.slip = abs > 1 ? Math.abs(v.x * fwd.z - v.z * fwd.x) : 0; // sideways speed, for the sound of the tyres
 
     if (input.autoReverse) {
       if (this.reverse) [throttle, brake] = [brake, throttle]; // S drives backwards, W brakes
@@ -142,6 +145,7 @@ export class VehiclePhysics {
       this.reverse = input.reverse;
     }
     this.braking = brake > 0.02;
+    this.load = this.braking ? 0 : throttle;
 
     // steering: the rack moves at a finite speed, and less lock is offered at speed
     const lock = Math.min(spec.steer.max, Math.atan((spec.wheelbase * spec.steer.lateralLimit) / Math.max(1, abs * abs)) + 0.03);
@@ -194,12 +198,24 @@ export class VehiclePhysics {
     const roll = spec.mass * this.lateral * spec.comHeight * dt;
     body.applyTorqueImpulse({ x: fwd.x * roll, y: fwd.y * roll, z: fwd.z * roll }, true);
 
-    c.updateVehicle(dt);
+    c.updateVehicle(dt, this.physics.R.QueryFilterFlags.EXCLUDE_DYNAMIC); // wheels do not climb cones
 
     for (let i = 0; i < 4; i++) {
       const locked = input.handbrake && i > 1;
       if (!locked) this.spin[i] += (this.speed / spec.wheelRadius) * dt;
     }
+  }
+
+  /** What the body is touching right now: 'car', 'pole', 'cone', 'wall', 'object' or null. */
+  touching() {
+    return this.physics.touching(this.colliders);
+  }
+
+  /** Heading (0 = south, growing towards east) and place on the plan. */
+  pose() {
+    const { x, z } = this.body.translation();
+    const f = rotate(this.body.rotation(), { x: 0, y: 0, z: 1 });
+    return { x, z, yaw: Math.atan2(f.x, f.z), speed: this.speed };
   }
 
   afterStep() {

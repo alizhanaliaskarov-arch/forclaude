@@ -1,0 +1,76 @@
+// The small picture next to the controls: the car from above, what the parking sensors see around it,
+// and the lines of the parking place once it is near.
+import { SEDAN } from '../vehicle/specs.js';
+import { RANGE } from '../vehicle/Sensors.js';
+
+const W = 96;
+const H = 128;
+const K = 17; // pixels per metre
+const color = (d) => (d < 0.35 ? '#ff4b3a' : d < 0.8 ? '#ffc928' : '#4fd08a');
+
+export class Radar {
+  constructor(canvas) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    [canvas.width, canvas.height] = [W * dpr, H * dpr];
+    this.g = canvas.getContext('2d');
+    this.dpr = dpr;
+    this.timer = 0;
+  }
+
+  /** @param fit result of measure() or null @param target its place */
+  draw(dt, sensors, fit, target) {
+    this.timer -= dt;
+    if (this.timer > 0) return;
+    this.timer = 0.05;
+    const { g } = this;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.translate(W / 2, H / 2);
+    g.lineCap = 'round';
+
+    if (fit && fit.distance < 7) {
+      // the place as seen from the car: nose up, left is left
+      const [s, c] = [Math.sin(fit.turn), Math.cos(fit.turn)];
+      const at = (a, b) => {
+        const [da, db] = [a - fit.along, b - fit.side];
+        return [-(db * c - da * s) * K, -(da * c + db * s) * K];
+      };
+      const [l, w] = [target.l / 2, target.w / 2];
+      g.beginPath();
+      for (const p of [[-l, -w], [l, -w], [l, w], [-l, w]]) g.lineTo(...at(...p));
+      g.closePath();
+      g.fillStyle = fit.ok ? 'rgba(53,208,127,.3)' : fit.wrongWay ? 'rgba(255,90,60,.25)' : 'rgba(255,201,40,.14)';
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = fit.ok ? '#35d07f' : '#fff';
+      g.stroke();
+    }
+
+    g.beginPath();
+    for (const side of [1, -1]) {
+      const list = side > 0 ? SEDAN.outline : [...SEDAN.outline].reverse();
+      for (const [z, x] of list) g.lineTo(side * x * K, -z * K);
+    }
+    g.closePath();
+    g.fillStyle = '#e9ebee';
+    g.fill();
+    g.fillStyle = '#1a1f26';
+    g.fillRect(-0.62 * K, -0.95 * K, 1.24 * K, 0.6 * K);
+    g.fillRect(-0.58 * K, 1.2 * K, 1.16 * K, 0.5 * K);
+
+    // arcs: one per sensor, closer to the car when the obstacle is closer
+    sensors.values.forEach((d, i) => {
+      if (d >= RANGE) return;
+      const front = i < 4;
+      const k = (front ? i : i - 4) - 1.5; // -1.5 .. 1.5 from left to right
+      const cy = (front ? -1 : 1) * 1.35 * K;
+      const r = (1.12 + 0.6 * Math.min(1, d / RANGE)) * K;
+      const mid = front ? -Math.PI / 2 + k * 0.5 : Math.PI / 2 - k * 0.5;
+      g.beginPath();
+      g.arc(0, cy, r, mid - 0.2, mid + 0.2);
+      g.strokeStyle = color(d);
+      g.lineWidth = d < 0.35 ? 5 : 4;
+      g.stroke();
+    });
+  }
+}
