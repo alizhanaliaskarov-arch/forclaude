@@ -3,7 +3,7 @@
 // come off with the paint where it is scratched, and lie under the dirt.
 // The canvas holds no colours but two masks: red = the chosen colour, green = the one that goes with it.
 import * as THREE from 'three';
-import { FITTING } from './styling.js';
+import { BRAND, FITTING } from './styling.js';
 
 const W = 1024;
 const SIDE = { y0: 0.25, h: 0.8, px: 184 }; // metres of the car's side, and pixels in the picture
@@ -68,7 +68,7 @@ const DESIGNS = {
     },
   },
   sport: {
-    side(g, { from, to, clear: [y0, y1, low], text }) {
+    side(g, { brand, from, to, clear: [y0, y1, low], text }) {
       const lean = 0.05;
       const slab = (a, b, y0, y1) => {
         g.beginPath();
@@ -80,7 +80,7 @@ const DESIGNS = {
       };
       slab(from, to - 0.34, low, low + 0.055);
       for (let i = 0; i < 4; i++) slab(to - 0.3 + i * 0.085, to - 0.25 + i * 0.085, low, low + 0.055);
-      text('УГРА', (from + to) / 2, (y0 + y1) / 2, (y1 - y0) * 1.3, to - from - 0.25, 'italic 800');
+      text(brand.toUpperCase(), (from + to) / 2, (y0 + y1) / 2, (y1 - y0) * 1.3, to - from - 0.25, 'italic 800');
     },
   },
   checker: {
@@ -132,7 +132,7 @@ function drawWrap(name, id, dims, k) {
   const L = dims.length;
   const design = DESIGNS[name];
   const axle = L / 2 - dims.frontAxleZ;
-  const info = { L, number: FITTING[id].number, clear: FITTING[id].side, from: axle + 0.4, to: axle + dims.wheelbase - 0.42 };
+  const info = { L, brand: FITTING[id].brand, number: FITTING[id].number, clear: FITTING[id].side, from: axle + 0.4, to: axle + dims.wheelbase - 0.42 };
   const [sx, sy, st] = [W / L, SIDE.px / SIDE.h, TOP.px / (2 * TOP.half)];
   const part = (y, h, draw) => {
     g.setTransform(k, 0, 0, k, 0, 0);
@@ -221,7 +221,7 @@ const GLASS = `float stick = 0.0;
     vec2 a = vec2(vBody.x / ${BAND.w} + 0.5, 1.0 - 0.5 * clamp(down, 0.0, 1.0));
     vec2 b = vec2(0.5 - vBody.x / ${REAR.w}, 0.5 * clamp(up, 0.0, 1.0));
     float ink = texture2D(uBanner, a).r, inkRear = texture2D(uBanner, b).r;
-    if (abs(n.x) < 0.6 && n.z > 0.12) {
+    if (abs(n.x) < 0.6 && n.z > 0.12 && down > -0.5) { // not on a glass roof
       stick = 1.0 - smoothstep(1.0 - fwidth(down), 1.0, down);
       ink *= step(0.0, a.x) * step(a.x, 1.0);
       diffuseColor = mix(diffuseColor, vec4(mix(vec3(0.012), uBannerInk, ink), 1.0), stick);
@@ -282,7 +282,7 @@ export class Stickers {
     }
     if (banner !== this.banner) {
       this.banner = banner;
-      this.swap(glass.uBanner, banner && drawBanner(banner));
+      this.swap(glass.uBanner, banner && drawBanner(banner === BRAND ? FITTING[this.id].brand : banner));
       glass.uBannerOn.value = banner ? 1 : 0;
     }
   }

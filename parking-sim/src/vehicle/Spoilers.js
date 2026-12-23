@@ -1,4 +1,4 @@
-// Spoilers for the domestic cars, lofted in code to the shape of each boot lid. They belong to the lid:
+// Spoilers, lofted in code to the shape of each boot lid. They belong to the lid:
 // they open with it, get dirty and bend like the rest of the bodywork.
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';

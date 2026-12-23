@@ -1,6 +1,6 @@
 // Stars, money, cars and settings, kept in this browser. Works without storage too, until the page closes.
 import { CARS, PAINTS, RIMS, RIM_COLORS, TINTS, firstLook } from '../vehicle/specs.js';
-import { BANNERS, SPOILERS, STANCES, WRAPS, WRAP_COLORS, canStyle, stancesOf } from '../vehicle/styling.js';
+import { BANNERS, SPOILERS, STANCES, WRAPS, WRAP_COLORS, stancesOf } from '../vehicle/styling.js';
 import { STEPS, UPGRADES, stock, tune } from '../vehicle/tuning.js';
 import { EVENTS } from '../race/events.js';
 import { FIRST_SKY, TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
@@ -8,8 +8,7 @@ import { NEW_STAR, prizePay, taskPay, tripPay } from './money.js';
 import { NEAT, clean as isClean } from './upkeep.js';
 
 const KEY = 'parking-sim';
-const CHOICE = { paint: PAINTS, rim: RIMS, rimColor: RIM_COLORS, tint: TINTS };
-const STYLE = { spoiler: SPOILERS, wrap: WRAPS, wrapColor: WRAP_COLORS, banner: BANNERS }; // for the domestic cars
+const CHOICE = { paint: PAINTS, rim: RIMS, rimColor: RIM_COLORS, tint: TINTS, spoiler: SPOILERS, wrap: WRAPS, wrapColor: WRAP_COLORS, banner: BANNERS };
 const GOODS = [...CARS, ...RIMS, ...TINTS, ...STANCES, ...SPOILERS, ...WRAPS, ...BANNERS].filter((x) => x.price);
 // before there was money, stars opened these: whoever had them keeps them
 const ONCE_FOR_STARS = { aero: 6, suv: 12, multi: 18, van: 25, turbine: 32, coupe: 45, mesh: 55 };
@@ -61,7 +60,7 @@ export class Progress {
           const step = saved.tuning?.[id]?.[u.id];
           if (whole(step) && step <= STEPS) this.tuning[id][u.id] = step;
         }
-        for (const [key, list] of Object.entries(canStyle(id) ? { ...CHOICE, ...STYLE, stance: stancesOf(id) } : CHOICE)) {
+        for (const [key, list] of Object.entries({ ...CHOICE, stance: stancesOf(id) })) {
           const item = list.find((x) => x.id === saved.looks?.[id]?.[key]);
           if (item && this.has(item)) this.looks[id][key] = item.id;
         }

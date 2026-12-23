@@ -1,4 +1,4 @@
-// The styling of the domestic cars: the measured places are right, spoilers stand on the bodywork and
+// The styling of the cars: the measured places are right, spoilers stand on the bodywork and
 // stay inside the car's outline, a lowered car drives over what a car has to drive over, and
 // the garage sells and keeps it all.
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -8,7 +8,7 @@ import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 import { spoilersFor } from '../src/vehicle/Spoilers.js';
 import { CARS, carById, lookOf } from '../src/vehicle/specs.js';
-import { BANNERS, FITTING, SPOILERS, STANCES, WRAPS, WRAP_COLORS, canStyle, stancesOf } from '../src/vehicle/styling.js';
+import { BANNERS, FITTING, SPOILERS, STANCES, WRAPS, WRAP_COLORS, stancesOf } from '../src/vehicle/styling.js';
 import { tune } from '../src/vehicle/tuning.js';
 
 let failed = 0;
@@ -30,15 +30,19 @@ for (const [id, fit] of Object.entries(FITTING)) {
   const off = Math.max(...[0, 0.2, 0.4, 0.5, 0.59].map((x, i) => Math.abs(down(x, fit.seat.z).point.y - fit.seat.y[i])));
   check(`${id}: the seat of the spoilers is where the bodywork is`, off < 0.004, `${(off * 1000).toFixed(1)} mm`);
   const pane = (sign, x) => {
+    // from the bumper inwards: the first window, wires included, up to its frame
     const y = [];
-    for (let z = 0; z < 2; z += 0.01) {
+    let gap = 0;
+    for (let z = spec.length / 2; z > 0 && gap < 5; z -= 0.01) {
       const h = down(x, z * sign);
-      if (h?.object.material.name === 'glass') y.push(h.point.y);
+      if (h?.object.material.name === 'glass') gap = y.push(h.point.y) * 0;
+      else if (y.length && h?.object.material.name !== 'defroster') gap++;
     }
-    return [y[0], y[y.length - 1]];
+    return [y[y.length - 1], y[0]];
   };
+  const steep = 0.004 + 0.012 * Math.max((fit.front[0] - fit.front[2]) / fit.front[3], (fit.rear[0] - fit.rear[1]) / fit.rear[3]); // the rays are a centimetre apart
   const [f, fs, r, rs] = [pane(1, 0), pane(1, 0.55), pane(-1, 0), pane(-1, 0.55)];
-  check(`${id}: the glass is where the words go`, [[f[0], fit.front[0]], [fs[0], fit.front[1]], [f[1], fit.front[2]], [r[0], fit.rear[0]], [r[1], fit.rear[1]], [rs[1], fit.rear[2]]].every(([a, b]) => Math.abs(a - b) < 0.006));
+  check(`${id}: the glass is where the words go`, [[f[0], fit.front[0]], [fs[0], fit.front[1]], [f[1], fit.front[2]], [r[0], fit.rear[0]], [r[1], fit.rear[1]], [rs[1], fit.rear[2]]].every(([a, b]) => Math.abs(a - b) < steep));
 
   const lid = JSON.parse(body.userData.panels).find((p) => p.name === 'boot').id;
   for (const [name, set] of Object.entries(spoilersFor(id, lid))) {
@@ -103,6 +107,7 @@ const store = {};
 globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => void (store[k] = String(v)) };
 const { Progress } = await import('../src/game/Progress.js');
 const p = new Progress(60);
+check('every car can be styled', CARS.every((c) => c.id in FITTING));
 check('nothing is put on at first', CARS.every((c) => p.looks[c.id].stance === 'factory' && p.looks[c.id].spoiler === 'none'));
 p.money = 10000;
 const wing = SPOILERS.find((s) => s.id === 'wing');
@@ -118,11 +123,11 @@ check('the stance reaches the springs', again.specOf('u70').suspension.drop === 
 const look = lookOf(again.looks.u70);
 check('the look can be drawn', look.banner === 'Ниже некуда' && look.wrapColor === WRAP_COLORS.find((c) => c.id === 'yellow').color);
 const forged = JSON.parse(store['parking-sim']);
-Object.assign(forged.looks, { u70: { spoiler: 'bigwing', stance: 'lift' }, sedan: { spoiler: 'wing', stance: 'floor' } });
+Object.assign(forged.looks, { u70: { spoiler: 'bigwing', stance: 'lift' }, sedan: { spoiler: 'wing', stance: 'low' } });
 forged.owned.push('lift');
 store['parking-sim'] = JSON.stringify(forged);
 const f = new Progress(60);
-check('what is not bought or not for this car stays off', f.looks.u70.spoiler === 'none' && f.looks.u70.stance === 'factory' && f.looks.sedan.spoiler === 'none' && f.looks.sedan.stance === 'factory' && !canStyle('sedan'));
+check('what is not bought or not for this car stays off', f.looks.u70.spoiler === 'none' && f.looks.u70.stance === 'factory' && f.looks.sedan.spoiler === 'wing' && f.looks.sedan.stance === 'factory');
 delete forged.looks.u70;
 delete forged.looks.sedan;
 for (const k of Object.keys(forged.looks)) for (const key of ['stance', 'spoiler', 'wrap', 'wrapColor', 'banner']) delete forged.looks[k][key];

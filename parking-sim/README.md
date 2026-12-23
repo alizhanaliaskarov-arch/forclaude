@@ -69,7 +69,7 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   the Ugra 09 6,000 ₽, the Ugra 4×4 10,000 ₽, the SUV 15,000 ₽,
   the minivan 25,000 ₽ and the coupé 45,000 ₽. Paint is free; five of the eight rim designs and two window tints cost money
   and can be tried on first. The «Тюнинг» tab improves the chosen car.
-  The four Ugra cars also have a «Стайлинг» tab: how high they sit, spoilers, stickers and words on the glass. Every car keeps its own look and tuning.
+  The «Стайлинг» tab changes its looks: how high they sit, spoilers, stickers and words on the glass. Every car keeps its own look and tuning.
 - «Погода» sets the hour (day, sunset, night) and the weather (clear, cloudy, rain, fog), from the start screen or from the pause;
   it can also change before every drive. In the rain tyres and brakes hold 14% less, contests against the clock allow 8% more time.
   Trips in the dark, in rain or fog pay up to 20% more.
