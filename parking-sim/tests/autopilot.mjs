@@ -1,11 +1,15 @@
 // Finds a way into the parking place and drives it with the real car.
 // The search runs backwards, from the place to the start (hybrid A*), so the tight end is exact.
-import { SEDAN } from '../src/vehicle/specs.js';
 
-const L = SEDAN.wheelbase;
-const REAR = L / 2; // the rear axle is this far behind the middle
+let spec, L, REAR, CURVES;
+/** Call this first: the car that all routes are for. */
+export function useCar(s) {
+  spec = s;
+  L = s.wheelbase;
+  REAR = L / 2; // the rear axle is this far behind the middle
+  CURVES = [-1, -0.5, 0, 0.5, 1].map((k) => (k * Math.tan(s.steer.max * 0.88)) / L);
+}
 const STEP = 0.5;
-const CURVES = [-1, -0.5, 0, 0.5, 1].map((k) => k * Math.tan(SEDAN.steer.max * 0.88) / L);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 class Heap {
@@ -41,10 +45,10 @@ class Heap {
 /** Is a car-shaped box free at this pose (rear axle)? */
 export function makeProbe(physics, body, margin) {
   const R = physics.R;
-  const shape = (m) => new R.ConvexPolyhedron(new Float32Array(SEDAN.outline.flatMap(([z, w]) => [-1, 1].flatMap((s) => [0.3, 0.95].flatMap((y) => [s * (w + m), y, z + Math.sign(z) * m])))));
+  const shape = (m) => new R.ConvexPolyhedron(new Float32Array(spec.outline.flatMap(([z, w]) => [-1, 1].flatMap((s) => [spec.levels[0] + 0.03, spec.levels[3] - 0.03].flatMap((y) => [s * (w + m), y, z + Math.sign(z) * m])))));
   const hull = shape(margin);
   const round = new R.Cylinder(0.6, 0.85);
-  const wheels = new R.Cuboid(SEDAN.trackHalf + 0.1, 0.05, L / 2 + SEDAN.wheelRadius); // they stay off kerbs and wheel stops
+  const wheels = new R.Cuboid(spec.trackHalf + 0.1, 0.05, L / 2 + spec.wheelRadius); // they stay off kerbs and wheel stops
   const solid = (c) => !physics.low.has(c.handle);
   const hit = (p, q, s) => physics.world.intersectionWithShape(p, q, s, undefined, undefined, undefined, body, solid);
   return {
@@ -126,8 +130,10 @@ function search(probe, a, b, near, allowed = () => true, cap = 260000) {
 
 const rearOf = (p) => ({ x: p.x - Math.sin(p.yaw) * REAR, z: p.z - Math.cos(p.yaw) * REAR, yaw: p.yaw });
 
-/** The whole route as a list of {x, z, yaw, dir, k}: drive in direction dir with curvature k from there. */
-export function plan(probe, start, gates, target, mode) {
+/**
+ * `slack`: how far beside the start the route may begin; the driver steers onto it.
+ * The whole route as a list of {x, z, yaw, dir, k}: drive in direction dir with curvature k from there. */
+export function plan(probe, start, gates, target, mode, slack = 1) {
   let goal = rearOf({ ...target, yaw: target.yaw + (mode === 'tail' ? Math.PI : 0) });
   const [ts, tc] = [Math.sin(target.yaw), Math.cos(target.yaw)];
   const end = goal;
@@ -157,7 +163,7 @@ export function plan(probe, start, gates, target, mode) {
   const s = rearOf(start);
   const leg = search(probe, goal, s, (n) => {
     const [dx, dz, sn, cs] = [n.x - s.x, n.z - s.z, Math.sin(s.yaw), Math.cos(s.yaw)];
-    return Math.abs(dx * sn + dz * cs) < 0.4 && Math.abs(dx * cs - dz * sn) < (gates.length ? 0.4 : 0.2) && Math.abs(wrap(n.yaw - s.yaw)) < 0.06;
+    return Math.abs(dx * sn + dz * cs) < 0.4 && Math.abs(dx * cs - dz * sn) < (gates.length ? 0.4 : 0.2) * slack && Math.abs(wrap(n.yaw - s.yaw)) < 0.06 * slack;
   }, allowed);
   if (!leg) return null;
   legs.unshift(leg);
@@ -221,7 +227,7 @@ export class Driver {
     const ahead = before ? 0 : at(0.22 * Math.abs(pose.speed)); // the rack needs time to turn
     const bend = Math.max(...[0, 0.5, 1, 1.5, 2].map((d) => Math.abs(at(d))));
     const k = ahead - 0.8 * e - dir * 1.6 * turn;
-    this.steer = Math.max(-1, Math.min(1, Math.atan(k * L) / SEDAN.steer.max));
+    this.steer = Math.max(-1, Math.min(1, Math.atan(k * L) / spec.steer.max));
     if (this.wait > 0) {
       this.wait--; // turn the wheel before setting off
       return { ...stop, steer: this.steer };

@@ -1,19 +1,17 @@
 // Parking sensors: four in each bumper, measuring the distance to cars, posts, walls and cones.
-import { SEDAN } from './specs.js';
-
 export const RANGE = 1.8; // metres
 const EVERY = 0.06; // seconds between measurements
 const FAN = [-0.3, 0, 0.3];
 
 // place on the bumper and the direction it looks, in car space (x = left)
-const [zf, zr] = [SEDAN.outline[0][0], SEDAN.outline[SEDAN.outline.length - 1][0]];
 const row = (z, s) => [[0.8, 0.95], [0.3, 0.12], [-0.3, -0.12], [-0.8, -0.95]].map(([x, a]) => ({ x, z: z - s * (Math.abs(x) > 0.5 ? 0.12 : 0), a: s > 0 ? a : Math.PI - a }));
-const PLACES = [...row(zf, 1), ...row(zr, -1)];
+const places = ({ outline }) => [...row(outline[0][0], 1), ...row(outline[outline.length - 1][0], -1)];
 
 export class Sensors {
   constructor(car) {
     this.car = car;
-    this.values = PLACES.map(() => RANGE); // 0..3 front from left to right, 4..7 rear
+    this.places = places(car.spec);
+    this.values = this.places.map(() => RANGE); // 0..3 front from left to right, 4..7 rear
     this.timer = 0;
   }
 
@@ -25,7 +23,7 @@ export class Sensors {
     const { x, z, yaw } = sim.pose();
     const y = sim.body.translation().y + 0.5;
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-    PLACES.forEach((p, i) => {
+    this.places.forEach((p, i) => {
       // start a little inside the bumper, so a touching obstacle is still seen
       const [px, pz] = [p.x - Math.sin(p.a) * 0.1, p.z - Math.cos(p.a) * 0.1];
       const from = { x: x + pz * s + px * c, y, z: z + pz * c - px * s };

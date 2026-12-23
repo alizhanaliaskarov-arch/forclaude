@@ -9,10 +9,9 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(`${OUT}/assets`, { recursive: true });
 for (const f of readdirSync('dist/assets')) copyFileSync(`dist/assets/${f}`, `${OUT}/assets/${f}`);
 
-const models = Object.fromEntries(
-  readdirSync('dist/models').map((f) => [f, readFileSync(`dist/models/${f}`).toString('base64')]),
-);
-writeFileSync(`${OUT}/assets/models.js`, `export default ${JSON.stringify(models)};\n`);
+// one module per model, so that a car is only fetched when somebody wants to see it
+const models = readdirSync('dist/models');
+for (const f of models) writeFileSync(`${OUT}/assets/${f.replace('.glb', '.model.js')}`, `export default '${readFileSync(`dist/models/${f}`).toString('base64')}';\n`);
 
 const html = readFileSync('dist/index.html', 'utf8');
 const tags = html.match(/<script type="module"[^>]*><\/script>|<link rel="(?:stylesheet|modulepreload)"[^>]*>/g);
@@ -20,16 +19,16 @@ const body = html.match(/<body>([\s\S]*)<\/body>/)[1];
 writeFileSync(
   `${OUT}/index.html`,
   `<title>Парковка: симулятор</title>
-<meta name="claude:search" content="Парковка: 3D car parking simulator, a game in Russian. 30 parking tasks in five chapters (nose first, tail first, cones, parallel parking along the kerb, rush hour), random places and free driving. Touching anything is a crash and the task starts again. Stars for accuracy and time, parking sensors, engine sound, five cameras, cabin with mirrors. Keyboard on a computer, on-screen wheel and pedals on a phone. Progress is saved in the browser.">
+<meta name="claude:search" content="Парковка: 3D car parking simulator, a game in Russian. 30 parking tasks in five chapters (nose first, tail first, cones, parallel parking along the kerb, rush hour), random places and free driving. Garage with five cars (saloon, hatchback, SUV, minivan, sports coupe), paint colours and rims, opened with stars. Touching anything is a crash and the task starts again. Stars for accuracy and time, parking sensors, engine sound, five cameras, cabin with mirrors. Keyboard on a computer, on-screen wheel and pedals on a phone. Progress is saved in the browser.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script>
-  // answers the game's request for models/*.glb from the bundled module
+  // answers the game's request for models/*.glb from the bundled modules
   const netFetch = window.fetch.bind(window);
   window.fetch = async (req, init) => {
-    const name = String(req && req.url ? req.url : req).match(/models\\/([\\w-]+\\.glb)$/)?.[1];
+    const name = String(req && req.url ? req.url : req).match(/models\\/([\\w-]+)\\.glb$/)?.[1];
     if (!name) return netFetch(req, init);
-    const all = (await import('./assets/models.js')).default;
-    const bytes = Uint8Array.from(atob(all[name]), (c) => c.charCodeAt(0));
+    const data = (await import('./assets/' + name + '.model.js')).default;
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
     return new Response(bytes, { headers: { 'Content-Type': 'model/gltf-binary' } });
   };
 </script>
@@ -37,4 +36,4 @@ ${tags.map((t) => t.replace(/ crossorigin/g, '')).join('\n')}
 ${body.trim()}
 `,
 );
-console.log('packed', readdirSync(`${OUT}/assets`).length, 'assets,', Object.keys(models).join(', '));
+console.log('packed', readdirSync(`${OUT}/assets`).length, 'assets,', models.join(', '));

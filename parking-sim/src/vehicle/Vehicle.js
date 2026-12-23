@@ -40,6 +40,12 @@ export class Vehicle {
     return Math.abs(this.sim.speed) * 3.6;
   }
 
+  dispose() {
+    this.sim.dispose();
+    this.model.root.removeFromParent();
+    this.model.dispose();
+  }
+
   reset(inPlace) {
     this.sim.reset(inPlace);
     this.sync(1);

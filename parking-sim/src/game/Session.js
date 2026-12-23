@@ -1,6 +1,5 @@
 // The rules of one task: gates in order, the timer, a held stop in the marked place, crashes, stars.
 // Knows nothing about rendering or the page.
-import { SEDAN } from '../vehicle/specs.js';
 
 const HOLD = 1.2; // seconds to stand still
 const SLACK = 0.04; // metres over the line that nobody can see
@@ -8,8 +7,11 @@ export const PRECISE = { offset: 0.2, angle: 3 }; // for the star: metres from t
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** Where the car stands in the place: metres left of (side) and beyond (along) its middle, and how crooked. */
-export function measure(pose, target) {
+/**
+ * Where the car stands in the place: metres left of (side) and beyond (along) its middle, and how crooked.
+ * @param outline of the car, from its spec
+ */
+export function measure(pose, target, outline) {
   const dx = pose.x - target.x;
   const dz = pose.z - target.z;
   const [s, c] = [Math.sin(target.yaw), Math.cos(target.yaw)];
@@ -18,7 +20,7 @@ export function measure(pose, target) {
   const turn = wrap(pose.yaw - target.yaw);
   const tail = Math.abs(turn) > Math.PI / 2;
   const angle = wrap(turn - (tail ? Math.PI : 0));
-  const inside = SEDAN.outline.every(([z, w]) =>
+  const inside = outline.every(([z, w]) =>
     [-w, w].every((x) => {
       const a = along + z * Math.cos(turn) - x * Math.sin(turn);
       const b = side + z * Math.sin(turn) + x * Math.cos(turn);
@@ -29,8 +31,9 @@ export function measure(pose, target) {
 }
 
 export class Session {
-  /** @param level from levels.js @param target from targetOf(level) */
-  constructor(level, target) {
+  /** @param level from levels.js @param target from targetOf(level) @param spec the car */
+  constructor(level, target, spec) {
+    this.outline = spec.outline;
     this.level = level;
     this.target = target;
     this.gates = level.gates || [];
@@ -62,7 +65,7 @@ export class Session {
     }
     const g = this.gates[this.gate];
     if (g) {
-      const m = measure(pose, g);
+      const m = measure(pose, g, this.outline);
       const before = this.along;
       this.along = m.along;
       if (before < 0 && m.along >= 0 && Math.abs(m.side) < g.w / 2) {
@@ -72,7 +75,7 @@ export class Session {
       }
       return null;
     }
-    this.fit = measure(pose, this.target);
+    this.fit = measure(pose, this.target, this.outline);
     const right = this.level.mode === 'any' || this.fit.tail === (this.level.mode === 'tail');
     this.fit.ok = this.fit.inside && right;
     this.fit.wrongWay = this.fit.inside && !right;

@@ -10,7 +10,6 @@ export const VIEWS = [
   { id: 'cockpit', label: 'Из салона', fov: 66 },
   { id: 'free', label: 'Свободная' },
 ];
-const EYE = new THREE.Vector3(0.37, 1.18, -0.56); // the driver's head, in car space
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class CameraController {
@@ -86,6 +85,13 @@ export class CameraController {
     this.zoom = THREE.MathUtils.clamp(this.zoom * k, 0.6, 2.2);
   }
 
+  /** Another car took the place of the one it was following. */
+  setCar(car) {
+    this.car = car;
+    car.model.setInteriorView(!this.show && this.view.id === 'cockpit');
+    this.snap();
+  }
+
   next() {
     const i = VIEWS.indexOf(this.view);
     this.setView(VIEWS[(i + 1) % VIEWS.length].id);
@@ -119,6 +125,15 @@ export class CameraController {
     else this.fitFov();
   }
 
+  /** A finger or the mouse turns the car in the garage. */
+  spin(dx, dy) {
+    const { show } = this;
+    if (!show?.around) return;
+    show.idle = 0;
+    show.yaw -= dx * 0.008;
+    show.pitch = THREE.MathUtils.clamp(show.pitch + dy * 0.004, 0.06, 0.9);
+  }
+
   /** Shifts the picture into the part of the screen that an open panel leaves free. */
   frameBesidePanel() {
     const { camera } = this;
@@ -133,8 +148,13 @@ export class CameraController {
   circle(dt) {
     const { show, camera } = this;
     show.turn += dt * 0.07;
-    const portrait = camera.aspect < 0.8 ? 1.45 : 1;
-    const a = show.yaw + 0.55 * Math.sin(show.turn);
+    if (show.around) {
+      // the garage: all the way round, and it can be turned by hand
+      show.idle = (show.idle ?? 9) + dt;
+      if (show.idle > 2.5) show.yaw += dt * 0.16;
+    }
+    const portrait = camera.aspect < 0.8 ? (show.around ? 1.2 : 1.45) : 1;
+    const a = show.yaw + (show.around ? 0 : 0.55 * Math.sin(show.turn));
     const target = new THREE.Vector3(show.x, 0.7, show.z);
     const flat = Math.cos(show.pitch) * show.distance * portrait;
     camera.position.set(show.x + Math.sin(a) * flat, 0.7 + Math.sin(show.pitch) * show.distance * portrait, show.z + Math.cos(a) * flat);
@@ -189,7 +209,7 @@ export class CameraController {
     if (view.id === 'cockpit') {
       this.yaw = THREE.MathUtils.clamp(this.yaw, -2.4, 2.4);
       this.pitch = THREE.MathUtils.clamp(this.pitch, -0.6, 0.6);
-      camera.position.copy(EYE).applyQuaternion(car.quaternion).add(car.position);
+      camera.position.copy(car.model.eye).applyQuaternion(car.quaternion).add(car.position);
       const look = new THREE.Vector3(0, 0, 1)
         .applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.09 + this.pitch)
         .applyAxisAngle(UP, this.yaw)

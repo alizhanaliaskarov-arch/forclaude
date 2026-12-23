@@ -11,6 +11,10 @@ function canvasTexture(c, { srgb = true, repeat = false, anisotropy = 4 } = {}) 
   return t;
 }
 
+/** The painted textures are the same for every car: each is made once and kept. */
+const made = new Map();
+const once = (key, make) => made.get(key) ?? made.set(key, make()).get(key);
+
 /** Draws one number plate into a 520 x 110 area. */
 export function drawPlate(g, x, y, w, h, text) {
   const k = h / 112;
@@ -186,7 +190,9 @@ function grainNormal() {
 }
 
 /** Soft dark spot that sits under a car, where the sky light does not reach. */
-export function contactShadowTexture() {
+export const contactShadowTexture = () => once('contact', paintContactShadow);
+
+function paintContactShadow() {
   const W = 128;
   const H = 256;
   const c = document.createElement('canvas');
@@ -247,10 +253,10 @@ export function carMaterials(paintColor, { plate, detail, gauges = null, screen 
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const phys = (o) => new THREE.MeshPhysicalMaterial(o);
   const high = detail === 'high';
-  const led = ledTexture();
-  const grain = high ? grainNormal() : null;
-  const seat = seatNormal();
-  const sidewall = sidewallTexture(high ? 2048 : 1024);
+  const led = once('led', ledTexture);
+  const grain = high ? once('grain', grainNormal) : null;
+  const seat = once('seat', seatNormal);
+  const sidewall = once('sidewall', () => sidewallTexture(high ? 2048 : 1024));
   return {
     paint: phys({ color: paintColor, metalness: 0.5, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.03 }),
     glass: phys({ color: 0x0b1117, metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.8 }),
@@ -259,8 +265,8 @@ export function carMaterials(paintColor, { plate, detail, gauges = null, screen 
     chrome: std({ color: 0xe2e5e9, roughness: 0.08, metalness: 1 }),
     underbody: std({ color: 0x0d0d0e, roughness: 0.95 }),
     wheelwell: std({ color: 0x070707, roughness: 1 }),
-    grille: std({ color: 0xffffff, roughness: 0.4, metalness: 0.35, map: honeycombTexture() }),
-    plate: std({ color: 0xffffff, roughness: 0.45, map: plateTexture(plate) }),
+    grille: std({ color: 0xffffff, roughness: 0.4, metalness: 0.35, map: once('honeycomb', honeycombTexture) }),
+    plate: std({ color: 0xffffff, roughness: 0.45, map: once('plate' + plate, () => plateTexture(plate)) }),
     headlight: phys({ color: 0x9fb0c0, metalness: 0.9, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, emissive: 0xdfeaff, emissiveIntensity: 0.12, map: null }),
     lamp_glass: phys({ color: 0xdfe8ef, roughness: 0.02, transparent: true, opacity: 0.14, envMapIntensity: 2.2, depthWrite: false }),
     drl: std({ color: 0xffffff, emissive: 0xeaf3ff, emissiveIntensity: 1.8, roughness: 0.3 }),
@@ -279,7 +285,7 @@ export function carMaterials(paintColor, { plate, detail, gauges = null, screen 
     screen: std({ color: 0x000000, roughness: 0.25, emissive: 0xffffff, emissiveMap: screen, emissiveIntensity: 1.1 }),
     mirror: std({ color: 0xc4cbd2, roughness: 0.03, metalness: 1 }),
     tire: std({ color: 0x303030, roughness: 0.86, map: sidewall }),
-    tread: std({ color: 0x141414, roughness: 0.95, normalMap: treadNormal(), normalScale: new THREE.Vector2(1.4, 1.4) }),
+    tread: std({ color: 0x141414, roughness: 0.95, normalMap: once('tread', treadNormal), normalScale: new THREE.Vector2(1.4, 1.4) }),
     rim: std({ color: 0xc9cdd2, roughness: 0.2, metalness: 1 }),
     rim_dark: std({ color: 0x1d1f22, roughness: 0.35, metalness: 0.75 }),
     brake_disc: std({ color: 0x8b8d90, roughness: 0.38, metalness: 1 }),
@@ -313,7 +319,8 @@ export function dress(mesh, name, materials, extras = {}) {
     boxUV(geo, 0.055);
   } else if (['taillight', 'brake_light', 'amber', 'reverse_light'].includes(name)) {
     projectUV(geo, (x, y) => [x * 45, y * 45]);
-  } else if (name === 'tread') {
+  } else if (name === 'tread' && !geo.userData.dressed) {
+    geo.userData.dressed = true; // the tyre is shared by all cars
     const uv = geo.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 34);
   }

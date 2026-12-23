@@ -6,23 +6,35 @@ import { Mirrors } from './Mirrors.js';
 import { carMaterials, contactShadowTexture, dress, projectUV } from './materials.js';
 
 const PLATE_TEXT = 'P 707 RK';
+const MODEL_RADIUS = 0.335; // the wheels are modelled for this size
+let wheels = null; // the same for all cars, loaded once
+let screen = null; // picture on the centre screen, too
 
 export class CarModel {
-  static async load(loader, url, { paint = 0xb01822, detail = 'high' } = {}) {
-    const gltf = await loader.loadAsync(url);
-    return new CarModel(gltf.scene, paint, detail);
+  /** @param look {paint, rim, rimColor}: colours as numbers, rim as the name of a design */
+  static async load(loader, url, look, detail = 'high') {
+    wheels ??= loader.loadAsync(url.replace(/[^/]+$/, 'wheels.glb')).catch((err) => {
+      wheels = null; // so that the next attempt asks again
+      throw err;
+    });
+    const [gltf, set] = await Promise.all([loader.loadAsync(url), wheels]);
+    return new CarModel(gltf.scene, set.scene, look, detail);
   }
 
-  constructor(scene, paint, detail) {
+  constructor(scene, wheelSet, look, detail) {
     this.root = new THREE.Group();
     this.root.name = 'car';
     this.gauges = new GaugeCluster();
-    this.materials = carMaterials(paint, { plate: PLATE_TEXT, detail, gauges: this.gauges.texture, screen: centreScreenTexture() });
+    screen ??= centreScreenTexture();
+    this.materials = carMaterials(look.paint, { plate: PLATE_TEXT, detail, gauges: this.gauges.texture, screen });
     const M = this.materials;
 
     const body = scene.getObjectByName('body');
-    const wheelSrc = scene.getObjectByName('wheel');
-    const caliperSrc = scene.getObjectByName('caliper');
+    const tyreSrc = wheelSet.getObjectByName('tyre').clone();
+    const caliperSrc = wheelSet.getObjectByName('caliper').clone();
+    this.wheelSet = wheelSet;
+    // the rims have their own metal: its colour is the player's choice, the trim inside the car stays
+    this.rimMaterials = { ...M, rim: M.rim.clone(), trim: M.trim };
     const steering = scene.getObjectByName('steering_wheel');
     const ud = body.userData;
     this.dims = {
@@ -32,6 +44,7 @@ export class CarModel {
       trackHalf: ud.track_half,
       frontAxleZ: ud.length / 2 - ud.front_axle,
     };
+    this.eye = new THREE.Vector3().fromArray(ud.eye);
     this.dims.rearAxleZ = this.dims.frontAxleZ - ud.wheelbase;
 
     const mirrorFaces = {};
@@ -50,11 +63,12 @@ export class CarModel {
       });
     };
     swap(body);
-    swap(wheelSrc);
+    swap(tyreSrc);
     swap(caliperSrc);
     swap(steering);
     this.root.add(body, steering);
-    this.mirrors = new Mirrors(mirrorFaces, detail === 'low' ? 2 : 1);
+    this.own = [body, steering];
+    this.mirrors = new Mirrors(mirrorFaces, ud, detail === 'low' ? 2 : 1);
 
     this.steering = steering;
     this.steeringBase = steering.quaternion.clone();
@@ -74,22 +88,25 @@ export class CarModel {
       const right = x < 0;
       const hub = new THREE.Group();
       if (right) hub.rotation.y = Math.PI; // turned around, so the tyre lettering stays readable
-      const spin = wheelSrc.clone();
-      spin.position.set(0, 0, 0);
+      const k = wheelRadius / MODEL_RADIUS;
+      const spin = new THREE.Group();
+      hub.scale.set(1, k, k);
+      spin.add(tyreSrc.clone());
       hub.add(spin);
       const cal = caliperSrc.clone();
-      cal.position.set(0, 0, 0);
-      if (right) cal.scale.x = -1; // mirrored, so it stays behind the axle
+      cal.scale.set(right ? -1 : 1, k, k); // mirrored, so it stays behind the axle
       pivot.add(hub, cal);
       this.root.add(pivot);
       this.wheels.push({ pivot, spin, turn: right ? -1 : 1 });
     });
     this._q = new THREE.Quaternion();
     this.addContactShadow();
+    this.setRims(look.rim, look.rimColor);
 
     // from the driver's seat you see the back of the body panels: a grey lining, shown on demand
     // (a little light of its own stands in for what bounces around the cabin)
     const lining = new THREE.MeshStandardMaterial({ color: 0x83878d, roughness: 1, emissive: 0x24272b, side: THREE.BackSide });
+    this.liningMaterial = lining;
     this.lining = [];
     const panels = [];
     body.traverse((m) => m.isMesh && (m.material === M.paint || m.material === M.trim) && panels.push(m));
@@ -122,8 +139,8 @@ export class CarModel {
 
   /** Shiny parts mirror the given surroundings instead of the bare sky. */
   setReflections({ map, intensity }) {
-    const M = this.materials;
-    for (const name of ['paint', 'glass', 'frit', 'trim', 'chrome', 'headlight', 'lamp_glass', 'tail_glass', 'rim', 'rim_dark', 'mirror', 'brake_disc']) {
+    const M = { ...this.materials, wheel: this.rimMaterials.rim };
+    for (const name of ['wheel', 'paint', 'glass', 'frit', 'trim', 'chrome', 'headlight', 'lamp_glass', 'tail_glass', 'rim', 'rim_dark', 'mirror', 'brake_disc']) {
       M[name].envMap = map;
       M[name].envMapIntensity *= intensity;
     }
@@ -163,5 +180,32 @@ export class CarModel {
 
   setPaint(color) {
     this.materials.paint.color.set(color);
+  }
+
+  setRims(name, color) {
+    const src = this.wheelSet.getObjectByName('rim_' + name).clone();
+    src.traverse((m) => m.isMesh && dress(m, m.userData.surface ??= m.material.name, this.rimMaterials));
+    for (const { spin } of this.wheels) {
+      if (spin.rim) spin.remove(spin.rim);
+      spin.rim = src.clone();
+      spin.add(spin.rim);
+    }
+    const { rim } = this.rimMaterials;
+    rim.color.set(color);
+    // dark finishes are paint, the bright one is polished metal
+    const { l } = rim.color.getHSL({ h: 0, s: 0, l: 0 });
+    rim.metalness = l > 0.45 ? 1 : 0.7;
+    rim.roughness = l > 0.45 ? 0.2 : 0.32;
+  }
+
+  /** Frees what belongs to this car only; wheels and painted textures are shared. */
+  dispose() {
+    const own = new Set();
+    for (const part of this.own) part.traverse((m) => m.isMesh && own.add(m.geometry));
+    own.add(this.shadow.geometry);
+    own.forEach((g) => g.dispose());
+    for (const m of new Set([...Object.values(this.materials), ...Object.values(this.rimMaterials), this.shadow.material, this.liningMaterial])) m.dispose();
+    this.gauges.texture.dispose();
+    this.mirrors.dispose();
   }
 }

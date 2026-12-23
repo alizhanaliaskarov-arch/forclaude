@@ -390,6 +390,42 @@ body:not(.task-mode) .task,
 .about { align-self: center; }
 .about p { margin-top: 6px; }
 
+/* the garage: cars stand in the same stalls, the scene behind shows the chosen one */
+.garage { overflow: hidden; touch-action: none; cursor: grab; }
+/* not quite opaque: behind an opaque scrolling box Chrome on phones drops the whole canvas */
+.garage .panel { background: rgba(51, 54, 58, 0.985); height: 100%; min-height: 0; justify-content: flex-start; overflow-y: auto; touch-action: pan-y; cursor: auto; width: min(460px, 48%); padding-left: calc(24px + var(--safe-l)); padding-right: 24px; }
+.garage .panel > * { flex: none; }
+.garage header { display: flex; align-items: center; gap: 14px; }
+.garage h1 { flex: 1; font-size: 36px; }
+.garage h2 { margin: 16px 0 0; font-size: 30px; font-weight: 800; line-height: 1; }
+.garage h3 { margin: 18px 0 8px; font: 600 19px/1 var(--sign-font); }
+.garage .lead { margin-top: 6px; font-size: 15px; }
+.garage .row { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 16px; }
+.garage .stall { grid-template-rows: 14px minmax(0, 1fr) 22px; height: 128px; cursor: pointer; }
+.garage .bay .car { height: 84px; }
+.garage .stall.locked .car { opacity: 0.55; }
+.need { display: inline-flex; align-items: center; gap: 3px; font: 800 17px/1 var(--sign-font); }
+.facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px 16px; margin: 14px 0 0; }
+.facts dt { color: #cfd2d4; font-size: 13px; line-height: 1.2; }
+.facts dd { margin: 0; font: 600 20px/1.15 var(--sign-font); white-space: nowrap; }
+.dots { display: grid; grid-template-columns: repeat(auto-fill, 44px); gap: 2px; margin-left: -4px; }
+.dot { width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.dot::before { content: ''; width: 32px; height: 32px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(242, 240, 232, 0.4); }
+.dot[aria-pressed='true']::before { box-shadow: 0 0 0 3px var(--asphalt), 0 0 0 6px var(--accent); }
+.rims { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.rimpick { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 4px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+.rimpick .wheel { width: 100%; max-width: 54px; border-radius: 50%; }
+.rimpick .gap { stroke: #0c0d0f; }
+.rimpick .need { color: var(--paint); }
+.rimpick[aria-pressed='true'] .wheel { box-shadow: 0 0 0 3px var(--accent); }
+.rimpick[aria-disabled='true'] { cursor: default; }
+.rimpick[aria-disabled='true'] .wheel { opacity: 0.4; }
+.shut, .opened { display: flex; align-items: center; gap: 12px; }
+.menu .shut { margin-top: 20px; }
+.menu .opened { margin-top: 16px; font-weight: 600; }
+.shut .star, .opened .star { flex: none; font-size: 28px; }
+.menu .notice { margin-top: 16px; font-size: 15px; color: var(--accent); }
+
 @media (hover: hover) {
   .act:not(.main):hover { background: rgba(242, 240, 232, 0.12); }
   .act.main:hover { background: #ffd655; }
@@ -398,16 +434,24 @@ body:not(.task-mode) .task,
 
 /* tall screens: the panel lies at the bottom, the scene stays visible above it */
 @media (max-aspect-ratio: 1/1) {
+  .home .acts { grid-template-columns: 1fr 1fr; }
+  .home .act.main { grid-column: 1 / -1; }
   .menu:not(.plan) { display: flex; flex-direction: column; justify-content: flex-end; }
   .panel { width: 100%; min-height: 0; padding: 20px calc(20px + var(--safe-r)) calc(20px + var(--safe-b)) calc(20px + var(--safe-l)); border-right: 0; border-top: 7px solid var(--paint); }
+  .garage .panel { width: 100%; height: 60%; padding-left: calc(20px + var(--safe-l)); padding-right: calc(20px + var(--safe-r)); }
   .compass { top: calc(66px + var(--safe-t)); }
   .status { top: calc(122px + var(--safe-t)); width: max-content; }
   .hint { margin-top: 118px; }
   .touch .dash { left: calc(50% + 32px); width: max-content; }
 }
 @media (max-height: 460px) {
+  .home .acts { grid-template-columns: 1fr 1fr; }
+  .home .act.main { grid-column: 1 / -1; }
   .panel { width: min(440px, 56%); padding-top: 12px; padding-bottom: 12px; }
+  .garage .panel { width: min(440px, 56%); }
   .menu h1 { font-size: 34px; }
+  .garage .stall { height: 104px; }
+  .garage .bay .car { height: 62px; }
   .menu .lead, .goals li { font-size: 14px; }
   .acts { gap: 7px; margin-top: 12px; }
   .act { min-height: 44px; font-size: 18px; padding-block: 6px; }

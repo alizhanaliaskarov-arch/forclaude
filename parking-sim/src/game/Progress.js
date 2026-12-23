@@ -1,10 +1,15 @@
 // Stars, best times and settings, kept in this browser. Works without storage too, until the page closes.
+import { CARS, PAINTS, RIMS, RIM_COLORS, firstLook } from '../vehicle/specs.js';
+
 const KEY = 'parking-sim';
+const CHOICE = { paint: PAINTS, rim: RIMS, rimColor: RIM_COLORS };
 
 export class Progress {
   constructor(count) {
     this.count = count;
     this.levels = {}; // number -> {stars, time}
+    this.car = CARS[0].id;
+    this.looks = Object.fromEntries(CARS.map((c) => [c.id, firstLook(c.id)]));
     this.settings = { sound: true, sensors: true, fps: false };
     try {
       const saved = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -12,6 +17,14 @@ export class Progress {
         if (n >= 1 && n <= count && r.stars >= 1 && r.stars <= 3 && r.time > 0) this.levels[n] = { stars: r.stars, time: r.time };
       }
       for (const k of Object.keys(this.settings)) if (typeof saved.settings?.[k] === 'boolean') this.settings[k] = saved.settings[k];
+      for (const { id } of CARS) {
+        for (const [key, list] of Object.entries(CHOICE)) {
+          const item = list.find((x) => x.id === saved.looks?.[id]?.[key]);
+          if (item && this.has(item)) this.looks[id][key] = item.id;
+        }
+      }
+      const car = CARS.find((c) => c.id === saved.car);
+      if (car && this.has(car)) this.car = car.id;
     } catch {
       // private mode or a sandbox without storage
     }
@@ -19,16 +32,19 @@ export class Progress {
 
   save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, settings: this.settings }));
+      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, settings: this.settings, car: this.car, looks: this.looks }));
     } catch {
       // see above
     }
   }
 
+  /** Keeps the best result. Returns the cars and rims that it opened. */
   record(number, { stars, time }) {
+    const before = this.stars;
     const old = this.levels[number];
     this.levels[number] = { stars: Math.max(stars, old?.stars || 0), time: Math.min(time, old?.time || Infinity) };
     this.save();
+    return [...CARS, ...RIMS].filter((x) => x.stars > before && this.has(x));
   }
 
   /** The first level that is not finished yet; everything up to it is open. */
@@ -43,6 +59,22 @@ export class Progress {
 
   get stars() {
     return Object.values(this.levels).reduce((a, r) => a + r.stars, 0);
+  }
+
+  /** Is this car or rim open? */
+  has(item) {
+    return this.stars >= (item.stars || 0);
+  }
+
+  choose(id) {
+    this.car = id;
+    this.save();
+  }
+
+  /** @param key 'paint', 'rim' or 'rimColor' */
+  dress(id, key, value) {
+    this.looks[id][key] = value;
+    this.save();
   }
 
   set(key, value) {

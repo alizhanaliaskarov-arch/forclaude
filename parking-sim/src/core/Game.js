@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PhysicsWorld, STEP } from '../physics/PhysicsWorld.js';
 import { Vehicle } from '../vehicle/Vehicle.js';
 import { CarModel } from '../vehicle/CarModel.js';
-import { SEDAN } from '../vehicle/specs.js';
+import { carById, lookOf, modelOf } from '../vehicle/specs.js';
 import { DriveInput } from '../controls/DriveInput.js';
 import { CameraController, VIEWS } from '../controls/CameraController.js';
 import { Sensors, RANGE } from '../vehicle/Sensors.js';
@@ -26,6 +26,7 @@ const FREE = { number: 0, start: START, cars: [], clear: [] }; // the site witho
 const PARKED_CARS = 'models/parked.glb';
 const REFLECTION_POINT = { x: 0, y: 1.1, z: 8.5 }; // in the middle aisle
 const LOBBY = { x: 6, z: 29.5, yaw: 2.3 }; // where the car stands while the start screen is open
+const GARAGE = { ...LOBBY, yaw: 2.9, distance: 6.4, pitch: 0.2, around: true };
 const WRECKED = { throttle: 0, brake: 0.7, steer: 0, handbrake: true, autoReverse: false };
 const PARKED = { throttle: 0, brake: 0, steer: 0, handbrake: true, autoReverse: false };
 const CRASH_PAUSE = 0.9; // seconds between the bang and the message
@@ -56,9 +57,15 @@ export class Game {
       any: () => this.sound.unlock(),
       home: () => this.goHome(),
       levels: () => this.goLevels(),
-      level: (n) => this.startLevel(LEVELS[n - 1]),
-      random: () => this.startLevel(randomLevel(1 + Math.floor(Math.random() * 1e6))),
-      free: () => this.startFree(),
+      level: (n) => this.withCar(() => this.startLevel(LEVELS[n - 1])),
+      random: () => this.withCar(() => this.startLevel(randomLevel(1 + Math.floor(Math.random() * 1e6)))),
+      free: () => this.withCar(() => this.startFree()),
+      garage: () => this.goGarage(),
+      car: (id) => this.viewCar(id),
+      paint: (v) => this.dress('paint', v),
+      rim: (v) => this.dress('rim', v),
+      rimColor: (v) => this.dress('rimColor', v),
+      spin: (dx, dy) => this.cameraController.spin(dx, dy),
       go: () => this.go(),
       restart: () => this.restart(),
       resume: () => this.togglePause(),
@@ -116,13 +123,14 @@ export class Game {
 
   /** Loads what comes over the network: the physics engine and the cars. */
   async load() {
-    const loader = new GLTFLoader();
+    const loader = (this.loader = new GLTFLoader());
+    const spec = carById(this.progress.car);
     const [rapier, model, others] = await Promise.all([
       import('@dimforge/rapier3d-compat').then(async (m) => {
         await m.default.init();
         return m.default;
       }),
-      CarModel.load(loader, SEDAN.model, { paint: SEDAN.paint, detail: this.quality.name }),
+      CarModel.load(loader, modelOf(spec), lookOf(this.progress.looks[spec.id]), this.quality.name),
       loader.loadAsync(PARKED_CARS),
     ]);
     this.physics = new PhysicsWorld(rapier, this.world.solids);
@@ -133,10 +141,11 @@ export class Game {
     this.setScenery(FREE);
     this.parked.sort(new THREE.Vector3(REFLECTION_POINT.x, REFLECTION_POINT.y, REFLECTION_POINT.z));
     // paint, glass and chrome mirror the real car park, not just the sky
-    const reflections = this.sky.captureSurroundings(REFLECTION_POINT);
+    const reflections = (this.reflections = this.sky.captureSurroundings(REFLECTION_POINT));
     this.parked.setReflections(reflections);
     model.setReflections(reflections);
-    this.car = new Vehicle(this.physics, model, SEDAN, START);
+    this.car = new Vehicle(this.physics, model, spec, START);
+    this.marker.setCar(spec);
     this.scene.add(model.root, this.marker.group);
     this.sensors = new Sensors(this.car);
     this.cameraController = new CameraController(this.camera, this.canvas, this.car, isMobile ? 'high' : 'chase');
@@ -158,10 +167,14 @@ export class Game {
     this.input.releaseAll();
     this.input.throttle = this.input.brake = 0;
     this.resetCar(false);
+    this.settle();
+    this.cameraController.snap();
+  }
+
+  settle() {
     // let the springs take the weight before anybody looks
     for (let i = 0; i < 90; i++) this.physics.advance(STEP, (h) => this.car.sim.step(h, PARKED), () => this.car.sim.afterStep());
     this.car.sync(1);
-    this.cameraController.snap();
   }
 
   goHome() {
@@ -170,7 +183,96 @@ export class Game {
     this.place(LOBBY);
     this.menu.home();
     this.showLobby();
+    this.showCar(this.progress.car); // after a look at a closed one
   }
+
+  // ---------------------------------------------------------------- the garage
+
+  goGarage() {
+    if (this.mode !== 'menu') this.goHome();
+    this.menu.garage(this.progress.car);
+    this.cameraController.showcase(GARAGE);
+  }
+
+  /** Puts a car on show; an open one is also the car to drive from now on. */
+  viewCar(id) {
+    if (this.progress.has(carById(id))) this.progress.choose(id);
+    this.menu.garage(id);
+    return this.showCar(id);
+  }
+
+  dress(key, value) {
+    const { car, looks } = this.progress;
+    this.progress.dress(car, key, value);
+    if (this.car.spec.id === car) this.applyLook(this.car.model, looks[car]);
+    this.menu.garage(car);
+  }
+
+  applyLook(model, names) {
+    const look = lookOf(names);
+    model.setPaint(look.paint);
+    model.setRims(look.rim, look.rimColor);
+  }
+
+  /** Swaps the car on the site for another one. Resolves to false when it could not be loaded. */
+  showCar(id) {
+    this.wanted = id;
+    this.swapping ??= this.swap().finally(() => (this.swapping = null));
+    return this.swapping;
+  }
+
+  async swap() {
+    while (this.wanted !== this.car.spec.id) {
+      const spec = carById(this.wanted);
+      const slow = setTimeout(() => this.menu.notice('Загружаем машину…'), 250);
+      let model;
+      try {
+        model = await CarModel.load(this.loader, modelOf(spec), lookOf(this.progress.looks[spec.id]), this.quality.name);
+      } catch (err) {
+        console.warn(err);
+        this.wanted = this.car.spec.id;
+        if (this.progress.has(this.car.spec)) this.progress.choose(this.car.spec.id);
+        if (this.menu.open === 'garage') this.menu.garage(this.car.spec.id);
+        clearTimeout(slow);
+        this.menu.notice('Машина не загрузилась. Проверьте интернет и попробуйте ещё раз.');
+        return false;
+      }
+      clearTimeout(slow);
+      this.menu.notice('');
+      if (this.wanted === spec.id) this.install(spec, model);
+      else model.dispose(); // somebody has already picked another one
+    }
+    return true;
+  }
+
+  install(spec, model) {
+    const old = this.car;
+    model.setReflections(this.reflections);
+    this.applyLook(model, this.progress.looks[spec.id]); // it may have changed while loading
+    old.dispose();
+    this.car = new Vehicle(this.physics, model, spec, old.sim.spawn);
+    this.scene.add(model.root);
+    this.sensors = new Sensors(this.car);
+    this.marker.setCar(spec);
+    this.cameraController.setCar(this.car);
+    this.settle();
+    this.cameraController.snap();
+  }
+
+  /** Starts something that is driven with the chosen car, once it stands there. */
+  async withCar(start) {
+    const { car } = this.progress;
+    if (this.car.spec.id !== car || this.swapping) {
+      if (this.starting) return;
+      this.starting = true;
+      const ok = await this.showCar(car);
+      this.starting = false;
+      if (!ok) return;
+    }
+    start();
+  }
+
+  // ---------------------------------------------------------------- driving
 
   goLevels() {
     if (this.mode !== 'menu') this.goHome();
@@ -216,7 +318,7 @@ export class Game {
     this.setScenery(level);
     this.place(level.start);
     const target = targetOf(level);
-    this.session = new Session(level, target);
+    this.session = new Session(level, target, this.car.spec);
     this.marker.setPlace(target, level.mode === 'tail');
     this.hud.setMode(level);
     this.crashTimer = 0;
@@ -264,6 +366,7 @@ export class Game {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape') {
       if (this.menu.open === 'plan') this.menu.home();
+      else if (this.menu.open === 'garage') this.goHome();
       else if (['intro', 'result', 'crash'].includes(this.menu.open)) this.level.number ? this.goLevels() : this.goHome();
       else this.togglePause();
     } else if (e.code === 'KeyR' && ['crash', 'result', 'pause'].includes(this.menu.open)) {
@@ -298,9 +401,9 @@ export class Game {
       if (event === 'crash') this.bang(this.speedBefore);
       if (event === 'done') {
         const { result } = this.session;
-        if (this.level.number) this.progress.record(this.level.number, result);
+        const opened = this.level.number ? this.progress.record(this.level.number, result) : [];
         this.sound.success(result.stars);
-        this.finish(() => this.menu.result(this.level, result));
+        this.finish(() => this.menu.result(this.level, result, opened));
       }
     }
     this.speedBefore = Math.hypot(sim.body.linvel().x, sim.body.linvel().z);
@@ -397,6 +500,7 @@ export class Game {
       position: this.car.position.toArray(),
       stalls: this.lot.stalls.length,
       parkedCars: this.parked.cars.length,
+      car: this.car.spec.id,
       mode: this.mode,
       task: this.session && { number: this.level.number, state: this.session.state, gate: this.session.gate, time: this.session.time },
     };

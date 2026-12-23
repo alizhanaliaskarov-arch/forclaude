@@ -44,8 +44,8 @@ export class VehiclePhysics {
         this.body,
       );
     // the lower body follows the outline of the visible car: a touch must look like a touch
-    const points = spec.outline.flatMap(([z, w]) => [-1, 1].flatMap((s) => [[0.27, 0.95], [0.36, 1], [0.86, 1], [0.98, 0.93]].flatMap(([y, k]) => [s * w * k, y, z])));
-    this.colliders = [part(R.ColliderDesc.convexHull(new Float32Array(points))), part(R.ColliderDesc.roundCuboid(0.6, 0.2, 0.9, 0.1), 1.14, -0.4)];
+    const points = spec.outline.flatMap(([z, w]) => [-1, 1].flatMap((s) => [0.95, 1, 1, 0.93].flatMap((k, i) => [s * w * k, spec.levels[i], z])));
+    this.colliders = [part(R.ColliderDesc.convexHull(new Float32Array(points))), part(R.ColliderDesc.roundCuboid(...spec.roof.half, 0.1), spec.roof.y, spec.roof.z)];
 
     const c = world.createVehicleController(this.body);
     c.indexUpAxis = 1;
@@ -76,6 +76,13 @@ export class VehiclePhysics {
     this.drivetrain = new Drivetrain(spec);
     this.spin = [0, 0, 0, 0];
     this.reset();
+  }
+
+  /** Takes the car out of the world. */
+  dispose() {
+    const { world } = this.physics;
+    world.removeVehicleController(this.controller);
+    world.removeRigidBody(this.body);
   }
 
   /** Back to the start, or upright on the spot when `inPlace` is set. */
@@ -161,10 +168,10 @@ export class VehiclePhysics {
 
     // engine
     const force = this.drivetrain.update(dt, this.braking ? 0 : throttle, this.speed, this.reverse);
-    const driven = spec.drive === 'rear' ? [2, 3] : [0, 1];
+    const driven = { rear: [2, 3], front: [0, 1], all: [0, 1, 2, 3] }[spec.drive];
     for (let i = 0; i < 4; i++) {
       const pulling = driven.includes(i) && !(input.handbrake && i > 1);
-      c.setWheelEngineForce(i, pulling ? force / 2 : 0);
+      c.setWheelEngineForce(i, pulling ? force / driven.length : 0);
     }
 
     // brakes: Rapier takes an impulse per step, so newtons are multiplied by dt

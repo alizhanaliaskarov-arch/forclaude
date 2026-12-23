@@ -95,9 +95,9 @@ export class Sound {
     const { sim } = car;
     const { rpm } = sim.drivetrain;
     const load = sim.load || 0;
-    for (const o of this.engine) to(o.frequency, rpm / 60, 0.03);
+    for (const o of this.engine) to(o.frequency, (rpm / 60) * car.spec.engine.voice, 0.03);
     to(this.tone.frequency, (inside ? 160 : 260) + rpm * (inside ? 0.1 : 0.2) + load * 500);
-    to(this.engineGain.gain, (0.05 + (rpm / 6500) * 0.09 + load * 0.07) * (inside ? 0.8 : 1));
+    to(this.engineGain.gain, (0.05 + (rpm / car.spec.engine.redline) * 0.09 + load * 0.07) * (inside ? 0.8 : 1));
     const v = Math.abs(sim.speed);
     to(this.road.g.gain, clamp(v / 40, 0, 1) * 0.35);
     to(this.road.f.frequency, 260 + v * 26);

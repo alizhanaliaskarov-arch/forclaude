@@ -1,20 +1,31 @@
 // Drives the real vehicle code without a browser and checks it against real-car figures.
-// Run: npm test
+// Run: npm test                          (every car)
+//      node tests/physics.test.mjs coupe van
 import RAPIER from '@dimforge/rapier3d-compat';
 import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
-import { SEDAN } from '../src/vehicle/specs.js';
+import { CARS, carById } from '../src/vehicle/specs.js';
 import { LOT, PLAN, ROAD, builtUp, perimeterLamps } from '../src/world/layout.js';
 import { chooseParked } from '../src/world/ParkedCars.js';
 
 await RAPIER.init();
+// what differs from car to car: lowest and highest value that still feels like this kind of car
+const EXPECT = {
+  sedan: { hundred: [6.5, 8.5], stop: [34, 50], top: [190, 260], circle: [7.5, 11.5], grip: [0.7, 1.15], roll: [1, 7] },
+  hatch: { hundred: [8, 11], stop: [34, 50], top: [170, 230], circle: [6.5, 10], grip: [0.7, 1.15], roll: [1, 7] },
+  suv: { hundred: [7, 9.5], stop: [34, 52], top: [175, 240], circle: [7, 11], grip: [0.65, 1.1], roll: [1.5, 8] },
+  van: { hundred: [9, 12.5], stop: [34, 52], top: [165, 230], circle: [7, 11], grip: [0.65, 1.1], roll: [1.5, 8] },
+  coupe: { hundred: [4, 5.5], stop: [31, 45], top: [240, 320], circle: [7, 11.5], grip: [0.75, 1.3], roll: [0.5, 5] },
+};
+let spec;
+let expect;
 const asphalt = { type: 'box', x: 0, z: 0, w: 4000, d: 4000, h: 1, y: -1 };
 const idle = { throttle: 0, brake: 0, steer: 0, handbrake: false, autoReverse: true };
 let failed = 0;
 
 function setup(solids = []) {
   const world = new PhysicsWorld(RAPIER, [asphalt, ...solids]);
-  const car = new VehiclePhysics(world, SEDAN, { x: 0, z: 0, yaw: 0 });
+  const car = new VehiclePhysics(world, spec, { x: 0, z: 0, yaw: 0 });
   const run = (seconds, input = {}, each) => {
     const full = { ...idle, ...input };
     for (let i = 0; i < Math.round(seconds / STEP); i++) {
@@ -36,103 +47,112 @@ function tilt(car) {
 function check(name, value, lo, hi, unit = '') {
   const ok = Number.isFinite(value) && value >= lo && value <= hi;
   if (!ok) failed++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${value.toFixed(2)}${unit} (expected ${lo}..${hi})`);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${spec ? spec.id + ': ' : ''}${name}: ${value.toFixed(2)}${unit} (expected ${lo}..${hi})`);
 }
 
-{
-  const { car, run, pos } = setup();
-  check('ride height error at rest', pos().y, -0.03, 0.03, ' m');
-  const a = { ...pos() };
-  run(20);
-  check('creep of a parked car in 20 s', Math.hypot(pos().x - a.x, pos().z - a.z), 0, 0.03, ' m');
-  const t = run(30, { throttle: 1 }, () => car.speed < 27.78);
-  check('0-100 km/h', t, 6.5, 10.5, ' s');
-  check('drives straight (sideways drift)', Math.abs(pos().x), 0, 0.5, ' m');
-  const z0 = pos().z;
-  let pitch = 0;
-  run(10, { brake: 1 }, () => { pitch = Math.max(pitch, tilt(car)); return car.speed > 0.3; });
-  check('100-0 km/h', pos().z - z0, 34, 50, ' m');
-  check('nose dive under braking', pitch, 0.5, 5, ' deg');
-}
-{
-  const { car, run } = setup();
-  run(60, { throttle: 1 });
-  check('top speed', car.speed * 3.6, 190, 260, ' km/h');
-}
-{
-  const { car, run, pos } = setup();
-  run(2, { brake: 1 });
-  check('brake key at rest engages reverse and drives back', car.speed, -9.5, -1);
-  run(3, { throttle: 1 });
-  check('throttle key brakes, then drives forward', car.speed, 2, 20);
-  run(4, { brake: 1 });
-  check('gear is reverse again', car.reverse ? 1 : 0, 1, 1);
-  check('x stays put', pos().x, -0.3, 0.3);
-}
-{
-  const { car, run, pos } = setup();
-  let min = 1e9, max = -1e9;
-  run(2, { steer: 1 });
-  const go = () => ({ steer: 1, throttle: car.speed < 2.2 ? 0.25 : 0 });
-  for (let i = 0; i < 60 * 25; i++) {
-    run(STEP, go());
-    if (i > 200) { min = Math.min(min, pos().x); max = Math.max(max, pos().x); }
+function testCar() {
+  {
+    const { car, run, pos } = setup();
+    check('ride height error at rest', pos().y, -0.03, 0.03, ' m');
+    const a = { ...pos() };
+    run(20);
+    check('creep of a parked car in 20 s', Math.hypot(pos().x - a.x, pos().z - a.z), 0, 0.03, ' m');
+    const t = run(30, { throttle: 1 }, () => car.speed < 27.78);
+    check('0-100 km/h', t, ...expect.hundred, ' s');
+    check('0-100 km/h as the garage tells it', t - spec.zeroToHundred, -0.15, 0.15, ' s off');
+    check('drives straight (sideways drift)', Math.abs(pos().x), 0, 0.5, ' m');
+    const z0 = pos().z;
+    let pitch = 0;
+    run(10, { brake: 1 }, () => { pitch = Math.max(pitch, tilt(car)); return car.speed > 0.3; });
+    check('100-0 km/h', pos().z - z0, ...expect.stop, ' m');
+    check('nose dive under braking', pitch, 0.5, 5, ' deg');
   }
-  check('turning circle (centre of car)', max - min, 7.5, 11.5, ' m');
-  check('left key turns left (+x)', max, 5, 12, ' m');
-}
-{
-  const { car, run } = setup();
-  run(30, { throttle: 0.6 }, () => car.speed < 16);
-  let lat = 0, roll = 0;
-  for (let i = 0; i < 200; i++) {
-    run(STEP, { steer: 1, throttle: 0.35 });
-    if (i > 60) { lat = Math.max(lat, Math.abs(car.body.angvel().y * car.speed)); roll = Math.max(roll, tilt(car)); }
+  {
+    const { car, run } = setup();
+    run(60, { throttle: 1 });
+    check('top speed', car.speed * 3.6, ...expect.top, ' km/h');
   }
-  check('cornering grip', lat / 9.81, 0.7, 1.15, ' g');
-  check('body roll in a hard corner', roll, 1, 7, ' deg');
-  check('no roll-over', tilt(car), 0, 8, ' deg');
-}
-{
-  const { car, run } = setup();
-  run(30, { throttle: 0.7 }, () => car.speed < 14);
-  run(1.1, { steer: 1, handbrake: true });
-  const v = car.body.linvel();
-  const side = Math.sqrt(Math.max(0, v.x ** 2 + v.z ** 2 - car.speed ** 2));
-  check('handbrake turn slides the tail (sideways speed)', side, 1.5, 14, ' m/s');
-}
-{
-  const { car, run, pos } = setup([{ type: 'box', x: 0, z: 25, w: 20, d: 1, h: 3 }]);
-  run(6, { throttle: 1 });
-  check('a wall stops the car (nose position)', pos().z + SEDAN.length / 2, 23.5, 24.7, ' m');
-  check('stays upright after the crash', tilt(car), 0, 6, ' deg');
-}
-{
-  const { car, run, pos } = setup([{ type: 'bump', x: 0, z: 12, w: 20, d: 0.3, h: 0.15, slope: 0.2 }]);
-  let bump = 0;
-  run(12, { throttle: 0.25 }, () => { bump = Math.max(bump, tilt(car)); return pos().z < 20; });
-  check('climbs a curb', pos().z, 20, 21, ' m');
-  check('curb tilts the body', bump, 0.7, 8, ' deg');
-}
-{
-  // a wheel stop holds a car that rolls up to it at walking pace, and it does not bounce away
-  const stop = { type: 'bump', x: 0, z: 6, w: 1.7, d: 0.12, h: 0.14, slope: 0.08 };
-  for (const [kmh, lo, hi] of [[4, -0.6, 0], [6, -0.6, 0], [14, 0.1, 12]]) {
-    const { car, run, pos } = setup([stop]);
-    car.body.setLinvel({ x: 0, y: 0, z: kmh / 3.6 }, true);
-    car.body.setTranslation({ x: 0, y: pos().y, z: 6 - SEDAN.wheelbase / 2 - 0.6 }, true);
-    run(5);
-    check(`front wheels against a wheel stop after arriving at ${kmh} km/h`, pos().z + SEDAN.wheelbase / 2 - 6, lo, hi, ' m');
+  {
+    const { car, run, pos } = setup();
+    run(2, { brake: 1 });
+    check('brake key at rest engages reverse and drives back', car.speed, -9.5, -1);
+    run(3, { throttle: 1 });
+    check('throttle key brakes, then drives forward', car.speed, 2, 20);
+    run(4, { brake: 1 });
+    check('gear is reverse again', car.reverse ? 1 : 0, 1, 1);
+    check('x stays put', pos().x, -0.3, 0.3);
+  }
+  {
+    const { car, run, pos } = setup();
+    let min = 1e9, max = -1e9;
+    run(2, { steer: 1 });
+    const go = () => ({ steer: 1, throttle: car.speed < 2.2 ? 0.25 : 0 });
+    for (let i = 0; i < 60 * 25; i++) {
+      run(STEP, go());
+      if (i > 200) { min = Math.min(min, pos().x); max = Math.max(max, pos().x); }
+    }
+    check('turning circle (centre of car)', max - min, ...expect.circle, ' m');
+    check('left key turns left (+x)', max, 5, 12, ' m');
+  }
+  {
+    const { car, run } = setup();
+    run(30, { throttle: 0.6 }, () => car.speed < 16);
+    let lat = 0, roll = 0;
+    for (let i = 0; i < 200; i++) {
+      run(STEP, { steer: 1, throttle: 0.35 });
+      if (i > 60) { lat = Math.max(lat, Math.abs(car.body.angvel().y * car.speed)); roll = Math.max(roll, tilt(car)); }
+    }
+    check('cornering grip', lat / 9.81, ...expect.grip, ' g');
+    check('body roll in a hard corner', roll, ...expect.roll, ' deg');
+    check('no roll-over', tilt(car), 0, 8, ' deg');
+  }
+  {
+    const { car, run } = setup();
+    run(30, { throttle: 0.7 }, () => car.speed < 14);
+    run(1.1, { steer: 1, handbrake: true });
+    const v = car.body.linvel();
+    const side = Math.sqrt(Math.max(0, v.x ** 2 + v.z ** 2 - car.speed ** 2));
+    check('handbrake turn slides the tail (sideways speed)', side, 1.5, 14, ' m/s');
+  }
+  {
+    const { car, run, pos } = setup([{ type: 'box', x: 0, z: 25, w: 20, d: 1, h: 3 }]);
+    run(6, { throttle: 1 });
+    check('a wall stops the car (nose position)', pos().z + spec.length / 2, 23.5, 24.7, ' m');
+    check('stays upright after the crash', tilt(car), 0, 6, ' deg');
+  }
+  {
+    const { car, run, pos } = setup([{ type: 'bump', x: 0, z: 12, w: 20, d: 0.3, h: 0.15, slope: 0.2 }]);
+    let bump = 0;
+    run(12, { throttle: 0.25 }, () => { bump = Math.max(bump, tilt(car)); return pos().z < 20; });
+    check('climbs a curb', pos().z, 20, 21, ' m');
+    check('curb tilts the body', bump, 0.7, 8, ' deg');
+  }
+  {
+    // a wheel stop holds a car that rolls up to it at walking pace, and it does not bounce away
+    const stop = { type: 'bump', x: 0, z: 6, w: 1.7, d: 0.12, h: 0.14, slope: 0.08 };
+    for (const [kmh, lo, hi] of [[4, -0.6, 0], [6, -0.6, 0], [14, 0.1, 12]]) {
+      const { car, run, pos } = setup([stop]);
+      car.body.setLinvel({ x: 0, y: 0, z: kmh / 3.6 }, true);
+      car.body.setTranslation({ x: 0, y: pos().y, z: 6 - spec.wheelbase / 2 - 0.6 }, true);
+      run(5);
+      check(`front wheels against a wheel stop after arriving at ${kmh} km/h`, pos().z + spec.wheelbase / 2 - 6, lo, hi, ' m');
+    }
+  }
+  {
+    // a parked car is solid: driving into its side at 20 km/h must not pass through
+    const points = new Float32Array([-0.9, 0.9].flatMap((x) => [-2.3, 2.3].flatMap((z) => [x, 0.25, z, x, 0.85, z, x * 0.75, 1.45, z * 0.4])));
+    const { car, run, pos } = setup([{ type: 'hull', points, x: 0, z: 9, rot: Math.PI / 2 }]);
+    car.body.setLinvel({ x: 0, y: 0, z: 20 / 3.6 }, true);
+    run(3);
+    check('a parked car stops the car (nose position)', pos().z + spec.length / 2, 7, 8.3, ' m');
   }
 }
-{
-  // a parked car is solid: driving into its side at 20 km/h must not pass through
-  const points = new Float32Array([-0.9, 0.9].flatMap((x) => [-2.3, 2.3].flatMap((z) => [x, 0.25, z, x, 0.85, z, x * 0.75, 1.45, z * 0.4])));
-  const { car, run, pos } = setup([{ type: 'hull', points, x: 0, z: 9, rot: Math.PI / 2 }]);
-  car.body.setLinvel({ x: 0, y: 0, z: 20 / 3.6 }, true);
-  run(3);
-  check('a parked car stops the car (nose position)', pos().z + SEDAN.length / 2, 7, 8.3, ' m');
+
+for (const c of process.argv.length > 2 ? process.argv.slice(2).map(carById) : CARS) {
+  [spec, expect] = [c, EXPECT[c.id]];
+  testCar();
 }
+spec = null;
 {
   // the plan of the car park: every stall can be entered from an aisle, and its stop is at the far end
   const south = PLAN.rows[PLAN.rows.length - 1].z1;

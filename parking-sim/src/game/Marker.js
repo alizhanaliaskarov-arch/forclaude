@@ -1,6 +1,5 @@
 // Shows where to go: glowing lines and a car outline in the parking place, gates on the way.
 import * as THREE from 'three';
-import { SEDAN } from '../vehicle/specs.js';
 
 const YELLOW = new THREE.Color(0xffc21a);
 const GREEN = new THREE.Color(0x35d07f);
@@ -9,7 +8,7 @@ const RED = new THREE.Color(0xff5a3c);
 const glow = (o) => new THREE.MeshBasicMaterial({ color: YELLOW, transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, ...o });
 
 /** The car seen from above with its lamps and windows, so the drawing tells nose from tail. */
-function footprint() {
+function footprint({ outline, glass: [a, b, c0, d] }) {
   const c = document.createElement('canvas');
   [c.width, c.height] = [128, 320];
   const g = c.getContext('2d');
@@ -19,19 +18,20 @@ function footprint() {
     pts.forEach(([x, z]) => g.lineTo(...at(x, z)));
     g.closePath();
   };
-  path([...SEDAN.outline.map(([z, w]) => [w, z]), ...[...SEDAN.outline].reverse().map(([z, w]) => [-w, z])]);
+  path([...outline.map(([z, w]) => [w, z]), ...[...outline].reverse().map(([z, w]) => [-w, z])]);
   g.fillStyle = 'rgba(255,255,255,.3)';
   g.fill();
   g.lineWidth = 5;
   g.strokeStyle = '#fff';
   g.stroke();
   g.fillStyle = 'rgba(255,255,255,.75)';
-  path([[-0.72, 1.05], [0.72, 1.05], [0.58, 0.35], [-0.58, 0.35]]);
+  path([[-0.72, a], [0.72, a], [0.58, b], [-0.58, b]]);
   g.fill();
-  path([[-0.55, -1.2], [0.55, -1.2], [0.66, -1.75], [-0.66, -1.75]]);
+  path([[-0.55, c0], [0.55, c0], [0.66, d], [-0.66, d]]);
   g.fill();
+  const nose = outline[0][0];
   for (const s of [-1, 1]) {
-    path([[s * 0.42, 2.28], [s * 0.76, 2.2], [s * 0.72, 1.95], [s * 0.4, 2.08]]);
+    path([[s * 0.42, nose - 0.08], [s * 0.76, nose - 0.16], [s * 0.72, nose - 0.41], [s * 0.4, nose - 0.28]]);
     g.fill();
   }
   const t = new THREE.CanvasTexture(c);
@@ -62,7 +62,7 @@ export class Marker {
     this.time = 0;
     this.lines = glow({ opacity: 0.95, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
     this.walls = glow({ map: fadeUp() });
-    this.car = glow({ map: footprint(), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    this.car = glow({ polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     this.arrow = glow({ opacity: 0.95 });
     this.place = new THREE.Group();
     this.gate = new THREE.Group();
@@ -77,6 +77,13 @@ export class Marker {
       return m;
     });
     this.gate.add(...this.posts, ...this.chevrons);
+  }
+
+  /** Draws the outline of the car that has to be parked. */
+  setCar(spec) {
+    this.car.map?.dispose();
+    this.car.map = footprint(spec);
+    this.car.needsUpdate = true;
   }
 
   /** @param target {x, z, yaw, w, l} @param tail the car has to stand with its tail to the closed end */

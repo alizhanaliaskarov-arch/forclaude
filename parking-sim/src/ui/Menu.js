@@ -1,7 +1,7 @@
 // The screens over the scene: start, list of tasks, task card, pause, crash, result.
 import { CHAPTERS, LEVELS } from '../game/levels.js';
 import { PRECISE } from '../game/Session.js';
-import { SEDAN } from '../vehicle/specs.js';
+import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, carById, power, turningCircle } from '../vehicle/specs.js';
 
 const CRASH = {
   car: 'Вы задели припаркованную машину.',
@@ -11,20 +11,45 @@ const CRASH = {
   wall: 'Вы врезались в стену.',
   object: 'Вы врезались в препятствие.',
 };
-const PAINT = ['#b01822', '#2a5d93', '#dfe1e2', '#54585d', '#24402f', '#8f8167'];
+const STALL_PAINT = ['#b01822', '#2a5d93', '#dfe1e2', '#54585d', '#24402f', '#8f8167'];
 
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-const outline = [...SEDAN.outline.map(([z, w]) => [w, z]), ...[...SEDAN.outline].reverse().map(([z, w]) => [-w, z])];
 const points = (pts) => pts.map(([x, z]) => `${(x * 10).toFixed(1)},${(-z * 10).toFixed(1)}`).join(' ');
 /** The car from above, nose up. */
-export const carSvg = (color) => `<svg class="car" viewBox="-11 -25 22 50" aria-hidden="true">
-  <polygon points="${points(outline)}" fill="${color}" stroke="rgba(0,0,0,.45)" stroke-width=".6"/>
-  <polygon points="-7.2,-9.5 7.2,-9.5 6,-3.5 -6,-3.5 M" fill="#12161b"/>
-  <polygon points="-5.6,12 5.6,12 6.6,17 -6.6,17" fill="#12161b"/>
-  <rect x="-6" y="-3" width="12" height="14.500" rx="1.500" fill="rgba(0,0,0,.16)"/>
-  <path d="M-7.500-21.800l3.200-1M7.500-21.800l-3.200-1" stroke="#fff" stroke-width="1.400" stroke-linecap="round"/>
-</svg>`.replace(' M"', '"');
+export const carSvg = (color, { outline, glass: [a, b, c, d] } = SEDAN) => {
+  const body = [...outline.map(([z, w]) => [w, z]), ...[...outline].reverse().map(([z, w]) => [-w, z])];
+  const nose = outline[0][0] * 10;
+  return `<svg class="car" viewBox="-11 -25 22 50" aria-hidden="true">
+  <polygon points="${points(body)}" fill="${color}" stroke="rgba(0,0,0,.45)" stroke-width=".6"/>
+  <polygon points="${points([[-0.72, a], [0.72, a], [0.6, b], [-0.6, b]])}" fill="#12161b"/>
+  <polygon points="${points([[-0.56, c], [0.56, c], [0.66, d], [-0.66, d]])}" fill="#12161b"/>
+  <rect x="-6" y="${-b * 10 + 0.5}" width="12" height="${(b - c) * 10 - 1}" rx="1.500" fill="rgba(0,0,0,.16)"/>
+  <path d="M-7.500 ${1.8 - nose}l3.200-1M7.500 ${1.8 - nose}l-3.200-1" stroke="#fff" stroke-width="1.400" stroke-linecap="round"/>
+</svg>`;
+};
+
+const css = (n) => `#${n.toString(16).padStart(6, '0')}`;
+const comma = (n, digits = 1) => n.toFixed(digits).replace('.', ',');
+const DRIVE = { rear: 'задний', front: 'передний', all: 'полный' };
+
+/** A rim from the front, drawn with the same number of arms as the 3D one. */
+function rimSvg(id) {
+  const arm = (a, d, w) => `<path d="${d}" transform="rotate(${a})" stroke-width="${w}"/>`;
+  const ring = (n, d, w, shift = 0) => Array.from({ length: n }, (_, i) => arm((i * 360) / n + shift, d, w)).join('');
+  const straight = 'M0-3V-16';
+  const arms = {
+    twin: () => ring(5, straight, 1.9, -8) + ring(5, straight, 1.9, 8),
+    star: () => ring(5, straight, 4.6),
+    aero: () => '<circle r="16" fill="currentColor" stroke="none"/>' + ring(10, 'M0-7V-14.500', 1.1).replaceAll('<path', '<path class="gap"'),
+    multi: () => ring(15, straight, 1.2),
+    turbine: () => ring(10, 'M0-3Q0-9 5.500-15', 2.4),
+    mesh: () => ring(10, 'M0-3Q0-8 4.500-15.400', 1.1) + ring(10, 'M0-3Q0-8-4.500-15.400', 1.1),
+  }[id]();
+  return `<svg class="wheel" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="19.500" fill="#0c0d0f"/><g fill="none" stroke="currentColor">${arms}<circle r="16" stroke-width="1.300"/></g><circle r="3.600" fill="currentColor"/></svg>`;
+}
+const plural = (n, [one, few, many]) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
+const forStars = (n) => `${n} ${plural(n, ['звезду', 'звезды', 'звёзд'])}`;
 
 const star = (on) => `<svg class="star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.300l2.950 6.200 6.750.86-4.970 4.660 1.290 6.700L12 17.430 5.980 20.720l1.290-6.700L2.300 9.360l6.750-.86z"/></svg>`;
 const stars = (n) => `<span class="stars" role="img" aria-label="Звёзды: ${n} из 3">${[1, 2, 3].map((i) => star(i <= n)).join('')}</span>`;
@@ -42,6 +67,19 @@ export class Menu {
       on.any();
       on[act]?.(value);
     });
+    // the free part of the garage screen turns the car
+    let held = null;
+    this.root.addEventListener('pointerdown', (e) => {
+      if (this.screen !== 'garage' || e.target !== this.root) return;
+      held = [e.clientX, e.clientY];
+      this.root.setPointerCapture?.(e.pointerId);
+    });
+    this.root.addEventListener('pointermove', (e) => {
+      if (!held) return;
+      on.spin(e.clientX - held[0], e.clientY - held[1]);
+      held = [e.clientX, e.clientY];
+    });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.root.addEventListener(t, () => (held = null));
   }
 
   get open() {
@@ -85,8 +123,47 @@ export class Menu {
     this.show('home', `<div class="panel">
       <h1>Парковка</h1>
       <p class="lead">${first ? '30 заданий от первого заезда до полной стоянки. Заденете что-нибудь — начнёте сначала.' : `Собрано звёзд: ${p.stars} из ${LEVELS.length * 3}`}</p>
-      <div class="acts">${main}${finished ? '' : button('levels', 'Все задания')}${button('random', 'Случайное место')}${button('free', 'Свободная езда')}</div>
-      ${this.switches()}</div>`);
+      <div class="acts">${main}${finished ? '' : button('levels', 'Все задания')}${button('random', 'Случайное место')}${button('free', 'Свободная езда')}${button('garage', `Гараж: ${carById(p.car).name.toLowerCase()}`)}</div>
+      ${this.switches()}<p class="notice" role="status" hidden></p></div>`);
+  }
+
+  /** @param id the car on show; it is the chosen one only when it is open */
+  garage(id) {
+    const p = this.progress;
+    const car = carById(id);
+    const open = p.has(car);
+    const look = p.looks[id];
+    const old = this.screen === 'garage' && this.root.querySelector('.panel');
+    const scroll = old ? old.scrollTop : 0;
+    const focus = old && this.root.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+    const paint = (c) => css(PAINTS.find((x) => x.id === p.looks[c.id].paint).color);
+    const stall = (c) => `<button type="button" class="stall ${c.id === id ? 'next' : ''} ${p.has(c) ? '' : 'locked'}" data-act="car:${c.id}" aria-pressed="${c.id === id}" aria-label="${c.name}${p.has(c) ? '' : `, закрыт, нужно ${forStars(c.stars)}`}">
+        <span class="stop"></span><span class="bay">${carSvg(p.has(c) ? paint(c) : '#6a6e73', c)}</span>
+        <span class="need">${p.has(c) ? '' : `${star(true)}${c.stars}`}</span></button>`;
+    const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
+    const dot = (key, c) => `<button type="button" class="dot" data-act="${key}:${c.id}" aria-pressed="${look[key] === c.id}" aria-label="${c.name}" title="${c.name}" style="--c:${css(c.color)}"></button>`;
+    const metal = css(RIM_COLORS.find((c) => c.id === look.rimColor).color);
+    const rim = (r) => `<button type="button" class="rimpick" data-act="rim:${r.id}" aria-pressed="${look.rim === r.id}" ${p.has(r) ? '' : 'aria-disabled="true"'} aria-label="${r.name}${p.has(r) ? '' : `, закрыты, нужно ${forStars(r.stars)}`}" title="${r.name}">${rimSvg(r.id)}${p.has(r) ? '' : `<span class="need">${star(true)}${r.stars}</span>`}</button>`;
+    this.show('garage', `<div class="panel">
+      <header>${button('home', 'Назад', 'small')}<h1>Гараж</h1><span class="total">${star(true)}${p.stars}</span></header>
+      <div class="row">${CARS.map(stall).join('')}</div>
+      <h2>${car.name}</h2><p class="lead">${car.about}</p>
+      ${open ? `<h3>Цвет кузова</h3><div class="dots">${PAINTS.map((c) => dot('paint', c)).join('')}</div>
+      <h3>Диски</h3><div class="rims" style="color:${metal}">${RIMS.map(rim).join('')}</div>
+      <div class="dots">${RIM_COLORS.map((c) => dot('rimColor', c)).join('')}</div>`
+      : `<p class="shut">${star(true)}<span>Откроется за ${forStars(car.stars)}. У вас ${p.stars}, осталось собрать ${car.stars - p.stars}.</span></p><div class="acts">${button(`level:${p.next}`, `К заданию ${p.next}`, 'main')}</div>`}
+      <dl class="facts">${fact('Длина', `${comma(car.length, 2)} м`)}${fact('Разворот', `${comma(turningCircle(car))} м`)}${fact('Мощность', `${power(car)} л. с.`)}${fact('До 100 км/ч', `${comma(car.zeroToHundred)} с`)}${fact('Масса', `${car.mass} кг`)}${fact('Привод', DRIVE[car.drive])}</dl>
+      <p class="notice" role="status" hidden></p></div>`);
+    this.root.querySelector('.panel').scrollTop = scroll;
+    if (focus) this.root.querySelector(`[data-act="${focus}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** A line at the bottom of the garage or start screen; empty text takes it away. */
+  notice(text) {
+    const el = this.root.querySelector('.notice');
+    if (!el) return;
+    el.textContent = text;
+    el.hidden = !text;
   }
 
   levels() {
@@ -99,7 +176,7 @@ export class Menu {
       const what = done ? `звёзд ${done.stars} из 3, лучшее время ${clock(done.time)}` : open ? 'открыто' : 'закрыто, сначала пройдите предыдущее';
       return `<button type="button" class="stall ${state}" data-act="level:${n}" ${open ? '' : 'aria-disabled="true"'} aria-label="${n}. ${l.title}: ${what}">
         <span class="stop"></span>
-        <span class="bay ${l.mode === 'tail' ? 'tail' : ''}">${done ? carSvg(PAINT[(n * 5) % PAINT.length]) : open ? '<b class="go">P</b>' : ''}</span>
+        <span class="bay ${l.mode === 'tail' ? 'tail' : ''}">${done ? carSvg(STALL_PAINT[(n * 5) % STALL_PAINT.length]) : open ? '<b class="go">P</b>' : ''}</span>
         <span class="no">${n}</span>${done ? stars(done.stars) : '<span class="stars"></span>'}</button>`;
     };
     const name = this.progress.isOpen(this.progress.next) ? LEVELS[this.progress.next - 1] : null;
@@ -126,11 +203,13 @@ export class Menu {
     this.screen = 'intro';
   }
 
-  result(level, r) {
+  /** @param opened cars and rims that this result has opened */
+  result(level, r, opened = []) {
     const last = level.number === LEVELS.length;
     const next = !level.number ? button('random', 'Ещё одно место', 'main') : last ? button('levels', 'Все задания', 'main') : button(`level:${level.number + 1}`, `Дальше: ${LEVELS[level.number].title}`, 'main');
     this.show('card result', `<div class="panel">${stars(r.stars)}<h1>${r.stars === 3 ? 'Идеально' : 'Припарковано'}</h1>${this.goals(level, r)}
-      <div class="acts">${next}${button('restart', 'Ещё раз')}${last ? '' : button(level.number ? 'levels' : 'home', level.number ? 'Все задания' : 'В меню')}</div></div>`);
+      ${opened.length ? `<p class="opened">${star(true)}<span>В гараже открыто: ${opened.map((x) => (RIMS.includes(x) ? `диски «${x.name}»` : x.name.toLowerCase())).join(', ')}</span></p>` : ''}
+      <div class="acts">${next}${opened.length ? button('garage', 'Открыть гараж') : ''}${button('restart', 'Ещё раз')}${last ? '' : button(level.number ? 'levels' : 'home', level.number ? 'Все задания' : 'В меню')}</div></div>`);
     this.screen = 'result';
   }
 

@@ -12,6 +12,7 @@
       // Dev tool: open /tools/model-viewer.html?view=34 while `npm run dev` runs.
       // Views: 34 (front three-quarter), r34 (rear three-quarter), side, front, back, top, wheel.
       // Any other angle: ?cam=x,y,z,targetX,targetY,targetZ[,fov]
+      // ?car=hatch|suv|coupe|van &rim=NAME &paint=0x... &rimColor=0x...
       // ?parked shows the car park models in rows: fine, middle, light.
       import * as THREE from 'three';
       import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -61,7 +62,18 @@
         parked.sort(new THREE.Vector3(0, 0, 97));
         scene.add(parked.group);
       } else {
-        const car = await CarModel.load(new GLTFLoader(), './../models/sedan.glb');
+        const car = await CarModel.load(new GLTFLoader(), `./../models/${query.get('car') || 'sedan'}.glb`, { paint: Number(query.get('paint') || 0xb01822), rim: query.get('rim') || 'twin', rimColor: Number(query.get('rimColor') || 0xc9cdd2) });
+        window.__car = car;
+        if (query.has('inside')) { // from the driver's seat; ?inside=turn in degrees, + = left
+          const a = (Number(query.get('inside')) * Math.PI) / 180;
+          car.setInteriorView(true);
+          car.setGauges(42, 2100, 'D2');
+          cam.fov = 66;
+          cam.updateProjectionMatrix();
+          cam.position.copy(car.eye);
+          controls.target.set(car.eye.x + Math.sin(a), car.eye.y - 0.1, car.eye.z + Math.cos(a));
+          controls.update();
+        }
         scene.add(car.root);
         const lights = query.get('lights') || '';
         car.setLights({ brake: lights.includes('b'), reverse: lights.includes('r') });

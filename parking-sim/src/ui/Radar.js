@@ -1,6 +1,5 @@
 // The small picture next to the controls: the car from above, what the parking sensors see around it,
 // and the lines of the parking place once it is near.
-import { SEDAN } from '../vehicle/specs.js';
 import { RANGE } from '../vehicle/Sensors.js';
 
 const W = 96;
@@ -23,6 +22,7 @@ export class Radar {
     if (this.timer > 0) return;
     this.timer = 0.05;
     const { g } = this;
+    const { outline, glass } = sensors.car.spec;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, W, H);
     g.translate(W / 2, H / 2);
@@ -48,22 +48,22 @@ export class Radar {
 
     g.beginPath();
     for (const side of [1, -1]) {
-      const list = side > 0 ? SEDAN.outline : [...SEDAN.outline].reverse();
+      const list = side > 0 ? outline : [...outline].reverse();
       for (const [z, x] of list) g.lineTo(side * x * K, -z * K);
     }
     g.closePath();
     g.fillStyle = '#e9ebee';
     g.fill();
     g.fillStyle = '#1a1f26';
-    g.fillRect(-0.62 * K, -0.95 * K, 1.24 * K, 0.6 * K);
-    g.fillRect(-0.58 * K, 1.2 * K, 1.16 * K, 0.5 * K);
+    g.fillRect(-0.62 * K, -glass[0] * K, 1.24 * K, (glass[0] - glass[1]) * K);
+    g.fillRect(-0.58 * K, -glass[2] * K, 1.16 * K, (glass[2] - glass[3]) * K);
 
     // arcs: one per sensor, closer to the car when the obstacle is closer
     sensors.values.forEach((d, i) => {
       if (d >= RANGE) return;
       const front = i < 4;
       const k = (front ? i : i - 4) - 1.5; // -1.5 .. 1.5 from left to right
-      const cy = (front ? -1 : 1) * 1.35 * K;
+      const cy = (front ? 1 - outline[0][0] : -1 - outline[outline.length - 1][0]) * K;
       const r = (1.12 + 0.6 * Math.min(1, d / RANGE)) * K;
       const mid = front ? -Math.PI / 2 + k * 0.5 : Math.PI / 2 - k * 0.5;
       g.beginPath();

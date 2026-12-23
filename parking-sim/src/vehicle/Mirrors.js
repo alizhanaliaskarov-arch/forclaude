@@ -2,16 +2,21 @@
 // the three is refreshed per frame, so the cost is one extra low-resolution pass at most.
 import * as THREE from 'three';
 
-// position and aim in car space (+x left, +z forward), horizontal field of view in degrees
+// aim in car space (+x left, +z forward), horizontal field of view in degrees
 const SETUP = {
-  c: { at: [0, 1.3, 0.2], out: 0, down: 0.05, hfov: 44, size: [416, 96], hideCar: true },
-  l: { at: [1.03, 1.03, 0.5], out: 0.1, down: 0.13, hfov: 38, size: [288, 156] },
-  r: { at: [-1.03, 1.03, 0.5], out: -0.1, down: 0.13, hfov: 38, size: [288, 156] },
+  c: { out: 0, down: 0.05, hfov: 44, size: [416, 96], hideCar: true },
+  l: { out: 0.1, down: 0.13, hfov: 38, size: [288, 156] },
+  r: { out: -0.1, down: 0.13, hfov: 38, size: [288, 156] },
 };
 
 export class Mirrors {
-  /** @param faces {c, l, r} meshes with uv 0..1, u growing to the car's left */
-  constructor(faces, every = 1) {
+  /**
+   * @param faces {c, l, r} meshes with uv 0..1, u growing to the car's left
+   * @param places the model's own notes: mirror_c and mirror_side, [x, y, z] of the glass
+   */
+  constructor(faces, places, every = 1) {
+    const [sx, sy, sz] = places.mirror_side;
+    const at = { c: places.mirror_c, l: [sx, sy, sz], r: [-sx, sy, sz] };
     this.every = every; // 2 = refresh on every second frame only
     this.frame = 0;
     this.items = Object.entries(SETUP).map(([key, s]) => {
@@ -20,7 +25,7 @@ export class Mirrors {
       const target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType });
       const vfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(s.hfov / 2)) * (h / w));
       const camera = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(vfov), w / h, 0.05, 6000);
-      return { ...s, mesh: faces[key], metal: faces[key].material, camera, target, live: new THREE.MeshBasicMaterial({ map: target.texture }) };
+      return { ...s, at: at[key], mesh: faces[key], metal: faces[key].material, camera, target, live: new THREE.MeshBasicMaterial({ map: target.texture }) };
     });
     this.on = false;
   }
@@ -29,6 +34,10 @@ export class Mirrors {
     this.on = on;
     this.items.forEach((m) => (m.mesh.material = on ? m.live : m.metal));
     this.fill = on ? this.items.length : 0; // draw all of them once, straight away
+  }
+
+  dispose() {
+    this.items.forEach((m) => (m.target.dispose(), m.live.dispose()));
   }
 
   update(renderer, scene, car) {

@@ -1,8 +1,8 @@
 # Realistic Car Parking Simulator
 
 3D parking simulator on **Three.js + Vite**, with **Rapier** for the physics.
-Done so far: stage 1 (the scene), stage 2 (a car with real physics, in a detailed car park)
-and stage 3 (30 parking tasks, crashes, stars, parking sensors, sound, menus).
+Done so far: stage 1 (the scene), stage 2 (a car with real physics, in a detailed car park),
+stage 3 (30 parking tasks, crashes, stars, parking sensors, sound, menus) and stage 4 (a garage with five cars).
 
 ## Run
 
@@ -12,8 +12,9 @@ npm run dev      # dev server at http://localhost:5173 (also on your local netwo
 npm run build    # production build into dist/
 npm run preview  # serve the build at http://localhost:4173
 npm test         # physics, rules, and an autopilot that parks in every task; no browser needed
-npm run test:levels -- 7 12   # only these tasks
-npm run model    # rebuild the car models (needs Blender 4)
+npm run test:levels -- 7 12 --car=van   # only these tasks, with another car
+npm run test:cars   # all tasks with the four other cars, several minutes
+npm run model    # rebuild all car models (needs Blender 4); "npm run model -- coupe wheels" for some
 npm run pack     # build plus a copy in preview/ for hosts that do not serve .glb files
 ```
 
@@ -42,11 +43,15 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - Touching a car, post, wall, barrier or cone ends the attempt. Kerbs and wheel stops may be touched.
 - Three stars: one for parking, one for standing straight (20 cm, 3 degrees), one for the time.
 - «Случайное место» makes a new task every time; «Свободная езда» has no tasks and no crash screen.
-- Progress and settings are kept in the browser's localStorage under `parking-sim`.
+- The garage («Гараж») has five cars. The saloon and the hatchback are open from the start, the SUV opens with 12 stars,
+  the minivan with 25, the coupe with 45. Closed cars can be looked at. Body colours and rim colours are free, four of the
+  six rim designs open with stars. Every car keeps its own look.
+- Progress, the chosen car and settings are kept in the browser's localStorage under `parking-sim`.
 
 ## What is in it
 
-- **Car.** A sedan of an invented brand: lamps with inner modules, tyres with tread and lettering, brakes, badges.
+- **Cars.** Saloon, hatchback, SUV, minivan and coupe of an invented brand, each with its own body, lamps, size, weight, engine
+  and drive (front, rear or all wheels). Lamps with inner modules, tyres with tread and lettering, brakes, badges.
   The cabin has live gauges, a turning steering wheel and three working mirrors.
 - **Physics.** Sprung suspension on every wheel, torque curve and automatic gearbox, reverse, handbrake, tyre slip.
   Kerbs, wheel stops, posts, trees, walls and parked cars are solid.
@@ -72,7 +77,8 @@ src/audio/Sound.js            engine, tyres, sensors, crash; all synthesised
 src/ui/                       Hud (instruments), Menu (all screens), Radar (parking sensors picture)
 src/physics/PhysicsWorld.js   Rapier world built from the scenery's list of solids; fixed 60 Hz steps
 src/vehicle/                  VehiclePhysics + Drivetrain (simulation), CarModel + materials (looks),
-                              Instruments, Mirrors, Sensors, Vehicle (joins both), specs (all numbers of the car)
+                              Instruments, Mirrors, Sensors, Vehicle (joins both), specs (all numbers of the cars,
+                              colours, rims, and what opens when)
 src/world/layout.js           the plan: stalls, aisles, roads, kerbs, buildings. Plain numbers, no rendering
 src/world/World.js            builds everything below from the plan
   Paving, ParkingLot, Roads     asphalt, kerbs, sidewalks, markings
@@ -80,13 +86,17 @@ src/world/World.js            builds everything below from the plan
   Greenery, ParkedCars          lawn, trees, hedges; cars in the stalls (three levels of detail)
   SkyEnvironment, Lighting      sky with clouds, reflections, sun and shadows
   geometry, textures, groundMaps  shared helpers
-tools/blender/                make_cars.py + carlib.py: generate public/models/*.glb
+tools/blender/                make_cars.py: generates public/models/*.glb. car_specs (numbers), player_car, wheels, parked_cars, carlib
+tools/outline.mjs             measures a model's outline for src/vehicle/specs.js
 tools/model-viewer.html       looks at one model, open /tools/model-viewer.html while the dev server runs
 tools/pack-preview.mjs        used by npm run pack
 tests/physics.test.mjs        acceleration, braking, cornering, crashes, kerbs, and the car park plan
-tests/rules.test.mjs          what counts as parked and as a crash, stars, opening of tasks
+tests/rules.test.mjs          what counts as parked and as a crash, stars, opening of tasks and cars, models against specs
 tests/levels.test.mjs         finds a way for every task (autopilot.mjs) and drives it with the real physics
 ```
 
 Units are metres: x points east, z south, y up. In car space +z is forward and +x is left.
 `window.__game.stats()` in the console shows draw calls, triangles and the quality preset.
+
+To add a car: describe it in `tools/blender/car_specs.py` (`PLAYERS`), run `npm run model -- NAME`, measure it with
+`node tools/outline.mjs NAME`, add its numbers to `CARS` in `src/vehicle/specs.js`, then run the tests.
