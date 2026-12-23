@@ -10,6 +10,7 @@ export class Progress {
     this.levels = {}; // number -> {stars, time}
     this.car = CARS[0].id;
     this.looks = Object.fromEntries(CARS.map((c) => [c.id, firstLook(c.id)]));
+    this.trips = { done: 0, clean: 0, best: 0 }; // drives in the city; clean = without a fault, in a row
     this.settings = { sound: true, sensors: true, fps: false };
     try {
       const saved = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -17,6 +18,7 @@ export class Progress {
         if (n >= 1 && n <= count && r.stars >= 1 && r.stars <= 3 && r.time > 0) this.levels[n] = { stars: r.stars, time: r.time };
       }
       for (const k of Object.keys(this.settings)) if (typeof saved.settings?.[k] === 'boolean') this.settings[k] = saved.settings[k];
+      for (const k of Object.keys(this.trips)) if (Number.isInteger(saved.trips?.[k]) && saved.trips[k] >= 0) this.trips[k] = saved.trips[k];
       for (const { id } of CARS) {
         for (const [key, list] of Object.entries(CHOICE)) {
           const item = list.find((x) => x.id === saved.looks?.[id]?.[key]);
@@ -32,7 +34,7 @@ export class Progress {
 
   save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, settings: this.settings, car: this.car, looks: this.looks }));
+      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, trips: this.trips, settings: this.settings, car: this.car, looks: this.looks }));
     } catch {
       // see above
     }
@@ -45,6 +47,16 @@ export class Progress {
     this.levels[number] = { stars: Math.max(stars, old?.stars || 0), time: Math.min(time, old?.time || Infinity) };
     this.save();
     return [...CARS, ...RIMS].filter((x) => x.stars > before && this.has(x));
+  }
+
+  /** A finished drive in the city. */
+  arrive(clean) {
+    const t = this.trips;
+    t.done++;
+    t.clean = clean ? t.clean + 1 : 0;
+    t.best = Math.max(t.best, t.clean);
+    this.save();
+    return t;
   }
 
   /** The first level that is not finished yet; everything up to it is open. */

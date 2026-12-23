@@ -62,6 +62,7 @@ export class Menu {
     this.root = document.getElementById('menu');
     this.root.addEventListener('click', (e) => {
       const el = e.target.closest('[data-act]');
+      if (e.target.id === 'bigmap') return on.place(e.clientX, e.clientY);
       if (!el || el.getAttribute('aria-disabled') === 'true') return;
       const [act, value] = el.dataset.act.split(':');
       on.any();
@@ -123,7 +124,7 @@ export class Menu {
     this.show('home', `<div class="panel">
       <h1>Парковка</h1>
       <p class="lead">${first ? '30 заданий от первого заезда до полной стоянки. Заденете что-нибудь — начнёте сначала.' : `Собрано звёзд: ${p.stars} из ${LEVELS.length * 3}`}</p>
-      <div class="acts">${main}${finished ? '' : button('levels', 'Все задания')}${button('random', 'Случайное место')}${button('free', 'Свободная езда')}${button('garage', `Гараж: ${carById(p.car).name.toLowerCase()}`)}</div>
+      <div class="acts">${main}${finished ? '' : button('levels', 'Все задания')}${button('random', 'Случайное место')}${button('free', 'Кататься по городу')}${button('garage', `Гараж: ${carById(p.car).name.toLowerCase()}`)}</div>
       ${this.switches()}<p class="notice" role="status" hidden></p></div>`);
   }
 
@@ -187,6 +188,18 @@ export class Menu {
     if (this.progress.next > 6) this.root.querySelector('.stall.next')?.scrollIntoView({ block: 'center' });
   }
 
+  /** @param city CityDrive: where to and how far @param draw paints the canvas */
+  map(city, draw) {
+    const t = this.progress.trips;
+    this.show('map', `<div class="panel"><h1>Карта города</h1>
+      <p class="where">${city.place.title}</p><p class="lead">${city.place.about} По улицам ${Math.round(city.route.length / 10) * 10} м.</p>
+      <div class="acts">${button('resume', 'Поехали', 'main')}${button('address', 'Другой адрес')}</div>
+      <p class="lead">Нажмите на карту, чтобы выбрать место самому.</p>
+      ${t.done ? `<p class="lead">Поездок: ${t.done}. Без нарушений подряд: ${t.clean}, лучший результат ${t.best}.</p>` : ''}</div>
+      <canvas id="bigmap" role="img" aria-label="Карта города. Нажмите, чтобы выбрать, куда ехать."></canvas>`);
+    draw(this.root.querySelector('#bigmap'));
+  }
+
   goals(level, r) {
     const row = (ok, text, value) => `<li class="${r ? (ok ? 'got' : 'missed') : ''}">${star(r ? ok : true)}<span>${text}</span>${value ? `<b>${value}</b>` : ''}</li>`;
     const way = level.mode === 'tail' ? 'Припарковаться задним ходом' : 'Припарковаться передом';
@@ -219,9 +232,10 @@ export class Menu {
     this.screen = 'crash';
   }
 
-  pause(level) {
+  /** @param city true while driving around the city */
+  pause(level, city) {
     this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}
-      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + button('levels', 'Все задания') : ''}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
+      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + button('levels', 'Все задания') : ''}${city ? button('map', 'Карта города') : ''}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
     this.screen = 'pause';
   }
 }

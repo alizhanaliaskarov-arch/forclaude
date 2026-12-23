@@ -9,6 +9,10 @@ import { Paving } from './Paving.js';
 import { Props, propMaterials } from './Props.js';
 import { Shop, claddingTexture } from './Shop.js';
 import { buildRoads } from './Roads.js';
+import { TownBuildings, newBatches } from '../city/Buildings.js';
+import { buildTownGround } from '../city/TownGround.js';
+import { Signals, furnish, water } from '../city/TownProps.js';
+import { BLOCK } from '../city/plan.js';
 
 export class World {
   constructor(scene, quality, anisotropy) {
@@ -27,11 +31,22 @@ export class World {
     const props = new Props(near, anisotropy);
     const shop = new Shop(paving, near, props, anisotropy);
     const city = new City(quality, anisotropy, far);
-    const greenery = new Greenery(quality, anisotropy, {
-      soil: this.lot.soil,
+    const lawns = buildTownGround(paving);
+    const town = new TownBuildings(quality, anisotropy, city.facade, (walls, house, colour, batches) => city.blockInto(batches, walls, house, colour));
+    for (const id of Object.keys(BLOCK)) {
+      const batches = newBatches();
+      town.block(id, batches);
+      props.into(batches, () => furnish(id, props));
+      this.group.add(batches.matte.mesh(matte, `props-${id}`), batches.metal.mesh(metal, `metal-${id}`));
+    }
+    const crossings = newBatches();
+    props.into(crossings, () => (this.signals = new Signals(props, crossings)));
+    this.group.add(crossings.matte.mesh(matte, 'crossings'), crossings.metal.mesh(metal, 'crossings-metal'), this.signals.mesh, town.group, water());
+    const greenery = (this.greenery = new Greenery(quality, anisotropy, {
+      soil: [...this.lot.soil, ...lawns],
       bushes: [...this.lot.bushes, ...shop.bushes],
       trees: this.lot.trees,
-    });
+    }));
 
     for (const part of [paving, props, shop]) part.build(this.group);
     this.group.add(
@@ -45,7 +60,7 @@ export class World {
       greenery.group,
     );
 
-    this.solids = [paving, this.lot, props, shop, city, greenery].flatMap((p) => p.solids);
+    this.solids = [paving, this.lot, props, shop, city, town, greenery].flatMap((p) => p.solids);
     // invisible fence before the hills
     const E = 1200;
     for (const [x, z, w, d] of [[E, 0, 2, 2 * E], [-E, 0, 2, 2 * E], [0, E, 2 * E, 2], [0, -E, 2 * E, 2]]) {

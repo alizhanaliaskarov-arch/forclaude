@@ -98,6 +98,11 @@ export class Paving {
     this.add('slabs', worldUV(sweep(outline, [[0, y], [0, -0.08]], true), 2.4));
   }
 
+  /** Paved area with a finished shape. */
+  slabGeometry(g) {
+    this.add('slabs', worldUV(g, 2.4));
+  }
+
   /** Low solid the wheels can climb. */
   step(x0, z0, x1, z1, h = KERB.height, slope = 0.12) {
     this.solids.push({ type: 'bump', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h, slope });

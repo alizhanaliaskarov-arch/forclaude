@@ -7,8 +7,8 @@ const iPadOS = navigator.maxTouchPoints > 1 && /Macintosh/.test(ua);
 export const isMobile = /Android|iPhone|iPad|iPod|Mobi/i.test(ua) || iPadOS || coarse;
 
 const PRESETS = {
-  high: { maxPixelRatio: 2, shadowMapSize: 2048, textureSize: 1024, antialias: true, trees: 330, tufts: 2600, parkedCars: 96 },
-  low: { maxPixelRatio: 1.5, shadowMapSize: 1024, textureSize: 512, antialias: true, trees: 170, tufts: 700, parkedCars: 60 },
+  high: { maxPixelRatio: 2, shadowMapSize: 2048, textureSize: 1024, antialias: true, trees: 300, townTrees: 1, tufts: 2600, parkedCars: 96, townCars: 130, traffic: 42 },
+  low: { maxPixelRatio: 1.5, shadowMapSize: 1024, textureSize: 512, antialias: true, trees: 170, townTrees: 0.62, tufts: 700, parkedCars: 60, townCars: 70, traffic: 26 },
 };
 
 export function pickQuality() {

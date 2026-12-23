@@ -132,6 +132,14 @@ export class Sound {
     this.note(1050, t, 0.07, 0.09, 'triangle');
   }
 
+  /** Somebody else's horn. @param distance metres away */
+  honk(distance, deep = false) {
+    if (!this.ready || distance > 90) return;
+    const v = 0.16 * Math.min(1, 9 / Math.max(4, distance));
+    const t = this.ctx.currentTime;
+    for (const at of [0, 0.3]) for (const f of deep ? [233, 294] : [415, 523]) this.note(f, t + at, at ? 0.42 : 0.17, v, 'sawtooth');
+  }
+
   gate() {
     if (this.ready) [880, 1320].forEach((f, i) => this.note(f, this.ctx.currentTime + i * 0.08, 0.16, 0.14));
   }

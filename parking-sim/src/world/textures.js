@@ -1,14 +1,8 @@
 // Procedural textures (generated at start-up, so the project ships no image files).
 import * as THREE from 'three';
+import { mulberry32 } from './random.js';
 
-export function mulberry32(seed) {
-  return function () {
-    let t = (seed += 0x6d2b79f5);
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { mulberry32 };
 
 export function makeCanvas(size) {
   const c = document.createElement('canvas');

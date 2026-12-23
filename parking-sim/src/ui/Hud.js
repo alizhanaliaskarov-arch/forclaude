@@ -1,12 +1,14 @@
 // What is on the screen while driving: instruments, buttons, the way to the place, messages.
 import { isMobile } from '../core/Quality.js';
 import { Radar } from './Radar.js';
+import { CityMap } from './CityMap.js';
+import { streetAt } from '../city/plan.js';
 import { clock } from './Menu.js';
 
 const $ = (id) => document.getElementById(id);
 
 export class Hud {
-  /** @param actions {camera, reset, respawn, lever, pause, restart} */
+  /** @param actions {camera, reset, respawn, lever, pause, restart, map} */
   constructor(actions) {
     this.fpsEl = $('fps');
     this.hintEl = $('hint');
@@ -23,6 +25,8 @@ export class Hud {
     this.holdEl = $('hold');
     this.timerEl = $('timer');
     this.radar = new Radar($('radar'));
+    this.map = new CityMap($('minimap'), !isMobile);
+    this.streetEl = $('street');
     const press = (id, fn) =>
       $(id).addEventListener('click', (e) => {
         e.currentTarget.blur(); // otherwise the space bar would press it again
@@ -34,6 +38,7 @@ export class Hud {
     press('btnLever', actions.lever);
     press('btnPause', actions.pause);
     press('btnRestart', actions.restart);
+    press('btnMap', actions.map);
     this.acc = 0;
     this.frames = 0;
     this.shown = {};
@@ -48,9 +53,15 @@ export class Hud {
     this.shown = {};
   }
 
+  /** Where the current trip in the city goes. */
+  setTrip(title) {
+    $('taskName').textContent = title;
+    this.shown = {};
+  }
+
   /** How to drive; shown until the player has got it. */
   controlsHint(level) {
-    const last = level ? '<b>R</b> — заново' : '<b>R</b> — поставить на колёса · <b>T</b> — на старт';
+    const last = level ? '<b>R</b> — заново' : '<b>R</b> — поставить на колёса · <b>M</b> — карта';
     this.toast(
       isMobile
         ? '<b>Руль</b> слева, <b>педали</b> справа · <b>D / R</b> — вперёд или назад · <b>P</b> — ручник'
@@ -94,19 +105,40 @@ export class Hud {
   updateTask(session, view, position) {
     this.set('timer', this.timerEl, 'text', clock(session.time));
     this.set('late', this.timerEl, 'class', session.time > session.level.par ? 'late' : '');
-    const { next, fit } = session;
+    const { next } = session;
     const dx = next.x - position.x;
     const dz = next.z - position.z;
     const d = Math.hypot(dx, dz);
     const far = d > 7;
-    this.set('compass', this.compassEl, 'hidden', !far);
-    if (far) {
-      this.set('turn', this.arrowEl, 'transform', `rotate(${Math.round(((view.yaw - Math.atan2(dx, dz)) * 180) / Math.PI)}deg)`);
-      this.set('distance', this.distanceEl, 'text', `${Math.round(d)} м`);
-    }
+    this.point(view, far && { dx, dz, d });
+    this.showFit(session);
+  }
+
+  /** The same for a trip in the city. @param guide {x, z, d}: next point of the route, metres to go */
+  updateTrip(dt, session, view, pose, guide, city) {
+    const far = guide.d > 7 && session.state === 'drive';
+    this.point(view, far && { dx: guide.x - pose.x, dz: guide.z - pose.z, d: guide.d });
+    this.set('street', this.streetEl, 'text', streetAt(pose.x, pose.z) || '');
+    this.map.draw(dt, pose, city.route, city.spot, city.traffic.cars);
+    this.showFit(session);
+  }
+
+  point(view, to) {
+    this.set('compass', this.compassEl, 'hidden', !to);
+    if (!to) return;
+    this.set('turn', this.arrowEl, 'transform', `rotate(${Math.round(((view.yaw - Math.atan2(to.dx, to.dz)) * 180) / Math.PI)}deg)`);
+    const d = to.d > 100 ? Math.round(to.d / 10) * 10 : Math.round(to.d);
+    this.set('distance', this.distanceEl, 'text', d < 1000 ? `${d} м` : `${(d / 1000).toFixed(1).replace('.', ',')} км`);
+  }
+
+  showFit(session) {
+    const { fit } = session;
     let text = '';
     let kind = '';
-    if (fit?.wrongWay) {
+    if (session.state === 'done') {
+      text = 'Приехали';
+      kind = ' good';
+    } else if (fit?.wrongWay) {
       text = session.level.mode === 'tail' ? 'Здесь нужно встать задним ходом' : 'Здесь нужно встать передом';
       kind = ' bad';
     } else if (fit?.ok) {

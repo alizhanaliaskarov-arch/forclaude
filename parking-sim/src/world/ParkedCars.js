@@ -4,12 +4,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { contactShadowTexture, drawPlate } from '../vehicle/materials.js';
-import { mulberry32 } from './textures.js';
+import { mulberry32 } from './random.js';
 
-const TYPES = ['hatch', 'suv', 'sedan2'];
+export const TYPES = ['hatch', 'suv', 'sedan2'];
 
 // colour, roughness, metalness, share of the paint colour
-const LOOK = {
+export const LOOK = {
   paint: [0xffffff, 0.3, 0.35, 1],
   glass: [0x0a0f14, 0.04, 0.35, 0],
   frit: [0x050506, 0.1, 0.1, 0],
@@ -34,8 +34,10 @@ export const PAINTS = [
 
 const GRID = 8; // number plates: an 8 x 32 atlas, the last cell is plain white
 const ROWS = 32;
+export const PLATES = GRID * ROWS - 1;
+export const plateCell = (i) => [i % GRID, ROWS - 1 - Math.floor(i / GRID)];
 
-function plateAtlas(rnd) {
+export function plateAtlas(rnd) {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 1024;
@@ -54,8 +56,11 @@ function plateAtlas(rnd) {
   return t;
 }
 
-/** One geometry out of the exported object: a mesh per material becomes vertex attributes. */
-function pack(object, extras) {
+/**
+ * One geometry out of the exported object: a mesh per material becomes vertex attributes.
+ * `only` picks materials; `lamps` marks the rear lamps, so that they can light up.
+ */
+export function pack(object, extras, { only = () => true, lamps = false } = {}) {
   const parts = [];
   const color = new THREE.Color();
   object.updateWorldMatrix(true, true);
@@ -63,7 +68,9 @@ function pack(object, extras) {
     if (!m.isMesh) return;
     let { name } = m.material;
     if (name.startsWith('mirror')) name = 'mirror';
-    const [hex, rough, metal, paint] = LOOK[name];
+    if (!only(name)) return;
+    const [hex, rough, metal, share] = LOOK[name];
+    const paint = lamps && name === 'taillight' ? -1 : share;
     color.set(hex);
     const src = m.geometry;
     const g = new THREE.BufferGeometry();
@@ -125,22 +132,24 @@ function hullPoints(geometry, maxHalfWidth) {
 }
 
 /** Standard three.js shading with roughness, metalness, paint and plate taken from attributes. */
-function makeMaterial(atlas, clearcoat) {
+export function makeMaterial(atlas, clearcoat, lamps = false) {
   const Material = clearcoat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const mat = new Material({ vertexColors: true, map: atlas, ...(clearcoat ? { clearcoat: 1, clearcoatRoughness: 0.04 } : {}) });
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aLook;\nattribute vec2 aCell;\nvarying vec3 vLook;')
+      .replace('#include <common>', `#include <common>\nattribute vec3 aLook;\nattribute vec2 aCell;\nvarying vec3 vLook;${lamps ? '\nattribute float aBrake;\nvarying float vLit;' : ''}`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
         vMapUv = uv.x < 0.0 ? vec2(1.0 - 0.5 / ${GRID}.0, 0.5 / ${ROWS}.0) : (uv + aCell) / vec2(${GRID}.0, ${ROWS}.0);
-        vLook = aLook;`)
-      .replace('#include <color_vertex>', 'vColor = mix(color, instanceColor, aLook.z);');
+        vLook = vec3(aLook.xy, max(0.0, aLook.z));${lamps ? '\nvLit = max(0.0, -aLook.z) * aBrake;' : ''}`)
+      .replace('#include <color_vertex>', 'vColor = mix(color, instanceColor, max(0.0, aLook.z));');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLook;')
+      .replace('#include <common>', `#include <common>\nvarying vec3 vLook;${lamps ? '\nvarying float vLit;' : ''}`)
+      .replace('#include <emissivemap_fragment>', lamps ? 'totalEmissiveRadiance += vec3(1.5, 0.02, 0.015) * vLit;' : '#include <emissivemap_fragment>')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLook.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vLook.y;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>${clearcoat ? '\nmaterial.clearcoat = vLook.z;' : ''}`);
   };
+  mat.customProgramCacheKey = () => `car-${clearcoat}-${lamps}`;
   return mat;
 }
 
@@ -196,7 +205,7 @@ export class ParkedCars {
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw);
         c.matrix = new THREE.Matrix4().compose(new THREE.Vector3(c.x, 0, c.z), q, new THREE.Vector3(1, 1, 1));
         c.color = new THREE.Color(c.paint);
-        c.cell = [c.plate % GRID, ROWS - 1 - Math.floor(c.plate / GRID)];
+        c.cell = plateCell(c.plate);
         set.caster.setMatrixAt(i, c.matrix);
       });
       set.caster.count = set.list.length;
@@ -248,6 +257,7 @@ export class ParkedCars {
       const n = [0, 0, 0];
       for (const c of list) {
         const d = Math.hypot(c.x - eye.x, c.z - eye.z, eye.y);
+        if (d > 380) continue; // a few pixels at best
         const level = d < this.reach[0] ? 0 : d < this.reach[1] ? 1 : 2;
         const mesh = levels[level];
         const i = n[level]++;

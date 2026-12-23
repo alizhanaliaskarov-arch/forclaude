@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BLOCKS } from './layout.js';
+import { DIR, inTown } from '../city/plan.js';
 import { finish, fractalNoise, makeCanvas, mulberry32 } from './textures.js';
 
-const CELL = 3; // metres per facade cell, both ways
+export const CELL = 3; // metres per facade cell, both ways
 const GRID = 4; // cells per side of the atlas
-const WALLS = [0xe6dcc8, 0xd5d9dc, 0xe2c9ae, 0xcfd8cd, 0xdcd3c9, 0xc9b6a4];
+export const WALLS = [0xe6dcc8, 0xd5d9dc, 0xe2c9ae, 0xcfd8cd, 0xdcd3c9, 0xc9b6a4];
 
 /** 16 facade cells: windows with different curtains, balcony doors, stair windows, plain wall, entrance. */
 function facadeAtlas(size, anisotropy) {
@@ -128,7 +129,7 @@ function facadeAtlas(size, anisotropy) {
   return { map: finish(col, { srgb: true, anisotropy }), roughnessMap: finish(rough, { anisotropy }) };
 }
 
-class Quads {
+export class Quads {
   constructor() {
     this.pos = [];
     this.nor = [];
@@ -149,6 +150,17 @@ class Quads {
       const u = inset + (a / w) * (1 - 2 * inset);
       const v = inset + (b / h) * (1 - 2 * inset);
       this.uv.push((cx + u) / GRID, 1 - (cy + 1 - v) / GRID);
+      this.col.push(this.c.r, this.c.g, this.c.b);
+    }
+  }
+
+  /** Wall panel with a free piece of the texture: uv = [u0, v0, u1, v1], v growing upwards. */
+  panel(p, [ux, uz], w, h, n, [u0, v0, u1, v1], hex) {
+    this.c.set(hex);
+    for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+      this.pos.push(p[0] + ux * a * w, p[1] + b * h, p[2] + uz * a * w);
+      this.nor.push(n[0], 0, n[1]);
+      this.uv.push(u0 + (u1 - u0) * a, v0 + (v1 - v0) * b);
       this.col.push(this.c.r, this.c.g, this.c.b);
     }
   }
@@ -184,8 +196,16 @@ export class City {
     this.hills();
   }
 
+  /** The same into other batches (of one city block). */
+  blockInto(batches, ...args) {
+    const own = this.b;
+    this.b = batches;
+    this.block(...args);
+    this.b = own;
+  }
+
   /** A slab of flats with balconies, stairwells, entrances and a roof. */
-  block(walls, { x, z, w, d, floors, turned }, wall) {
+  block(walls, { x, z, w, d, floors, side: front }, wall) {
     const { rnd } = this;
     const { matte, metal } = this.b;
     const cols = Math.round(w / CELL);
@@ -195,11 +215,11 @@ export class City {
     const base = 0.9; // plinth
     const H = base + floors * CELL;
     // local frame: a runs along the long side, b across it
-    const at = (a, b) => (turned ? [x + b, z - a] : [x + a, z + b]);
-    const dirA = turned ? [0, -1] : [1, 0];
-    const dirB = turned ? [1, 0] : [0, 1];
+    const dirB = DIR[front]; // where the entrances look
+    const dirA = [dirB[1], -dirB[0]];
+    const at = (a, b) => [x + dirA[0] * a + dirB[0] * b, z + dirA[1] * a + dirB[1] * b];
     const neg = ([p, q]) => [-p, -q];
-    const ry = turned ? Math.PI / 2 : 0;
+    const ry = Math.atan2(dirB[0], dirB[1]);
     const box = (kind, color, a, y, b, sa, h, sb) => {
       const [px, pz] = at(a, b);
       this.b[kind].box(color, px, y, pz, sa, h, sb, ry);
@@ -266,7 +286,7 @@ export class City {
       box('metal', 0x8f959b, am - 1.6, H + 4.7, -1.5, 1.3, 0.03, 0.03);
       box('metal', 0x8f959b, am - 1.6, H + 4.3, -1.5, 0.9, 0.03, 0.03);
     }
-    const [bw, bd] = turned ? [d, w] : [w, d];
+    const [bw, bd] = dirB[0] ? [d, w] : [w, d];
     this.solids.push({ type: 'box', x, z, w: bw, d: bd, h: H, wall: true });
   }
 
@@ -276,7 +296,8 @@ export class City {
     const { matte } = this.b;
     for (let i = 0; i < 60; i++) {
       const a = (i / 60) * Math.PI * 2 + rnd() * 0.08;
-      const r = 430 + rnd() * 480;
+      let r = 430 + rnd() * 480;
+      while (inTown(Math.cos(a) * r, Math.sin(a) * r, 45)) r += 30;
       const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
       const cols = 7 + Math.floor(rnd() * 10);
       const ends = 5 + Math.floor(rnd() * 6);

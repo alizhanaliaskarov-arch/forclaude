@@ -1,6 +1,12 @@
 // Sun (shadow-casting directional light) plus soft sky/ground fill.
 import * as THREE from 'three';
 
+// Shadows end somewhere: let them fade out there instead of being cut off.
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+  'return mix( 1.0, shadow, shadowIntensity );',
+  'vec2 edge = abs( shadowCoord.xy - 0.5 );\n\t\treturn mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.4, 0.49, max( edge.x, edge.y ) ) ) );',
+);
+
 export class Lighting {
   /**
    * @param {THREE.Scene} scene
@@ -29,6 +35,16 @@ export class Lighting {
 
     this.texel = (2 * shadowRadius) / quality.shadowMapSize;
     this.setSunDirection(sunDirection);
+  }
+
+  /** @param radius half-size (m) of the area with shadows */
+  setShadowRadius(radius) {
+    const cam = this.sun.shadow.camera;
+    if (cam.right === radius) return;
+    cam.left = cam.bottom = -radius;
+    cam.right = cam.top = radius;
+    cam.updateProjectionMatrix();
+    this.texel = (2 * radius) / this.sun.shadow.mapSize.x;
   }
 
   /** Keeps the sharp shadow area around a point. Moves in whole texels, so edges do not shimmer. */

@@ -65,9 +65,9 @@ body {
 }
 
 .hud-left { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.icon { width: 44px; height: 44px; padding: 10px; }
+.icon { flex: none; width: 44px; height: 44px; padding: 10px; }
 .icon svg { display: block; width: 100%; height: 100%; }
-.task { display: flex; gap: 10px; align-items: baseline; font-size: 15px; padding: 12px 14px; }
+.task { min-width: 0; display: flex; gap: 10px; align-items: baseline; font-size: 15px; padding: 12px 14px; }
 .task span { color: var(--accent); font-weight: 700; }
 .task span.late { color: var(--muted); }
 #fps { display: none; }
@@ -261,7 +261,7 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 body:not(.driving) .hud,
 body.in-menu .hud { visibility: hidden; }
 body:not(.task-mode) .task-only,
-body:not(.task-mode) .task,
+body:not(.task-mode) #timer,
 .task-mode .free-only { display: none; }
 [hidden] { display: none !important; }
 
@@ -308,6 +308,30 @@ body:not(.task-mode) .task,
   background: var(--panel);
 }
 .touch .radar { bottom: calc(188px + var(--safe-b)); }
+
+/* the city: a small map that opens the big one */
+.minimap {
+  position: absolute;
+  left: calc(14px + var(--safe-l));
+  top: calc(66px + var(--safe-t));
+  width: 176px;
+  height: 176px;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid var(--paint);
+  border-radius: 14px;
+  background: #2b3a2c;
+  color: #fff;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.minimap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.minimap canvas { display: block; width: 100%; height: 100%; }
+.minimap span { position: absolute; inset: auto 0 0; padding: 4px 6px; background: rgba(16, 19, 24, 0.78); font: 600 15px/1.1 var(--sign-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.minimap span:empty { display: none; }
+.task b { overflow: hidden; text-overflow: ellipsis; }
+.touch .minimap { width: 116px; height: 116px; }
+.touch .minimap span { font-size: 13px; }
 
 /* ---------- menus ---------- */
 .menu { position: absolute; inset: 0; overflow-y: auto; color: var(--paint); font-size: 16px; line-height: 1.45; -webkit-overflow-scrolling: touch; }
@@ -429,6 +453,17 @@ body:not(.task-mode) .task,
 .shut .star, .opened .star { flex: none; font-size: 28px; }
 .menu .notice { margin-top: 16px; font-size: 15px; color: var(--accent); }
 
+/* the big map */
+.map { display: grid; grid-template-columns: min(380px, 40%) minmax(0, 1fr); overflow: hidden; background: #2b3a2c; }
+.map .panel { width: auto; min-height: 0; overflow-y: auto; }
+.map .panel > :first-child { margin-top: auto; }
+.map .panel > :last-child { margin-bottom: auto; }
+.map h1 { font-size: 38px; }
+.map .where { margin-top: 16px; font-size: 25px; font-weight: 800; line-height: 1.1; color: var(--accent); }
+.map .lead { margin-top: 6px; }
+.map .acts { margin-top: 16px; margin-bottom: 10px; }
+#bigmap { width: 100%; height: 100%; min-width: 0; min-height: 0; cursor: pointer; touch-action: none; }
+
 @media (hover: hover) {
   .act:not(.main):hover { background: rgba(242, 240, 232, 0.12); }
   .act.main:hover { background: #ffd655; }
@@ -439,7 +474,10 @@ body:not(.task-mode) .task,
 @media (max-aspect-ratio: 1/1) {
   .home .acts { grid-template-columns: 1fr 1fr; }
   .home .act.main { grid-column: 1 / -1; }
-  .menu:not(.plan) { display: flex; flex-direction: column; justify-content: flex-end; }
+  .map.menu { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); padding-top: var(--safe-t); }
+  .map .panel { order: 2; justify-content: flex-start; }
+  .map .acts { grid-template-columns: 1fr 1fr; }
+  .menu:not(.plan):not(.map) { display: flex; flex-direction: column; justify-content: flex-end; }
   .panel { width: 100%; min-height: 0; padding: 20px calc(20px + var(--safe-r)) calc(20px + var(--safe-b)) calc(20px + var(--safe-l)); border-right: 0; border-top: 7px solid var(--paint); }
   .garage .panel { width: 100%; height: 60%; padding-left: calc(20px + var(--safe-l)); padding-right: calc(20px + var(--safe-r)); }
   .compass { top: calc(66px + var(--safe-t)); }
@@ -450,6 +488,7 @@ body:not(.task-mode) .task,
 @media (max-height: 460px) {
   .home .acts { grid-template-columns: 1fr 1fr; }
   .home .act.main { grid-column: 1 / -1; }
+  .touch .minimap { width: 100px; height: 100px; }
   .panel { width: min(440px, 56%); padding-top: 12px; padding-bottom: 12px; }
   .garage .panel { width: min(440px, 56%); }
   .menu h1 { font-size: 34px; }

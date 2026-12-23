@@ -63,33 +63,44 @@ export class Props {
     this.sidewalkFurniture();
   }
 
+  /** Lets `fn` put its things into other batches (one set per city block). */
+  into(batches, fn) {
+    const own = this.b;
+    this.b = batches;
+    fn();
+    this.b = own;
+  }
+
   // ---------------------------------------------------------------- lamps
-  lamps() {
+  /** @param arms unit vectors of the directions it shines in */
+  lamp(x, z, y, arms, h = 8) {
     const { matte, metal } = this.b;
-    const lamp = (x, z, y, arms, h = 8) => {
-      matte.pole(0x9b978f, x, y - 0.02, z, 0.27, 0.42, 12, 0.23);
-      metal.pole(0x5b6167, x, y + 0.38, z, 0.095, h - 0.4, 10, 0.055);
-      metal.pole(0x5b6167, x, y + 0.38, z, 0.13, 0.55, 10, 0.12);
-      matte.box(0x3a3e42, x + 0.1, y + 0.62, z, 0.03, 0.2, 0.09);
-      for (const [dx, dz] of arms) {
-        const at = (r, up) => [x + dx * r, y + h + up, z + dz * r];
-        metal.bar(0x5b6167, at(0, -0.35), at(0.55, 0.02), 0.035);
-        metal.bar(0x5b6167, at(0.52, 0), at(1.35, 0.1), 0.035);
-        const ry = Math.atan2(dx, dz);
-        const tilt = -0.08;
-        metal.box(0x4b5056, x + dx * 1.72, y + h + 0.07, z + dz * 1.72, 0.3, 0.07, 0.86, ry, tilt);
-        metal.box(0x3b4045, x + dx * 1.6, y + h + 0.135, z + dz * 1.6, 0.2, 0.05, 0.44, ry, tilt);
-        matte.box(0xfff6e2, x + dx * 1.76, y + h + 0.055, z + dz * 1.76, 0.24, 0.02, 0.68, ry, tilt);
-      }
-      this.solids.push({ type: 'pole', x, z, r: 0.24, h });
-    };
+    matte.pole(0x9b978f, x, y - 0.02, z, 0.27, 0.42, 12, 0.23);
+    metal.pole(0x5b6167, x, y + 0.38, z, 0.095, h - 0.4, 10, 0.055);
+    metal.pole(0x5b6167, x, y + 0.38, z, 0.13, 0.55, 10, 0.12);
+    matte.box(0x3a3e42, x + 0.1, y + 0.62, z, 0.03, 0.2, 0.09);
+    for (const [dx, dz] of arms) {
+      const at = (r, up) => [x + dx * r, y + h + up, z + dz * r];
+      metal.bar(0x5b6167, at(0, -0.35), at(0.55, 0.02), 0.035);
+      metal.bar(0x5b6167, at(0.52, 0), at(1.35, 0.1), 0.035);
+      const ry = Math.atan2(dx, dz);
+      const tilt = -0.08;
+      metal.box(0x4b5056, x + dx * 1.72, y + h + 0.07, z + dz * 1.72, 0.3, 0.07, 0.86, ry, tilt);
+      metal.box(0x3b4045, x + dx * 1.6, y + h + 0.135, z + dz * 1.6, 0.2, 0.05, 0.44, ry, tilt);
+      matte.box(0xfff6e2, x + dx * 1.76, y + h + 0.055, z + dz * 1.76, 0.24, 0.02, 0.68, ry, tilt);
+    }
+    this.solids.push({ type: 'pole', x, z, r: 0.24, h });
+  }
+
+  lamps() {
+    const lamp = (...a) => this.lamp(...a);
     for (const l of perimeterLamps()) lamp(l.x, l.z, TOP, [l.dir]);
     for (const l of PLAN.lamps) lamp(l.x, l.z, 0, [[0, 1], [0, -1]], 8.6);
     for (let z = LOT.depth / 2 + 18, i = 0; z < STREET.z - 14; z += 26, i++) {
       const s = i % 2 ? 1 : -1;
       lamp(s * (ROAD.half + 0.9), z, -0.03, [[-s, 0]]);
     }
-    for (let x = 24, i = 0; x < 340; x += 32, i++) {
+    for (let x = 24; x < 130; x += 32) {
       for (const s of [-1, 1]) lamp(s * x, STREET.z + STREET.half + KERB.width + 0.6, TOP, [[0, -1]]);
     }
   }
