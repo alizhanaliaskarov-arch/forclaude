@@ -31,18 +31,20 @@ const { loadSite } = await import('./site.mjs');
 const { PhysicsWorld, STEP } = await import('../src/physics/PhysicsWorld.js');
 const { VehiclePhysics } = await import('../src/vehicle/VehiclePhysics.js');
 const { carSolids } = await import('../src/world/ParkedCars.js');
+const { townCars } = await import('../src/city/places.js');
 const { Driver, useCar, legsOf, makeProbe, plan } = await import('./autopilot.mjs');
 useCar(spec);
 const site = await loadSite();
+const streets = townCars(1000);
 let failed = 0;
 
 /** One drive. The route keeps `margin` metres from everything. */
 function attempt(level, margin) {
-  const scene = sceneryOf(level, 96);
+  const scene = sceneryOf(level, 96, streets);
   const physics = new PhysicsWorld(site.RAPIER, [...site.solids, ...scene.solids, ...carSolids(scene.cars, site.shapes)]);
   scene.cones.forEach(([x, z]) => physics.addCone(x, z));
   const car = new VehiclePhysics(physics, spec, level.start);
-  if (wet) car.grip = WET_GRIP;
+  if (wet || level.sky?.weather === 'rain') car.grip = WET_GRIP;
   const target = targetOf(level);
   const session = new Session(level, target, spec);
   car.manual = manual;

@@ -6,8 +6,8 @@ stage 3 (30 parking tasks, crashes, stars, parking sensors, sound, menus), stage
 stage 5 (a city with traffic, trips from address to address and a map),
 stage 6 (damage: dents, scuffs, broken lamps, a weaker engine, and a workshop),
 stage 7 (money and tuning), stage 8 (driving trials and races), stage 9 (night and weather),
-stage 10 (petrol, a car wash, doors, bonnet and boot that open) stage 11 (gears by hand)
-and stage 12 (four plain domestic cars).
+stage 10 (petrol, a car wash, doors, bonnet and boot that open), stage 11 (gears by hand),
+stage 12 (four plain domestic cars) and stage 13 (60 tasks, a living view from the cabin).
 
 ## Run
 
@@ -51,7 +51,7 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 
 ## The game
 
-- 30 tasks in five chapters: nose first, tail first, cones, along the kerb, rush hour. A finished task opens the next one.
+- 60 tasks in ten chapters: nose first, tail first, cones, along the kerb, rush hour, in the city, night and bad weather, narrow yards between concrete blocks, from the cabin only, final exams. A finished task opens the next one. Some tasks bring their own hour and weather (`sky`); afterwards the player's choice comes back.
 - Parked means: all of the car inside the lines, facing the right way, standing still for 1.2 seconds.
 - Touching a car, post, wall, barrier or cone ends the attempt. Kerbs and wheel stops may be touched.
 - Three stars: one for parking, one for standing straight (20 cm, 3 degrees), one for the time.
@@ -79,6 +79,9 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   instruments says when to shift. Too high a gear pulls badly, a low one holds the car back, and the limiter stops the revs.
 - Doors, bonnet and boot open in the garage and in the city while the car stands. A door opens only as far as there is room.
   They shut when the car drives off.
+- In the view from the cabin the driver's head is alive («Живая камера в салоне»): it is thrown forward by the brakes, leans out of bends,
+  nods over kerbs, trembles with the engine and looks into the bend; speed widens the picture, a hard crash blurs it for a moment.
+  Two dice swing under the mirror («Кубики на зеркале»). Both can be switched off; the camera starts still if the system asks for less motion.
 - Progress, the chosen car and settings are kept in the browser's localStorage under `parking-sim`.
 
 ## What is in it
@@ -124,7 +127,7 @@ src/main.js                   entry: WebGL check, starts the game
 src/core/Game.js              renderer, scene, loading, main loop
 src/core/Care.js              petrol, washing and opening parts: joins rules, car, scenery and buttons
 src/core/Quality.js           device detection, quality presets, adaptive resolution
-src/controls/                 DriveInput (keys, wheel, pedals), CameraController (five cameras)
+src/controls/                 DriveInput (keys, wheel, pedals), CameraController (five cameras), HeadMotion (what the driver feels in the cabin)
 src/game/levels.js            the tasks: place, start, cars, cones, gates, star time. Add a task here
 src/game/money.js             what tasks and trips pay, what repairs cost
 src/game/upkeep.js            what petrol and washing cost, how fast a car gets dirty; no rendering
@@ -164,6 +167,7 @@ tests/city.test.mjs           free lanes and places, routes, drives through the 
 tests/race.test.mjs           every contest is driven with several cars; rules, medals, prizes
 tests/tuning.test.mjs         each step of tuning is felt, the garage's figures are true, no car tips over
 tests/upkeep.test.mjs         petrol, dirt, the wash, saves, and doors beside a wall
+tests/cabin.test.mjs          the driver's head and the dice under the mirror: right direction, never outside the cabin
 tests/gears.test.mjs          gears by hand on every car: as quick as the automatic, refusals, neutral, engine braking
 tests/damage.test.mjs         crashes: where the dents are, how bad, what gets worse, repairs
 tests/levels.test.mjs         finds a way for every task (autopilot.mjs) and drives it with the real physics

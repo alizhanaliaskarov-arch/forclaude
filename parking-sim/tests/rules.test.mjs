@@ -9,6 +9,8 @@ import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, TINTS, firstLook, power } from '
 import { STEPS, UPGRADES } from '../src/vehicle/tuning.js';
 import { roubles, tripPay } from '../src/game/money.js';
 import { bodyPoints, loadModel } from './models.mjs';
+import { TIMES, WEATHERS } from '../src/world/atmosphere.js';
+import { townCars } from '../src/city/places.js';
 
 let failed = 0;
 const check = (name, ok, info = '') => {
@@ -113,7 +115,11 @@ const veteran = new Progress(LEVELS.length);
 check('cars and rims opened with stars stay, the stars turn into money', veteran.car === 'coupe' && ['sedan', 'hatch', 'suv', 'van', 'coupe'].every((id) => veteran.has(CARS.find((c) => c.id === id))) && veteran.looks.coupe.rim === 'mesh' && veteran.money === 61400, veteran.money);
 veteran.buy(TINTS[1]);
 check('that happens once', new Progress(LEVELS.length).money === 60400 && new Progress(LEVELS.length).has(mesh));
-check('five chapters of six', CHAPTERS.length === 5 && CHAPTERS.every((c) => c.levels.length === 6));
+check('ten chapters of six, every title once', CHAPTERS.length === 10 && CHAPTERS.every((c) => c.levels.length === 6) && new Set(LEVELS.map((l) => l.title)).size === LEVELS.length);
+check('no more cones and barriers than the game can show', LEVELS.every((l) => { const s = sceneryOf(l, 0); return s.cones.length <= 60 && s.barriers.filter((_, i) => i % 2).length <= 60 && s.barriers.length <= 120; }));
+check('the weather of a task exists', LEVELS.every((l) => !l.sky || (TIMES.some((t) => t.id === l.sky.time) && WEATHERS.some((w) => w.id === l.sky.weather))));
+const streets = townCars(1000);
+check('tasks in the city bring its cars along and leave the place free', LEVELS.every((l) => { const { cars } = sceneryOf(l, 0, streets); const t = targetOf(l); return l.town ? cars.length > 40 && cars.every((c, i) => Math.hypot(c.x - t.x, c.z - t.z) > 2 && cars.every((d, j) => j <= i || Math.hypot(c.x - d.x, c.z - d.z) > 2)) : cars.length < 40; }));
 const id = (c) => [c.x, c.z, c.type].join();
 check('weaker devices see a part of the same cars', LEVELS.every((l) => { const all = new Set(sceneryOf(l, 96).cars.map(id)); return sceneryOf(l, 60).cars.every((c) => all.has(id(c))); }));
 console.log(failed ? `${failed} FAILED` : 'all passed');

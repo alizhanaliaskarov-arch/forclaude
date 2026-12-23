@@ -441,3 +441,6 @@ export function inTown(x, z, margin = 0) {
   const m = 145 - PAVEMENT - margin;
   return !(Math.abs(x) < m && z > -175 + PAVEMENT + margin && z < 156 - PAVEMENT - margin);
 }
+
+const lawns = Object.values(LAWNS).flat();
+export const onGrass = (x, z) => lawns.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);

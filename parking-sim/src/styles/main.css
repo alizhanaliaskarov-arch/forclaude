@@ -46,6 +46,18 @@ body {
   outline: none;
 }
 
+/* a hard hit, seen from the driver's seat */
+#daze {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 35%, rgb(0 0 0 / 0.85));
+  opacity: calc(var(--k) * 1.4);
+  -webkit-backdrop-filter: blur(calc(var(--k) * 7px));
+  backdrop-filter: blur(calc(var(--k) * 7px));
+}
+#daze[hidden] { display: none; }
+
 /* ---------- HUD ---------- */
 .hud {
   position: absolute;
@@ -429,7 +441,13 @@ body:not(.race-mode) .race-only { display: none; }
 .act:active { transform: translateY(1px); }
 .menu button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
-.switches { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 20px; }
+.settings { margin-top: 14px; }
+.settings summary { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; font: 500 16px var(--text-font); cursor: pointer; list-style: none; }
+.settings summary::-webkit-details-marker { display: none; }
+.settings summary::after { content: ''; width: 8px; height: 8px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.settings[open] summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.settings summary:focus-visible { outline: 3px solid var(--paint); outline-offset: 3px; }
+.switches { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .switch { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: 500 15px var(--text-font); cursor: pointer; }
 .switch i { flex: none; width: 38px; height: 22px; border-radius: 11px; background: rgba(242, 240, 232, 0.25); position: relative; transition: background 0.15s; }
 .switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
@@ -599,6 +617,7 @@ body:not(.race-mode) .race-only { display: none; }
 /* the big map */
 .map { display: grid; grid-template-columns: min(380px, 40%) minmax(0, 1fr); overflow: hidden; background: #2b3a2c; }
 .condition b { text-align: right; }
+.conditions { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 14px 0 0; font-size: 17px; font-weight: 600; color: var(--accent); }
 .condition { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; font-size: 16px; }
 .condition i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: linear-gradient(#ffc928, #ffc928) 0 / var(--v) 100% no-repeat rgba(255, 255, 255, 0.16); }
 .condition.bad i { background-image: linear-gradient(#ff5a3c, #ff5a3c); }
@@ -671,7 +690,7 @@ body:not(.race-mode) .race-only { display: none; }
   .acts { gap: 7px; margin-top: 12px; }
   .act { min-height: 44px; font-size: 18px; padding-block: 6px; }
   .goals { margin-top: 10px; gap: 5px; }
-  .switches { margin-top: 6px; }
+  .settings { margin-top: 4px; }
   .result .panel > .stars { font-size: 36px; margin-bottom: 2px; }
   .race b { font-size: 32px; }
   .race span { font-size: 16px; }

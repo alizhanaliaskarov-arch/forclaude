@@ -140,6 +140,15 @@ export class Hud {
     $('btnLights').setAttribute('aria-pressed', on);
   }
 
+  /** After a hard hit the view from the cabin is blurred and dark at the edges for a moment. */
+  daze(k) {
+    if (k === this.dazed) return;
+    this.dazed = k;
+    const el = $('daze');
+    el.hidden = k === 0;
+    el.style.setProperty('--k', k.toFixed(3));
+  }
+
   toast(html, ms = 1800) {
     clearTimeout(this.toastTimer);
     this.hintEl.innerHTML = html;

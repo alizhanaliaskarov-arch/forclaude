@@ -11,11 +11,15 @@ export const VIEWS = [
   { id: 'free', label: 'Свободная' },
 ];
 const UP = new THREE.Vector3(0, 1, 0);
+const SIDE = new THREE.Vector3(1, 0, 0);
+const STILL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0, look: 0 };
 
 export class CameraController {
   constructor(camera, el, car, startView = 'chase') {
     this.camera = camera;
     this.car = car;
+    this._head = new THREE.Vector3();
+    this.wide = 0; // degrees added by speed
     this.room = 1; // share of the wanted distance that is free of buildings
     this.yaw = 0; // offsets from a drag
     this.pitch = 0;
@@ -26,6 +30,7 @@ export class CameraController {
     this.shake = 0; // metres, after a crash
     this.show = null; // {x, z, yaw, distance, pitch}: a slow turn around a place instead of driving views
     this.heading = 0;
+    this.alive = true; // does the driver's head move with the car?
 
     const c = new OrbitControls(camera, el);
     this.controls = c;
@@ -175,7 +180,7 @@ export class CameraController {
 
   /** Field of view for this camera; a portrait phone needs a wider vertical one. */
   fitFov() {
-    const fov = (!this.show && this.view.fov) || 55;
+    const fov = !this.show && this.view.fov ? this.view.fov + this.wide : 55;
     this.camera.fov = this.camera.aspect < 0.8 ? fov + 13 : fov;
     this.camera.updateProjectionMatrix();
   }
@@ -186,6 +191,7 @@ export class CameraController {
 
   /** Jump to the car at once (after a respawn or a view change). */
   snap() {
+    this.car.calm();
     this.heading = this.carHeading();
     this.follow.copy(this.car.position);
   }
@@ -220,12 +226,18 @@ export class CameraController {
     if (view.id === 'cockpit') {
       this.yaw = THREE.MathUtils.clamp(this.yaw, -2.4, 2.4);
       this.pitch = THREE.MathUtils.clamp(this.pitch, -0.6, 0.6);
-      camera.position.copy(car.model.eye).applyQuaternion(car.quaternion).add(car.position);
-      const look = new THREE.Vector3(0, 0, 1)
-        .applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.09 + this.pitch)
-        .applyAxisAngle(UP, this.yaw)
-        .applyQuaternion(car.quaternion);
-      camera.up.copy(UP).applyQuaternion(car.quaternion);
+      const h = this.alive ? car.head.at(this.alpha ?? 1) : STILL;
+      camera.position.copy(car.model.eye).add(this._head.set(h.x, h.y, h.z)).applyQuaternion(car.quaternion).add(car.position);
+      // eyes that follow the road give way to a finger that turns the view
+      const yaw = this.yaw + h.yaw + h.look * Math.max(0, 1 - Math.abs(this.yaw) * 2);
+      const turned = (v) => v.applyAxisAngle(SIDE, 0.09 + this.pitch + h.pitch).applyAxisAngle(UP, yaw).applyQuaternion(car.quaternion);
+      const look = turned(new THREE.Vector3(0, 0, 1));
+      turned(camera.up.set(-Math.sin(h.roll), Math.cos(h.roll), 0));
+      const wide = this.alive ? car.head.wide : 0;
+      if (Math.abs(wide - this.wide) > 0.03) {
+        this.wide = wide;
+        this.fitFov();
+      }
       camera.lookAt(look.add(camera.position));
       return;
     }

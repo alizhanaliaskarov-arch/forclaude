@@ -77,7 +77,7 @@ function flood(probe, to, from) {
     const [i, j, d] = n;
     if (d > dist.get(key(i, j))) continue;
     if (key(i, j) === goal) limit = d + 14;
-    if (d > limit || d > 260) break;
+    if (d > limit || d > 320) break;
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const k = key(i + di, j + dj);
       const e = d + Math.hypot(di, dj) * G;

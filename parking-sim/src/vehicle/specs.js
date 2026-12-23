@@ -45,6 +45,7 @@ export const SEDAN = {
     torque: [[800, 140], [1500, 200], [2500, 240], [4000, 250], [5200, 235], [6000, 205], [6600, 150]],
     braking: 45,
     voice: 1, // pitch of its sound
+    shake: 1, // how much of it is felt in the cabin
   },
   gearbox: { ratios: [3.6, 2.15, 1.45, 1.08, 0.86, 0.7], reverse: 3.4, final: 3.6, efficiency: 0.88, shiftTime: 0.22 },
   drag: 0.5, // N per (m/s)^2
@@ -206,7 +207,7 @@ export const U70 = car({
   suspension: { stiffness: 32 },
   grip: { front: 0.96, rear: 1.01, handbrakeRear: 0.58 },
   steer: { max: 36 * deg, lateralLimit: 9.8 },
-  engine: { redline: 6200, torque: torque(134), braking: 32, voice: 1.1 },
+  engine: { redline: 6200, torque: torque(134), braking: 32, voice: 1.1, shake: 1.4 },
   gearbox: { final: 3.75 },
   drag: 0.42,
 });
@@ -234,7 +235,7 @@ export const U01 = car({
   suspension: { stiffness: 30, compression: 1.8, relaxation: 2.7 },
   grip: { front: 0.92, rear: 0.92, handbrakeRear: 0.55 },
   steer: { max: 37 * deg, wheelTurns: 1.45, lateralLimit: 9.2 },
-  engine: { redline: 6000, torque: torque(93), braking: 28, voice: 0.95 },
+  engine: { redline: 6000, torque: torque(93), braking: 28, voice: 0.95, shake: 2.3 },
   gearbox: { final: 4.3 },
   drag: 0.5,
 });
@@ -263,7 +264,7 @@ export const U09 = car({
   suspension: { stiffness: 32 },
   grip: { front: 0.94, rear: 0.99, handbrakeRear: 0.55 },
   steer: { max: 36 * deg, wheelTurns: 1.35, lateralLimit: 9.6 },
-  engine: { redline: 6100, torque: torque(108), braking: 28, voice: 1.16 },
+  engine: { redline: 6100, torque: torque(108), braking: 28, voice: 1.16, shake: 1.8 },
   gearbox: { final: 3.8 },
   drag: 0.43,
 });
@@ -292,7 +293,7 @@ export const U44 = car({
   suspension: { rest: 0.35, travel: 0.21, stiffness: 27 },
   grip: { front: 0.92, rear: 0.96, handbrakeRear: 0.58 },
   steer: { max: 36 * deg, wheelTurns: 1.4, lateralLimit: 8.8 },
-  engine: { redline: 6000, torque: torque(126), braking: 40, voice: 0.88 },
+  engine: { redline: 6000, torque: torque(126), braking: 40, voice: 0.88, shake: 2.4 },
   gearbox: { final: 4.4 },
   drag: 0.66,
 });

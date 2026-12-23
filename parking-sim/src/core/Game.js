@@ -27,7 +27,7 @@ import { Mirror } from '../world/WetGround.js';
 import { Rain } from '../world/Rain.js';
 import { Sound } from '../audio/Sound.js';
 import { CityDrive, CITY_START } from '../city/CityDrive.js';
-import { SERVICE } from '../city/plan.js';
+import { SERVICE, onGrass } from '../city/plan.js';
 import { Contest } from '../race/Contest.js';
 import { Course } from '../race/Course.js';
 import { Rivals } from '../race/Rivals.js';
@@ -220,6 +220,7 @@ export class Game {
     this.scene.add(model.root, this.marker.group, this.debris.group);
     this.sensors = new Sensors(this.car);
     this.cameraController = new CameraController(this.camera, this.canvas, this.car, isMobile ? 'high' : 'chase');
+    this.applyCabin();
     this.care = new Care(this);
     this.goHome();
   }
@@ -228,7 +229,7 @@ export class Game {
 
   /** Puts the cars, cones and barriers of a task on the site and takes away the previous ones. */
   setScenery(level, more = []) {
-    const scene = sceneryOf(level, this.quality.parkedCars);
+    const scene = sceneryOf(level, this.quality.parkedCars, this.city?.parked);
     this.physics.remove(this.placed || []);
     const cars = [...scene.cars, ...more];
     this.placed = [...this.parked.setCars(cars), ...scene.solids].map((s) => this.physics.add(s));
@@ -258,6 +259,7 @@ export class Game {
     const bill = this.mode === 'free' ? this.settleRepair() : null;
     this.trial = null;
     this.leave();
+    this.freshSky();
     this.setScenery(FREE);
     this.place(LOBBY);
     this.menu.setAjar(false);
@@ -270,9 +272,22 @@ export class Game {
 
   // ---------------------------------------------------------------- the hour and the weather
 
+  /** The player's choice, unless the task has its own hour and weather. */
+  get skyNow() {
+    return { ...this.progress.sky, ...this.level?.sky };
+  }
+
+  /** Changes the sky when it is not the one that belongs here: before and after such a task. */
+  freshSky() {
+    const { time, weather } = this.skyNow;
+    if (time + weather !== this.shownSky) this.applySky();
+  }
+
   /** Brings light, sky, road and cars into line with the chosen hour and weather. */
   applySky() {
-    const a = (this.air = atmosphere(this.progress.sky));
+    const sky = this.skyNow;
+    this.shownSky = sky.time + sky.weather;
+    const a = (this.air = atmosphere(sky));
     this.renderer.toneMappingExposure = a.exposure;
     this.sky.set(a);
     this.lighting.set(this.sky.sunDirection, a);
@@ -476,6 +491,7 @@ export class Game {
     this.sensors = new Sensors(this.car);
     this.marker.setCar(spec);
     this.cameraController.setCar(this.car);
+    this.applyCabin();
     this.care.reset();
     this.menu.setAjar(false);
     this.settle();
@@ -536,6 +552,7 @@ export class Game {
   startEvent(event) {
     this.leave();
     this.varySky();
+    this.freshSky();
     // on a wet road everybody is slower
     if (this.air.rain) event = inRain(event);
     this.mode = 'race';
@@ -646,6 +663,7 @@ export class Game {
   startFree() {
     this.leave();
     this.varySky();
+    this.freshSky();
     this.mode = 'free';
     this.setScenery(FREE, this.city.parked);
     this.place(CITY_START);
@@ -700,9 +718,10 @@ export class Game {
 
   startLevel(level) {
     this.leave();
-    this.varySky();
-    this.mode = 'task';
     this.level = level;
+    if (!level.sky) this.varySky();
+    this.freshSky();
+    this.mode = 'task';
     this.prepare();
     const t = this.session.next;
     this.cameraController.showcase({ x: t.x, z: t.z, yaw: this.session.target.yaw + Math.PI + 0.5, distance: 12, pitch: 0.62 });
@@ -780,6 +799,7 @@ export class Game {
     const on = !this.progress.settings[key];
     this.progress.set(key, on);
     if (key === 'sound') this.sound.setOn(on);
+    if (key === 'head' || key === 'dice') this.applyCabin();
     if (key === 'fps') document.body.classList.toggle('show-fps', on);
     if (key === 'manual') {
       this.applyGearbox();
@@ -794,6 +814,21 @@ export class Game {
     this.car.sim.manual = manual;
     this.input.lever = this.car.sim.reverse; // the selector D / R shows what is in
     document.body.classList.toggle('manual', manual);
+  }
+
+  /** What moves in the cabin, as chosen in the settings. */
+  applyCabin() {
+    const { head, dice } = this.progress.settings;
+    this.cameraController.alive = head;
+    this.cameraController.wide = 0;
+    this.cameraController.fitFov();
+    this.car.model.dice.group.visible = dice;
+  }
+
+  /** How bumpy the ground under the car is: 0 on asphalt, 1 on grass. */
+  roughness() {
+    const { x, z } = this.car.sim.body.translation();
+    return onGrass(x, z) ? 1 : 0;
   }
 
   startInReverse(back) {
@@ -977,6 +1012,7 @@ export class Game {
         },
         (h) => {
           sim.afterStep();
+          this.car.feel(h, this.roughness());
           if (!this.paused) this.judge(h);
         },
       );
@@ -992,8 +1028,10 @@ export class Game {
     this.debris.update(this.paused ? 0 : dt, this.car.bonnet(this._focus), this.mode === 'free' || this.mode === 'race' ? this.car.damage.smoke : 0, this.canvas.height);
     this.sound.update(this.paused ? null : this.car, this.cameraController.view.id === 'cockpit', this.air.rain);
     if (session) this.marker.update(dt, session);
+    this.cameraController.alpha = this.alpha ?? 1;
     this.cameraController.update(dt);
     const { show } = this.cameraController;
+    this.hud.daze(this.cameraController.alive && this.cameraController.view.id === 'cockpit' && !show && this.mode !== 'menu' ? this.car.head.stun : 0);
     this.lighting.followShadow(show ? this._focus.set(show.x, 0, show.z) : this.car.position);
     this.world.greenery.update(this.camera.position);
     this.world.town.update(this.camera.position);
@@ -1047,7 +1085,7 @@ export class Game {
       stalls: this.lot.stalls.length,
       parkedCars: this.parked.cars.length,
       car: this.car.spec.id,
-      sky: { ...this.progress.sky, lights: this.beams, grip: this.car.sim.grip },
+      sky: { ...this.skyNow, lights: this.beams, grip: this.car.sim.grip },
       money: this.progress.money,
       health: this.car.damage.health,
       care: { ...this.progress.now, open: this.car.model.panels.names.filter((n) => this.car.model.panels.isOpen(n)), sheet: this.care.sheet.kind, filling: !!this.care.filling, washing: !!this.care.washing },

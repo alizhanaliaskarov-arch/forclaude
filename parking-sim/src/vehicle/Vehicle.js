@@ -1,7 +1,8 @@
 // Joins the simulated car (VehiclePhysics) and the visible one (CarModel).
 import * as THREE from 'three';
 import { Damage } from './Damage.js';
-import { VehiclePhysics } from './VehiclePhysics.js';
+import { VehiclePhysics, rotate } from './VehiclePhysics.js';
+import { HeadMotion, Pendulum } from '../controls/HeadMotion.js';
 
 export class Vehicle {
   constructor(physics, model, spec, spawn) {
@@ -10,6 +11,8 @@ export class Vehicle {
     this.model = model;
     this.sim = new VehiclePhysics(physics, spec, spawn);
     this.damage = new Damage(spec);
+    this.head = new HeadMotion(); // of the driver
+    this.swings = [new Pendulum(0.085, 0), new Pendulum(0.11, 0.4)]; // the dice under the mirror
     this.position = new THREE.Vector3();
     this.quaternion = model.root.quaternion;
     this.forward = new THREE.Vector3(0, 0, 1);
@@ -46,10 +49,28 @@ export class Vehicle {
       const o = prev.wheels[i];
       this.model.setWheelPose(i, mix(o.steer, w.steer), mix(o.y, w.y), mix(o.spin, w.spin));
     });
+    this.model.dice.swing(this.swings.map((s) => s.at(alpha)));
     this.model.layContactShadow();
     this.model.setSteeringWheel(this.sim.steer * this.spec.steer.wheelTurns * Math.PI * 2);
     this.model.setLights({ brake: this.sim.braking, reverse: this.sim.reverse });
     this.model.setGauges(this.kmh, this.sim.drivetrain.rpm, this.sim.gearLabel);
+  }
+
+  /** After a physics step: what the driver and the dice feel. @param rough 0..1, off the asphalt */
+  feel(dt, rough) {
+    const { sim, head, spec } = this;
+    const q = sim.body.rotation();
+    const l = rotate({ x: -q.x, y: -q.y, z: -q.z, w: q.w }, sim.body.linvel());
+    if (sim.impact) head.hit(sim.impact.n, sim.impact.v);
+    const { idle, redline, shake } = spec.engine;
+    head.step(dt, { v: [l.x, l.y, l.z], turn: sim.body.angvel().y, steer: sim.steer, rpm: (sim.drivetrain.rpm - idle) / (redline - idle), shake, rough });
+    for (const s of this.swings) s.step(dt, head.acc);
+  }
+
+  /** The car has been put somewhere: nothing swings any more. */
+  calm() {
+    this.head.reset();
+    this.swings.forEach((s) => s.reset());
   }
 
   /** After a physics step: takes the damage of a crash. @returns the impact, or null */

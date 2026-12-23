@@ -7,6 +7,7 @@ import { Mirrors } from './Mirrors.js';
 import { Wipers } from './Wipers.js';
 import { Bodywork, wearable } from './bodywork.js';
 import { Panels } from './Panels.js';
+import { Dice } from './Dice.js';
 import { coat, shadowCoat, soilUniforms } from './coat.js';
 import { carMaterials, contactShadowTexture, dress, projectUV } from './materials.js';
 
@@ -100,6 +101,9 @@ export class CarModel {
     this.lit = false;
     this.mirrors = new Mirrors(mirrorFaces, ud, detail === 'low' ? 2 : 1);
     this.mirrors.eachMaterial((m) => coat(m, 'live', coating));
+
+    this.dice = new Dice(ud.mirror_c);
+    this.root.add(this.dice.group);
 
     this.steering = steering;
     this.steeringBase = steering.quaternion.clone();
@@ -324,6 +328,7 @@ export class CarModel {
     this.gauges.texture.dispose();
     this.mirrors.dispose();
     this.wipers.dispose();
+    this.dice.dispose();
     this.headlights.dispose();
   }
 }
