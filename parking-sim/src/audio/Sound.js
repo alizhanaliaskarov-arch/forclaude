@@ -120,6 +120,14 @@ export class Sound {
     this.spray.g.gain.setTargetAtTime(spray * 0.12, t, 0.2);
   }
 
+  /** A gear goes in. */
+  gear() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.note(210, t, 0.05, 0.16, 'triangle');
+    this.note(1300, t + 0.03, 0.015, 0.04, 'square');
+  }
+
   /** The click of a lock, and the thump of what falls shut. @param size 1 = a door */
   door(open, size = 1) {
     if (!this.ready) return;

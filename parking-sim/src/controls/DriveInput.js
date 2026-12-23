@@ -37,6 +37,8 @@ export class DriveInput {
         if (e.code === 'KeyT') actions.respawn();
         if (e.code === 'KeyM') actions.map();
         if (e.code === 'KeyL') actions.lights();
+        if (e.code === 'KeyE') actions.gear(1);
+        if (e.code === 'KeyQ') actions.gear(-1);
         if (e.code === 'KeyO') actions.doors();
         if (e.code === 'KeyF') actions.main();
       }
@@ -126,8 +128,9 @@ export class DriveInput {
     }
   }
 
-  /** @returns the input for VehiclePhysics.step */
-  read(dt, carReverse) {
+  /** @param manual gears are changed by hand: then S only brakes @returns the input for VehiclePhysics.step */
+  read(dt, reversing, manual) {
+    const carReverse = reversing && !manual;
     const h = this.held;
     const ease = (v, goal, up) => v + clamp(goal - v, -6 * dt, up * dt);
     // a key is either up or down, so time does the dosing: a tap creeps, holding it speeds up
@@ -142,13 +145,13 @@ export class DriveInput {
     const brk = this.touch ? this.pedals.brake : +h.has('down');
     this.throttle = ease(this.throttle, gas, swapped ? 3.2 : dose(this.throttle));
     this.brake = ease(this.brake, brk, swapped ? dose(this.brake) : 3.2);
-    if (!this.touch) this.lever = carReverse; // hand the current gear over when switching devices
+    if (!this.touch) this.lever = reversing; // hand the current gear over when switching devices
     return {
       throttle: this.throttle,
       brake: this.brake,
       steer: this.touch ? this.wheel : +h.has('left') - +h.has('right'),
       handbrake: this.touch ? this.pedals.hand : h.has('hand'),
-      autoReverse: !this.touch,
+      autoReverse: !this.touch && !manual,
       reverse: this.lever,
     };
   }

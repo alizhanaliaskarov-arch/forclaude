@@ -148,7 +148,8 @@ export class VehiclePhysics {
     const abs = Math.abs(this.speed);
     this.slip = abs > 1 ? Math.abs(v.x * fwd.z - v.z * fwd.x) : 0; // sideways speed, for the sound of the tyres
 
-    if (input.autoReverse) {
+    if (this.manual) this.reverse = this.drivetrain.gear < 0;
+    else if (input.autoReverse) {
       if (this.reverse) [throttle, brake] = [brake, throttle]; // S drives backwards, W brakes
       this.stopTime = abs < 0.35 && brake > 0.1 && throttle < 0.1 ? this.stopTime + dt : 0;
       if (this.stopTime > 0.22) {
@@ -185,7 +186,7 @@ export class VehiclePhysics {
     // brakes: Rapier takes an impulse per step, so newtons are multiplied by dt
     // auto hold: a stopped car stays put, and it does not roll against the selected gear
     // (for example after touching a wheel stop)
-    const wrongWay = this.reverse ? this.speed > 0.1 : this.speed < -0.1;
+    const wrongWay = this.drivetrain.gear !== 0 && (this.reverse ? this.speed > 0.1 : this.speed < -0.1);
     const holding = throttle < 0.02 && (abs < 0.45 || (wrongWay && abs < 3)) ? 0.25 : 0;
     const pedal = Math.max(brake, holding) * spec.brakes.max * this.grip; // on a wet road the wheels would lock sooner
     const front = (pedal * spec.brakes.frontShare) / 2;
@@ -296,7 +297,23 @@ export class VehiclePhysics {
     this.impact = this.findImpact();
   }
 
+  /** Does the driver change the gears? */
+  get manual() {
+    return this.drivetrain.manual;
+  }
+
+  set manual(on) {
+    this.drivetrain.manual = on;
+    if (!on && this.drivetrain.gear === 0) this.drivetrain.gear = 1;
+  }
+
+  /** @param dir 1 up, -1 down @returns null, or why the gear does not go in */
+  shift(dir) {
+    return this.manual ? this.drivetrain.shift(dir, this.speed) : 'end';
+  }
+
   get gearLabel() {
+    if (this.manual) return this.reverse ? 'R' : String(this.drivetrain.gear || 'N');
     return this.reverse ? 'R' : `D${this.drivetrain.gear}`;
   }
 }

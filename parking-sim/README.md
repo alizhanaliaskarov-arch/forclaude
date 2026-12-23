@@ -5,8 +5,8 @@ Done so far: stage 1 (the scene), stage 2 (a car with real physics, in a detaile
 stage 3 (30 parking tasks, crashes, stars, parking sensors, sound, menus), stage 4 (a garage with five cars),
 stage 5 (a city with traffic, trips from address to address and a map),
 stage 6 (damage: dents, scuffs, broken lamps, a weaker engine, and a workshop),
-stage 7 (money and tuning), stage 8 (driving trials and races), stage 9 (night and weather)
-and stage 10 (petrol, a car wash, doors, bonnet and boot that open).
+stage 7 (money and tuning), stage 8 (driving trials and races), stage 9 (night and weather),
+stage 10 (petrol, a car wash, doors, bonnet and boot that open) and stage 11 (gears by hand).
 
 ## Run
 
@@ -33,6 +33,7 @@ Add `?q=low` or `?q=high` to the address to force a quality preset. By default p
 | Throttle, brake | W / S or the up / down arrows; S also reverses once the car has stopped | «Газ», «Тормоз»; press higher for more |
 | Steering | A / D or the left / right arrows | turn the on-screen wheel |
 | Reverse | hold S after stopping | the D / R selector |
+| Gears by hand: up, down | E, Q | the two arrows beside P |
 | Handbrake | Space | P |
 | Next camera | C | «Камера» |
 | Start the task again | R | «Заново» |
@@ -72,6 +73,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - Petrol is used in the city only. Stop at a pump and fill up; ten litres are there even without money. With an empty tank the car
   crawls on, and ten litres can be delivered. Driving makes the car dirty, rain and grass more so. The car wash next to the
   workshop cleans it for 300 ₽, and a clean car earns 10% more on trips. Tasks and contests need no petrol.
+- «Механическая коробка» in the settings: R, N and all forward gears are changed by hand, the clutch works by itself. An arrow in the
+  instruments says when to shift. Too high a gear pulls badly, a low one holds the car back, and the limiter stops the revs.
 - Doors, bonnet and boot open in the garage and in the city while the car stands. A door opens only as far as there is room.
   They shut when the car drives off.
 - Progress, the chosen car and settings are kept in the browser's localStorage under `parking-sim`.
@@ -158,6 +161,7 @@ tests/city.test.mjs           free lanes and places, routes, drives through the 
 tests/race.test.mjs           every contest is driven with several cars; rules, medals, prizes
 tests/tuning.test.mjs         each step of tuning is felt, the garage's figures are true, no car tips over
 tests/upkeep.test.mjs         petrol, dirt, the wash, saves, and doors beside a wall
+tests/gears.test.mjs          gears by hand on every car: as quick as the automatic, refusals, neutral, engine braking
 tests/damage.test.mjs         crashes: where the dents are, how bad, what gets worse, repairs
 tests/levels.test.mjs         finds a way for every task (autopilot.mjs) and drives it with the real physics
 ```

@@ -130,7 +130,7 @@ export class Menu {
   switches() {
     const s = this.progress.settings;
     const one = (key, text) => `<button type="button" class="switch" role="switch" aria-checked="${s[key]}" data-act="toggle:${key}"><i></i>${text}</button>`;
-    return `<div class="switches">${one('sound', 'Звук')}${one('sensors', 'Сигналы парктроника')}${one('fps', 'Счётчик кадров')}</div>`;
+    return `<div class="switches">${one('sound', 'Звук')}${one('manual', 'Механическая коробка')}${one('sensors', 'Парктроник')}${one('fps', 'Счётчик кадров')}</div>`;
   }
 
   /** Shows the new state of a switch without rebuilding the screen. */

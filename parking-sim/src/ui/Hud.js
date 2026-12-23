@@ -45,6 +45,16 @@ export class Hud {
     press('btnTrack', actions.reset);
     press('btnLights', actions.lights);
     press('btnDoors', actions.doors);
+    // at once and not on release: the other thumb is on the throttle
+    for (const [id, dir] of [['btnGearUp', 1], ['btnGearDown', -1]]) {
+      const el = $(id);
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        el.classList.add('pressed');
+        actions.gear(dir);
+      });
+      for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, () => el.classList.remove('pressed'));
+    }
     this.lights = $('lights');
     this.fuelEl = $('fuelFill');
     this.doorsEl = $('btnDoors');
@@ -107,12 +117,12 @@ export class Hud {
   }
 
   /** How to drive; shown until the player has got it. */
-  controlsHint(level) {
+  controlsHint(level, manual) {
     const last = level?.kind ? '<b>R</b> — вернуться на трассу' : level ? '<b>R</b> — заново' : '<b>R</b> — поставить на колёса · <b>M</b> — карта · <b>O</b> — двери';
     this.toast(
       isMobile
-        ? '<b>Руль</b> слева, <b>педали</b> справа · <b>D / R</b> — вперёд или назад · <b>P</b> — ручник'
-        : `<b>WASD</b> или <b>стрелки</b> — ехать · <b>пробел</b> — ручник · <b>C</b> — камера · ${last} · <b>мышь</b> — осмотреться`,
+        ? `<b>Руль</b> слева, <b>педали</b> справа · ${manual ? '<b>стрелки</b> — передачи' : '<b>D / R</b> — вперёд или назад'} · <b>P</b> — ручник`
+        : `<b>WASD</b> или <b>стрелки</b> — ехать · ${manual ? '<b>E</b> и <b>Q</b> — передача выше и ниже · ' : ''} <b>пробел</b> — ручник · <b>C</b> — камера · ${last} · <b>мышь</b> — осмотреться`,
       9000,
     );
   }
@@ -155,6 +165,13 @@ export class Hud {
     this.set('speed', this.speedEl, 'text', String(Math.round(car.kmh)));
     this.set('gear', this.gearEl, 'text', car.sim.gearLabel);
     const { rpm } = car.sim.drivetrain;
+    const advice = car.sim.drivetrain.advice(car.sim.speed, car.sim.load || 0);
+    this.set('advice', this.gearEl, 'class', `dash-gear${advice > 0 ? ' up' : advice < 0 ? ' down' : ''}`);
+    if (this.shown.wanted !== advice) {
+      this.shown.wanted = advice;
+      $('btnGearUp').classList.toggle('wanted', advice > 0);
+      $('btnGearDown').classList.toggle('wanted', advice < 0);
+    }
     this.set('rpm', this.rpmEl, 'transform', `scaleX(${Math.min(1, rpm / car.spec.engine.redline).toFixed(2)})`);
     this.set('lever', this.leverEl, 'text', lever ? 'R' : 'D');
     this.radar.draw(dt, sensors, session?.fit, session?.target, car.damage);

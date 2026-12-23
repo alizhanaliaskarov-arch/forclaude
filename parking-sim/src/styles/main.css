@@ -253,6 +253,18 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 .pedal.gas { --base: rgba(28, 96, 58, 0.78); }
 .lever, .hand { width: 82px; height: 48px; font-size: 19px; }
 .lever { color: var(--accent); }
+/* gears by hand: two buttons take the place of D / R */
+.gearpad { display: none; height: 48px; }
+.gearpad svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.manual .lever { display: none; }
+.manual .gearpad { display: grid; place-items: center; }
+.manual .pedal-row.small { gap: 8px; align-self: stretch; }
+.manual .pedal-row.small .pad { flex: 1; width: 0; min-width: 44px; padding: 0; }
+.gearpad.wanted { background: var(--accent); color: var(--asphalt); }
+/* which way to shift, beside the gear in the instruments */
+.dash-gear.up::before, .dash-gear.down::before { content: ''; display: inline-block; margin-right: 6px; border: 6px solid transparent; border-bottom: 9px solid var(--accent); vertical-align: 0.22em; }
+.dash-gear.down::before { border-bottom-color: transparent; border-top: 9px solid var(--accent); border-bottom-width: 0; }
+.dash-gear.up::before { border-top-width: 0; }
 .pad.pressed { transform: scale(0.95); background: rgba(255, 255, 255, 0.32); }
 /* the lit part shows how hard the pedal is pressed; slide the finger to change it */
 .pedal.pressed {

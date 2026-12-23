@@ -55,7 +55,7 @@ export class Game {
     this.sound = new Sound(this.progress.settings.sound);
     this.mode = 'menu'; // 'menu', 'task', 'race' (any contest) or 'free' (around the city)
     this.paused = true;
-    const driving = (fn) => () => !this.paused && fn();
+    const driving = (fn) => (...a) => !this.paused && fn(...a);
     const actions = {
       camera: driving(() => this.nextCamera()),
       reset: driving(() => (this.mode === 'task' ? this.restart() : this.mode === 'race' ? this.rescue() : this.resetCar(true))),
@@ -70,6 +70,7 @@ export class Game {
       main: driving(() => this.care.main()),
       restart: driving(() => this.restart()),
       pause: () => this.togglePause(),
+      gear: driving((dir) => this.shift(dir)),
       lever: driving(() => {
         this.input.touch = true;
         this.input.lever = !this.input.lever;
@@ -211,6 +212,7 @@ export class Game {
     this.parked.sort(new THREE.Vector3(REFLECTION_POINT.x, REFLECTION_POINT.y, REFLECTION_POINT.z));
     // paint, glass and chrome mirror the real car park, not just the sky
     this.car = new Vehicle(this.physics, model, spec, START);
+    this.applyGearbox();
     model.root.visible = false;
     this.applySky();
     model.root.visible = true;
@@ -469,6 +471,7 @@ export class Game {
     old.dispose();
     this.car = new Vehicle(this.physics, model, spec, old.sim.spawn);
     this.car.sim.grip = this.air.grip;
+    this.applyGearbox();
     this.scene.add(model.root);
     this.sensors = new Sensors(this.car);
     this.marker.setCar(spec);
@@ -572,6 +575,7 @@ export class Game {
     this.hud.setContest(this.session);
     this.count = 4;
     this.input.lever = !!event.back;
+    this.startInReverse(event.back);
     this.wasHit = false;
   }
 
@@ -587,6 +591,7 @@ export class Game {
     this.car.sim.place(x - Math.sin(yaw) * back, 0.05, z - Math.cos(yaw) * back, yaw);
     contest.along = undefined;
     this.input.lever = !!this.event.back;
+    this.startInReverse(this.event.back);
     this.car.sync(1);
     this.cameraController.snap();
   }
@@ -726,7 +731,7 @@ export class Game {
     this.cameraController.showcase(null);
     this.paused = false;
     document.body.classList.add('driving');
-    if (this.mode !== 'task' || !this.taught) this.hud.controlsHint(this.level || this.event);
+    if (this.mode !== 'task' || !this.taught) this.hud.controlsHint(this.level || this.event, this.car.sim.manual);
     this.taught = true;
   }
 
@@ -776,7 +781,30 @@ export class Game {
     this.progress.set(key, on);
     if (key === 'sound') this.sound.setOn(on);
     if (key === 'fps') document.body.classList.toggle('show-fps', on);
+    if (key === 'manual') {
+      this.applyGearbox();
+      if (this.mode !== 'menu') this.hud.controlsHint(this.level || this.event, on);
+    }
     this.menu.refreshSwitch(key);
+  }
+
+  /** The gearbox as chosen in the settings: automatic, or gears by hand. */
+  applyGearbox() {
+    const { manual } = this.progress.settings;
+    this.car.sim.manual = manual;
+    this.input.lever = this.car.sim.reverse; // the selector D / R shows what is in
+    document.body.classList.toggle('manual', manual);
+  }
+
+  startInReverse(back) {
+    if (back && this.car.sim.manual) this.car.sim.drivetrain.gear = -1;
+  }
+
+  shift(dir) {
+    if (!this.car.sim.manual) return;
+    const no = this.car.sim.shift(dir);
+    if (!no) this.sound.gear();
+    else if (no !== 'end') this.hud.toast(no === 'fast' ? 'Слишком быстро для этой передачи, сначала притормозите' : 'Сначала остановитесь');
   }
 
   nextCamera() {
@@ -944,7 +972,7 @@ export class Game {
         (h) => {
           if (city.on || city.traffic.cars.length) city.before(h, sim.pose(), this.hiding);
           if (this.event) this.rivals.before(h, sim.pose(), session.state === 'drive', session.s);
-          const input = this.input.read(h, sim.reverse);
+          const input = this.input.read(h, sim.reverse, sim.manual);
           sim.step(h, this.care.washing ? PARKED : session?.state === 'crash' ? WRECKED : session?.state === 'ready' ? { ...PARKED, steer: input.steer } : input);
         },
         (h) => {
