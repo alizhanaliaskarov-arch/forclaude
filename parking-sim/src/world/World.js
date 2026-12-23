@@ -13,6 +13,7 @@ import { TownBuildings, newBatches } from '../city/Buildings.js';
 import { buildTownGround } from '../city/TownGround.js';
 import { Signals, furnish, water } from '../city/TownProps.js';
 import { BLOCK } from '../city/plan.js';
+import { CarWash } from '../city/CarWash.js';
 import { lightTheLamps } from './ambience.js';
 import { Glare } from './Glare.js';
 
@@ -34,7 +35,8 @@ export class World {
     const shop = (this.shop = new Shop(paving, near, props, anisotropy));
     const city = new City(quality, anisotropy, far);
     const lawns = buildTownGround(paving);
-    const town = new TownBuildings(quality, anisotropy, city.facade, (walls, house, colour, batches) => city.blockInto(batches, walls, house, colour));
+    const town = new TownBuildings(quality, anisotropy, city.facade, (walls, house, colour, batches) => city.blockInto(batches, walls, house, colour), matte);
+    this.town = town;
     for (const id of Object.keys(BLOCK)) {
       const batches = newBatches();
       town.block(id, batches);
@@ -62,12 +64,15 @@ export class World {
       greenery.group,
     );
 
+    this.wash = new CarWash(matte, metal);
+    this.group.add(this.wash.group);
+
     this.paving = paving;
     this.glare = new Glare(props.glows);
     this.group.add(this.glare.points);
     lightTheLamps();
 
-    this.solids = [paving, this.lot, props, shop, city, town, greenery].flatMap((p) => p.solids);
+    this.solids = [paving, this.lot, props, shop, city, town, greenery, this.wash].flatMap((p) => p.solids);
     // invisible fence before the hills
     const E = 1200;
     for (const [x, z, w, d] of [[E, 0, 2, 2 * E], [-E, 0, 2, 2 * E], [0, E, 2 * E, 2], [0, -E, 2 * E, 2]]) {

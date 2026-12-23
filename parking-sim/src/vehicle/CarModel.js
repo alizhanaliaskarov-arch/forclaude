@@ -6,6 +6,8 @@ import { Headlights } from './Headlights.js';
 import { Mirrors } from './Mirrors.js';
 import { Wipers } from './Wipers.js';
 import { Bodywork, wearable } from './bodywork.js';
+import { Panels } from './Panels.js';
+import { coat, shadowCoat, soilUniforms } from './coat.js';
 import { carMaterials, contactShadowTexture, dress, projectUV } from './materials.js';
 
 const PLATE_TEXT = 'P 707 RK';
@@ -41,6 +43,12 @@ export class CarModel {
     this.rimMaterials = { ...M, rim: M.rim.clone(), trim: M.trim };
     const steering = scene.getObjectByName('steering_wheel');
     const ud = body.userData;
+    this.panels = new Panels(JSON.parse(ud.panels));
+    this.soil = soilUniforms();
+    const coating = { ...this.panels.uniforms, ...this.soil };
+    for (const [name, m] of Object.entries(M)) coat(m, name, coating);
+    coat(this.rimMaterials.rim, 'wheel', coating);
+    this.shadowMaterial = shadowCoat(this.panels.uniforms);
     this.dims = {
       length: ud.length,
       wheelbase: ud.wheelbase,
@@ -55,6 +63,12 @@ export class CarModel {
     const swap = (o) => {
       o.traverse((m) => {
         if (!m.isMesh) return;
+        const { _panel: panel } = m.geometry.attributes;
+        if (panel) {
+          m.geometry.setAttribute('aPanel', panel);
+          m.geometry.deleteAttribute('_panel');
+          m.customDepthMaterial = this.shadowMaterial;
+        }
         let { name } = m.material;
         if (name.startsWith('mirror_')) {
           mirrorFaces[name.slice(7)] = m;
@@ -78,13 +92,14 @@ export class CarModel {
       body.traverse((m) => m.isMesh && m.userData.surface === name && (found ??= m));
       return found;
     };
-    this.wipers = new Wipers(part('trim'), part('glass'), M.trim);
+    this.wipers = new Wipers(part('trim'), part('glass'), M.trim, this.panels.uniforms);
     M.glass.userData.uniforms = this.wipers.uniforms;
     this.bodywork = new Bodywork(body);
     this.wipers.drops.geometry = part('glass').geometry; // that has just been cut finer
     this.headlights = new Headlights(this.root, part('headlight').geometry, part('taillight').geometry, detail === 'high' ? 1024 : 0);
     this.lit = false;
     this.mirrors = new Mirrors(mirrorFaces, ud, detail === 'low' ? 2 : 1);
+    this.mirrors.eachMaterial((m) => coat(m, 'live', coating));
 
     this.steering = steering;
     this.steeringBase = steering.quaternion.clone();
@@ -123,6 +138,7 @@ export class CarModel {
     // from the driver's seat you see the back of the body panels: a grey lining, shown on demand
     // (a little light of its own stands in for what bounces around the cabin)
     const lining = new THREE.MeshStandardMaterial({ color: 0x83878d, roughness: 1, emissive: 0x24272b, side: THREE.BackSide });
+    coat(lining, 'lining', coating);
     this.liningMaterial = lining;
     this.lining = [];
     const panels = [];
@@ -166,9 +182,59 @@ export class CarModel {
 
   setInteriorView(on) {
     this.interior = on;
-    this.lining.forEach((m) => (m.visible = on));
+    this.showLining();
     this.shadow.visible = !on;
     this.mirrors.setActive(on);
+  }
+
+  /** The back of the body panels can be seen from the seat, and through an open door. */
+  showLining() {
+    const on = !!this.interior || this.panels.ajar;
+    this.lining.forEach((m) => (m.visible = on));
+  }
+
+  /** Every frame: doors on the move. */
+  update(dt) {
+    this.panels.update(dt);
+    this.showLining();
+  }
+
+  /**
+   * The panel under a ray from the camera, open or shut: its name, '' for the rest of the car, or null.
+   * @param raycaster aimed in world space
+   */
+  panelAt(raycaster) {
+    const { ray } = raycaster;
+    const keep = ray.clone();
+    const back = new THREE.Matrix4();
+    let best = null;
+    const look = (matrix, ok) => {
+      ray.copy(keep);
+      if (matrix) {
+        // the ray goes where the panel was before it was moved
+        back.copy(this.root.matrixWorld).multiply(matrix).multiply(this.root.matrixWorld.clone().invert()).invert();
+        ray.applyMatrix4(back);
+      }
+      for (const hit of raycaster.intersectObject(this.own[0], true)) {
+        const panel = hit.object.geometry.attributes.aPanel?.getX(hit.face.a) || 0;
+        if (hit.object.material.side === THREE.BackSide || !ok(panel)) continue;
+        if (!best || hit.distance < best.distance) best = { distance: hit.distance, panel };
+        break;
+      }
+    };
+    this.root.updateMatrixWorld();
+    const open = this.panels.items.filter((p) => p.at > 0);
+    look(null, (id) => !open.some((p) => p.id === id));
+    for (const p of open) look(this.panels.uniforms.uPanels.value[p.id], (id) => id === p.id);
+    ray.copy(keep);
+    return best && (this.panels.items.find((p) => p.id === best.panel)?.name ?? '');
+  }
+
+  /** @param dirt 0..1 all over, or {line, ahead, behind} while the car is being washed @param foam {ahead, behind} */
+  setDirt(dirt, foam = null) {
+    const d = typeof dirt === 'number' ? { line: 99, ahead: dirt, behind: dirt } : dirt;
+    this.soil.uSoil.value.set(d.line, d.ahead, d.behind, 0);
+    this.soil.uFoam.value.set(foam?.ahead || 0, foam?.behind || 0);
   }
 
   /** The dials are only redrawn while somebody can see them. */
@@ -254,7 +320,7 @@ export class CarModel {
     for (const part of this.own) part.traverse((m) => m.isMesh && own.add(m.geometry));
     own.add(this.shadow.geometry);
     own.forEach((g) => g.dispose());
-    for (const m of new Set([...Object.values(this.materials), ...Object.values(this.rimMaterials), this.shadow.material, this.liningMaterial])) m.dispose();
+    for (const m of new Set([...Object.values(this.materials), ...Object.values(this.rimMaterials), this.shadow.material, this.liningMaterial, this.shadowMaterial])) m.dispose();
     this.gauges.texture.dispose();
     this.mirrors.dispose();
     this.wipers.dispose();

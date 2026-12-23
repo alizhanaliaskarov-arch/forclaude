@@ -36,6 +36,11 @@ export class Mirrors {
     this.fill = on ? this.items.length : 0; // draw all of them once, straight away
   }
 
+  /** Calls fn for the materials that show the picture. */
+  eachMaterial(fn) {
+    this.items.forEach((m) => fn(m.live));
+  }
+
   dispose() {
     this.items.forEach((m) => (m.target.dispose(), m.live.dispose()));
   }

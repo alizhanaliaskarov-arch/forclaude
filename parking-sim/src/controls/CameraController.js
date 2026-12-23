@@ -146,6 +146,16 @@ export class CameraController {
     camera.setViewOffset(w, h, below ? 0 : -covered[0] / 2, below ? Math.min(covered[1], h * 0.8) / 2 : 0, w, h);
   }
 
+  /** On a phone the sheet for a standing car covers the middle: the picture moves up a little. */
+  frameAboveSheet(dt) {
+    const { clientWidth: w, clientHeight: h } = this.controls.domElement;
+    const { classList } = document.body;
+    const goal = classList.contains('caring') && classList.contains('touch') && this.view.id !== 'cockpit' ? 0.13 : 0;
+    this.lift = (this.lift || 0) + (goal - (this.lift || 0)) * (1 - Math.exp(-dt * 7));
+    if (this.lift > 0.002) this.camera.setViewOffset(w, h, 0, h * this.lift, w, h);
+    else if (this.camera.view?.enabled) this.camera.clearViewOffset();
+  }
+
   circle(dt) {
     const { show, camera } = this;
     show.turn += dt * 0.07;
@@ -155,7 +165,7 @@ export class CameraController {
       if (show.idle > 2.5) show.yaw += dt * 0.16;
     }
     const portrait = camera.aspect < 0.8 ? (show.around ? 1.2 : 1.45) : 1;
-    const a = show.yaw + (show.around ? 0 : 0.55 * Math.sin(show.turn));
+    const a = show.yaw + (show.around ? 0 : (show.sway ?? 0.55) * Math.sin(show.turn));
     const target = new THREE.Vector3(show.x, 0.7, show.z);
     const flat = Math.cos(show.pitch) * show.distance * portrait;
     camera.position.set(show.x + Math.sin(a) * flat, 0.7 + Math.sin(show.pitch) * show.distance * portrait, show.z + Math.cos(a) * flat);
@@ -183,7 +193,7 @@ export class CameraController {
   update(dt) {
     const { car, camera, view } = this;
     if (this.show || document.body.classList.contains('in-menu')) this.frameBesidePanel();
-    else if (camera.view?.enabled) camera.clearViewOffset();
+    else this.frameAboveSheet(dt);
     if (this.show) {
       this.circle(dt);
       return;

@@ -2,13 +2,15 @@
 // that each can turn around the foot of its arm. The glass learns from `uniforms` what they have wiped.
 import * as THREE from 'three';
 import { shared } from '../world/ambience.js';
+import { PANEL_PARS, PANEL_PLACE } from './coat.js';
 
 const SWEEP = 1.36; // radians
 const PERIOD = 1.45; // seconds there and back
 
 export class Wipers {
   /** @param trim mesh with the wipers in it @param glass mesh of all windows @param material for the blades */
-  constructor(trim, glass, material) {
+  constructor(trim, glass, material, panels) {
+    this.panels = panels; // uniforms: how far the doors are open
     this.phase = 0;
     this.blades = [];
     this.uniforms = {
@@ -46,8 +48,8 @@ export class Wipers {
       side: THREE.BackSide,
       transparent: true,
       depthWrite: false,
-      uniforms: { ...this.uniforms, uRain: shared.uRain, uTime: shared.uTime, tone: this.dropColor },
-      vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      uniforms: { ...this.uniforms, uRain: shared.uRain, uTime: shared.uTime, tone: this.dropColor, ...this.panels },
+      vertexShader: `${PANEL_PARS}\nvarying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * ${PANEL_PLACE}; }`,
       fragmentShader: `
         varying vec3 vAt;
         uniform vec3 tone;

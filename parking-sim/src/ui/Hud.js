@@ -6,6 +6,7 @@ import { streetAt } from '../city/plan.js';
 import { chainOf } from '../race/track.js';
 import { clock } from './Menu.js';
 import { lap } from './races.js';
+import { LOW } from '../game/upkeep.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -43,7 +44,10 @@ export class Hud {
     press('btnMap', actions.map);
     press('btnTrack', actions.reset);
     press('btnLights', actions.lights);
+    press('btnDoors', actions.doors);
     this.lights = $('lights');
+    this.fuelEl = $('fuelFill');
+    this.doorsEl = $('btnDoors');
     this.slideEl = $('slide');
     this.acc = 0;
     this.frames = 0;
@@ -104,13 +108,21 @@ export class Hud {
 
   /** How to drive; shown until the player has got it. */
   controlsHint(level) {
-    const last = level?.kind ? '<b>R</b> — вернуться на трассу' : level ? '<b>R</b> — заново' : '<b>R</b> — поставить на колёса · <b>M</b> — карта';
+    const last = level?.kind ? '<b>R</b> — вернуться на трассу' : level ? '<b>R</b> — заново' : '<b>R</b> — поставить на колёса · <b>M</b> — карта · <b>O</b> — двери';
     this.toast(
       isMobile
         ? '<b>Руль</b> слева, <b>педали</b> справа · <b>D / R</b> — вперёд или назад · <b>P</b> — ручник'
         : `<b>WASD</b> или <b>стрелки</b> — ехать · <b>пробел</b> — ручник · <b>C</b> — камера · ${last} · <b>мышь</b> — осмотреться`,
       9000,
     );
+  }
+
+  /** @param share of the tank @param standing may doors be opened now? @param doors is their scheme on the screen? */
+  setFuel(share, standing, doors) {
+    this.set('fuel', this.fuelEl, 'transform', `scaleX(${share.toFixed(2)})`);
+    this.set('low', $('fuel'), 'class', `dash-fuel free-only${share < LOW ? ' low' : ''}`);
+    this.set('doors', this.doorsEl, 'hidden', !standing);
+    if (this.shown.doorsOn !== doors) this.doorsEl.setAttribute('aria-pressed', (this.shown.doorsOn = doors));
   }
 
   /** The button of the headlights. */

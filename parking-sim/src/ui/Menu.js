@@ -3,6 +3,7 @@ import { CHAPTERS, LEVELS } from '../game/levels.js';
 import { PRECISE } from '../game/Session.js';
 import { TOWING, repairCost, roubles } from '../game/money.js';
 import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, TINTS, carById, power, turningCircle } from '../vehicle/specs.js';
+import { DELIVERY, CAN, PETROL, WASH, clean } from '../game/upkeep.js';
 import { eventCard, eventResult, eventsScreen } from './races.js';
 import { TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
 import { STEPS, UPGRADES, sprint, stopping, tune } from '../vehicle/tuning.js';
@@ -87,10 +88,15 @@ export class Menu {
     });
     // the free part of the garage screen turns the car
     let held = null;
+    let still = null; // where the finger came down: a tap opens a door
     this.root.addEventListener('pointerdown', (e) => {
       if (this.screen !== 'garage' || e.target !== this.root) return;
       held = [e.clientX, e.clientY];
+      still = { at: e.timeStamp, x: e.clientX, y: e.clientY };
       this.root.setPointerCapture?.(e.pointerId);
+    });
+    this.root.addEventListener('pointerup', (e) => {
+      if (held && e.timeStamp - still.at < 400 && Math.hypot(e.clientX - still.x, e.clientY - still.y) < 9) on.tap(e.clientX, e.clientY);
     });
     this.root.addEventListener('pointermove', (e) => {
       if (!held) return;
@@ -198,10 +204,17 @@ export class Menu {
       ${own ? `<div class="tabs">${tab('look', 'Внешний вид')}${tab('tuning', 'Тюнинг')}</div>${this.tab === 'tuning' ? this.tuning(car) : this.wardrobe(id, trial)}` : `<p class="lead">${car.about}</p>${this.offer(car.price, `buycar:${id}`, 'Купить')}`}
       ${own ? `<p class="lead story">${car.about}</p>` : ''}
       <dl class="facts">${fact('Длина', `${comma(car.length, 2)} м`)}${fact('Разворот', `${comma(turningCircle(car))} м`)}${fact('Мощность', `${power(spec)} л. с.`)}${fact('До 100 км/ч', `${comma(sprint(spec))} с`)}${fact('Масса', `${spec.mass} кг`)}${fact('Привод', DRIVE[car.drive])}</dl>
-      <p class="notice" role="status" hidden></p></div>`);
+      <p class="notice" role="status" hidden></p></div><div class="openall"><span>Нажмите на дверь, капот или багажник</span>${button('panels', this.ajar ? 'Закрыть всё' : 'Открыть всё', 'small')}</div>`);
     this.shownTab = this.tab;
     this.root.querySelector('.panel').scrollTop = scroll;
     if (focus) this.root.querySelector(`[data-act="${focus}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** Is something on the car in the garage open? */
+  setAjar(on) {
+    this.ajar = on;
+    const el = this.root.querySelector('[data-act="panels"]');
+    if (el) el.textContent = on ? 'Закрыть всё' : 'Открыть всё';
   }
 
   /** A price with a button, or what is missing and where to earn it. */
@@ -305,13 +318,19 @@ export class Menu {
     return health < 100 ? `<p class="condition${health < 50 ? ' bad' : ''}"><span>Состояние машины</span><b>${health}%</b><i style="--v:${health}%"></i>${repair ? `<span>Ремонт в сервисе или при выходе в меню</span><b>${this.bill(health)}</b>` : ''}</p>` : '';
   }
 
-  /** @param city CityDrive: where to and how far @param draw paints the canvas @param health of the car, percent */
-  map(city, draw, health = 100) {
+  /** Petrol and dirt. @param care {fuel, tank, reach, dirt} */
+  upkeep({ fuel, tank, reach, dirt }) {
+    const words = clean(dirt) ? 'чистая' : dirt < 0.6 ? 'пыльная' : 'грязная';
+    return `<p class="condition"><span>Бензин, хватит на ${comma(reach)} км</span><b>${Math.round(fuel)} из ${tank} л</b><i style="--v:${Math.round((fuel / tank) * 100)}%"></i><span>Машина ${words}</span></p>`;
+  }
+
+  /** @param city CityDrive: where to and how far @param draw paints the canvas @param health of the car, percent @param care see upkeep() */
+  map(city, draw, health, care) {
     const t = this.progress.trips;
     this.show('map', `<div class="panel"><h1>Карта города</h1>
-      <p class="where">${city.place.title}</p><p class="lead">${city.place.about} По улицам ${Math.round(city.route.length / 10) * 10} м.${city.toService || city.session.state === 'done' ? '' : ` Заплатят <b>${roubles(this.progress.tripPay(city.metres, !city.faults))}</b>${city.faults ? ', нарушение уже есть' : ', если без нарушений'}.`}</p>
-      <div class="acts">${button('resume', 'Поехали', 'main')}${button('address', 'Другой адрес')}${health < 100 && !city.toService ? button('service', `В автосервис, ремонт ${this.bill(health)}`, 'wide') : ''}</div>
-      ${this.condition(health)}<p class="lead">Нажмите на карту, чтобы выбрать место самому.</p>
+      <p class="where">${city.place.title}</p><p class="lead">${city.place.about} По улицам ${Math.round(city.route.length / 10) * 10} м.${city.errand || city.session.state === 'done' ? '' : ` Заплатят <b>${roubles(this.progress.tripPay(city.metres, !city.faults))}</b>${city.faults ? ', нарушение уже есть' : ', если без нарушений'}.`}</p>
+      <div class="acts">${button('resume', 'Поехали', 'main')}${button('address', 'Другой адрес')}${city.errand === 'fuel' ? '' : button('errand:fuel', 'На заправку')}${city.errand === 'wash' ? '' : button('errand:wash', `На мойку, ${roubles(WASH)}`)}${health < 100 && city.errand !== 'service' ? button('errand:service', `В автосервис, ремонт ${this.bill(health)}`, 'wide') : ''}</div>
+      ${this.upkeep(care)}${this.condition(health)}<p class="lead">Нажмите на карту, чтобы выбрать место самому.</p>
       ${t.done ? `<p class="lead">Поездок: ${t.done}. Без нарушений подряд: ${t.clean}, лучший результат ${t.best}.</p>` : ''}</div>
       <canvas id="bigmap" role="img" aria-label="Карта города. Нажмите, чтобы выбрать, куда ехать."></canvas>`);
     draw(this.root.querySelector('#bigmap'));
@@ -349,10 +368,10 @@ export class Menu {
     this.screen = 'crash';
   }
 
-  /** @param city true while driving around the city @param health of the car, percent */
-  pause(level, city, health = 100) {
-    this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}${city ? this.condition(health, true) : ''}
-      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${level?.kind ? '' : button('sky', `Погода: ${this.skyName()}`)}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
+  /** @param city true while driving around the city @param health of the car, percent @param care see upkeep() */
+  pause(level, city, health, care) {
+    this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}${city ? this.upkeep(care) + this.condition(health, true) : ''}
+      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && care.low ? button('deliver', `Привезти ${CAN} л бензина: ${roubles(Math.min(this.progress.money, CAN * PETROL + DELIVERY))}`) : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${level?.kind ? '' : button('sky', `Погода: ${this.skyName()}`)}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
     this.screen = 'pause';
   }
 }

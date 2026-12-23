@@ -1,5 +1,5 @@
 // The map of the city: a small one that turns with the car, and a big one to choose a place on.
-import { BLOCK, BUILDINGS, EDGES, ISLANDS, LAWNS, NODES, PARK_PATHS, POND, STREETS, TOWN, HALF, FUEL, blockOutline, notchRect } from '../city/plan.js';
+import { BLOCK, BUILDINGS, EDGES, ISLANDS, LAWNS, NODES, PARK_PATHS, POND, STREETS, TOWN, HALF, FUEL, WASHING, blockOutline, notchRect } from '../city/plan.js';
 import { BLOCKS, LOT, ROAD, SHOP, STREET } from '../world/layout.js';
 
 const EDGE = 40; // metres shown around the ring road
@@ -7,7 +7,7 @@ const W = TOWN.x1 - TOWN.x0 + 2 * EDGE;
 const H = TOWN.z1 - TOWN.z0 + 2 * EDGE;
 const C = { land: '#2b3a2c', block: '#50555a', lawn: '#3f5a3c', street: '#9ea2a5', house: '#c9c3b4', water: '#4f8fae', path: '#8a8f86', yard: '#83878b', route: '#ffc928', me: '#ffffff' };
 const FONT = '"Sofia Sans Condensed", "Arial Narrow", Arial, sans-serif';
-const PLACES = [['Супермаркет', SHOP.x, SHOP.front - SHOP.depth / 2], ['Заправка', FUEL.x - 30, FUEL.z - 12], ['Автосервис', FUEL.x - 42, FUEL.z + 50], ['Офисы', 235, 60], ['Парк', 60, 335], ['Торговый центр', 225, 385]];
+const PLACES = [['Супермаркет', SHOP.x, SHOP.front - SHOP.depth / 2], ['Заправка', FUEL.x - 30, FUEL.z - 12], ['Автосервис', FUEL.x - 62, FUEL.z + 26], ['Автомойка', WASHING.x, WASHING.z + 13], ['Офисы', 235, 60], ['Парк', 60, 335], ['Торговый центр', 225, 385]];
 
 function paint(k) {
   const c = document.createElement('canvas');
@@ -54,6 +54,7 @@ function paint(k) {
     const [w, d] = b.side === 'e' || b.side === 'w' ? [b.d, b.w] : [b.w, b.d];
     box(C.house, b.x - w / 2, b.z - d / 2, b.x + w / 2, b.z + d / 2);
   }
+  box(C.house, WASHING.x - WASHING.l / 2, WASHING.z - WASHING.w / 2, WASHING.x + WASHING.l / 2, WASHING.z + WASHING.w / 2);
   for (const k2 of [FUEL.shop, FUEL.wash]) box(C.house, k2.x - k2.w / 2, k2.z - k2.d / 2, k2.x + k2.w / 2, k2.z + k2.d / 2);
   return c;
 }
@@ -198,7 +199,8 @@ export class CityMap {
         g.restore();
       }
     }
-    for (const [text, x, z] of PLACES) label(text, ...at(x, z), size + 1, 800);
+    const small = w < 460; // too small for the names of three neighbours
+    for (const [text, x, z] of PLACES) if (!small || !/^Авто/.test(text)) label(text, ...at(x, z), size + 1, 800);
     if (target) sign(g, ...at(target.x, target.z), 11);
     g.save();
     g.translate(...at(me.x, me.z));

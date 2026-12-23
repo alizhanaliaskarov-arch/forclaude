@@ -83,6 +83,8 @@ export class Sound {
     this.rain = hiss('highpass', 1700, 0.3);
     this.patter = hiss('bandpass', 620, 0.7); // on the roof
     this.squeal = hiss('bandpass', 1500, 9);
+    this.flow = hiss('bandpass', 380, 2.5); // petrol in the hose
+    this.spray = hiss('highpass', 900, 0.4); // car wash
   }
 
   /** Every frame. @param car null while nobody drives @param rain 0..1, how hard it rains */
@@ -107,6 +109,27 @@ export class Sound {
     to(this.road.g.gain, clamp(v / 40, 0, 1) * 0.35);
     to(this.road.f.frequency, 260 + v * (26 + 60 * rain)); // tyres hiss on a wet road
     to(this.squeal.g.gain, clamp(((sim.slip || 0) - 1.2) / 5, 0, 1) * 0.5);
+  }
+
+  /** Machines around the car. @param flow petrol, 0..1 @param spray water and brushes, 0..1 */
+  works(flow, spray) {
+    if (!this.ctx || !this.on || (!flow && !spray && this.quiet)) return;
+    this.quiet = !flow && !spray;
+    const t = this.ctx.currentTime;
+    this.flow.g.gain.setTargetAtTime(flow * 0.3, t, 0.08);
+    this.spray.g.gain.setTargetAtTime(spray * 0.12, t, 0.2);
+  }
+
+  /** The click of a lock, and the thump of what falls shut. @param size 1 = a door */
+  door(open, size = 1) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    if (open) [1900, 1250].forEach((f, i) => this.note(f, t + i * 0.045, 0.025, 0.05 * size, 'square'));
+    else {
+      this.note(78, t, 0.17, 0.5 * size);
+      this.note(150, t, 0.07, 0.22 * size, 'triangle');
+      this.note(1500, t + 0.01, 0.02, 0.05 * size, 'square');
+    }
   }
 
   note(freq, at, length, volume, type = 'sine') {

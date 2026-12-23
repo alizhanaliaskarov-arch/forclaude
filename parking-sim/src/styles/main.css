@@ -180,6 +180,39 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 }
 .dash-rpm div { height: 100%; transform-origin: left; transform: scaleX(0); background: #fff; border-radius: 3px; }
 
+.dash-fuel { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.dash-fuel svg { flex: none; width: 17px; height: 17px; fill: none; stroke: #cfd2d4; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.dash-fuel i, .care .bar { flex: 1; display: block; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.18); }
+.dash-fuel b, .care .bar i { display: block; height: 100%; transform-origin: left; background: #fff; border-radius: 3px; }
+.dash-fuel.low svg { stroke: var(--accent); }
+.dash-fuel.low b { background: var(--accent); }
+
+/* what can be done with a standing car: a sheet over the instruments */
+.care { position: absolute; left: 50%; bottom: calc(66px + var(--safe-b)); transform: translateX(-50%); width: min(370px, 100% - 28px); padding: 14px 16px 16px; border-radius: 14px; background: var(--asphalt); color: var(--paint); pointer-events: auto; }
+.care p { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.care p b { font: 800 24px/1.05 var(--sign-font); }
+.care p span { font-size: 15px; }
+.care .count { font: 800 28px/1.05 var(--sign-font); font-variant-numeric: tabular-nums; }
+.care .bar { margin-top: 10px; }
+.care .bar i { background: var(--accent); }
+.care-doors { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.care-doors .care-row { flex-direction: column; margin: 0; }
+.care-row { display: flex; gap: 8px; margin-top: 12px; }
+.care .act { flex: 1; font-family: var(--sign-font); text-align: center; padding-inline: 10px; }
+.care .act small { margin-left: 8px; font-size: 1em; font-weight: 600; white-space: nowrap; }
+.care .act:disabled { opacity: 0.55; cursor: default; }
+.care .act:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.scheme { display: block; width: 100%; height: auto; max-height: 120px; }
+/* on a phone the sheet takes the place of the instruments: they say nothing while the car stands */
+.touch.caring .dash, .touch.caring .radar { visibility: hidden; }
+.scheme .body { fill: #565b61; stroke: var(--paint); stroke-width: 2.4; }
+.scheme .window { fill: #1d2126; }
+.scheme .part { fill: #6b7178; stroke: var(--asphalt); stroke-width: 2.4; stroke-linejoin: round; }
+.scheme [aria-pressed='true'] .part { fill: var(--accent); }
+.scheme .touch { fill: transparent; stroke: transparent; stroke-width: 10; }
+.scheme g[role] { cursor: pointer; outline: none; }
+.scheme g[role]:focus-visible .part { stroke: #fff; }
+
 .steer,
 .pedals { display: none; }
 
@@ -467,7 +500,7 @@ body:not(.race-mode) .race-only { display: none; }
 .tint[aria-pressed='true'] { border-color: var(--accent); }
 /* the hour and the weather: the scene behind is the preview, so the panel leaves it uncovered */
 .sky.menu { overflow: hidden; }
-.sky .panel { overflow-y: auto; max-height: 100%; min-height: 0; }
+.sky .panel { justify-content: flex-start; overflow-y: auto; max-height: 100%; min-height: 0; }
 .sky .panel > :first-child { margin-top: auto; }
 .sky .panel > :last-child { margin-bottom: auto; }
 .sky h3 { margin: 16px 0 8px; font: 600 19px/1 var(--sign-font); }
@@ -483,11 +516,16 @@ body:not(.race-mode) .race-only { display: none; }
 .skypic .cloud { fill: #cfd5da; stroke: none; }
 .skypic .drop { stroke: #7fb6ff; }
 .skypic .mist { stroke: #cfd5da; }
-.lamp svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.touch .lamp { position: absolute; right: calc(14px + var(--safe-r)); top: calc(66px + var(--safe-t)); }
+.lamp svg, .doors svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.touch .lamp, .touch .doors { position: absolute; right: calc(14px + var(--safe-r)); top: calc(66px + var(--safe-t)); }
+.touch .doors { right: calc(66px + var(--safe-r)); }
+/* the scene part of the garage */
+.garage .openall { position: absolute; right: calc(20px + var(--safe-r)); bottom: calc(20px + var(--safe-b)); display: grid; justify-items: end; gap: 8px; pointer-events: none; }
+.garage .openall .act { pointer-events: auto; background: var(--asphalt); }
+.garage .openall span { padding: 5px 10px; border-radius: 8px; background: rgba(51, 54, 58, 0.82); font-size: 14px; }
 .touch.race-mode .lamp, .touch .race-mode .lamp { right: calc(134px + var(--safe-r)); }
 .sky .acts { position: sticky; bottom: -1px; padding-top: 8px; background: var(--asphalt); }
-.lamp[aria-pressed='true'] { color: var(--accent); }
+.lamp[aria-pressed='true'], .doors[aria-pressed='true'] { color: var(--accent); }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; border-bottom: 2px solid rgba(242, 240, 232, 0.35); }
 .tab { min-height: 46px; padding: 0; border: 0; border-bottom: 5px solid transparent; margin-bottom: -2px; background: none; color: #cfd2d4; font: 600 20px/1 var(--sign-font); cursor: pointer; }
 .tab[aria-pressed='true'] { border-color: var(--accent); color: var(--paint); }
@@ -552,7 +590,7 @@ body:not(.race-mode) .race-only { display: none; }
 .condition { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; font-size: 16px; }
 .condition i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: linear-gradient(#ffc928, #ffc928) 0 / var(--v) 100% no-repeat rgba(255, 255, 255, 0.16); }
 .condition.bad i { background-image: linear-gradient(#ff5a3c, #ff5a3c); }
-.map .panel { width: auto; min-height: 0; overflow-y: auto; }
+.map .panel { width: auto; min-height: 0; overflow-y: auto; justify-content: flex-start; }
 .map .panel > :first-child { margin-top: auto; }
 .map .panel > :last-child { margin-bottom: auto; }
 .map h1 { font-size: 38px; }
@@ -574,8 +612,12 @@ body:not(.race-mode) .race-only { display: none; }
   .skies.weather { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .skies .tint { font-size: 15px; }
   .touch .hud-right { display: grid; grid-template-columns: auto auto; justify-items: end; }
-  .touch .hud-right > .btn:not(.lamp):not(#btnCamera) { grid-column: 1 / -1; }
+  .touch .hud-right > .btn:not(.lamp):not(#btnCamera):not(.doors):not(#btnRespawn) { grid-column: 1 / -1; }
   .touch .lamp { position: static; }
+  .touch .doors { position: static; order: 1; }
+  .touch #btnRespawn { order: 2; grid-column: 2; }
+  .touch .care { bottom: calc(198px + var(--safe-b)); }
+  .garage .openall { bottom: auto; top: calc(14px + var(--safe-t)); right: calc(14px + var(--safe-r)); }
   .touch .race { top: calc(118px + var(--safe-t)); }
   .home .acts { grid-template-columns: 1fr 1fr; }
   .home .act.main { grid-column: 1 / -1; }
@@ -601,6 +643,9 @@ body:not(.race-mode) .race-only { display: none; }
   .home .acts { grid-template-columns: 1fr 1fr; }
   .home .act.main { grid-column: 1 / -1; }
   .touch .minimap { width: 100px; height: 100px; }
+  .map .acts { grid-template-columns: 1fr 1fr; }
+  .map .act { padding-inline: 12px; }
+  .map .act.wide { grid-column: 1 / -1; }
   .panel { width: min(440px, 56%); padding-top: 12px; padding-bottom: 12px; }
   .garage .panel { width: min(440px, 56%); }
   .menu h1 { font-size: 34px; }
@@ -633,6 +678,9 @@ body:not(.race-mode) .race-only { display: none; }
   .touch .status { top: calc(112px + var(--safe-t)); }
   .touch .radar { left: calc(190px + var(--safe-l)); bottom: calc(18px + var(--safe-b)); width: 84px; height: 112px; }
   .touch .dash { left: calc(50% + 24px); }
+  .touch .care { bottom: calc(14px + var(--safe-b)); width: min(330px, 100% - 392px - var(--safe-l) - var(--safe-r)); padding: 10px 12px 12px; }
+  .care-row { margin-top: 9px; }
+  .scheme { max-height: 104px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .switch i, .switch i::after, .rim.returning, .hint { transition: none; }

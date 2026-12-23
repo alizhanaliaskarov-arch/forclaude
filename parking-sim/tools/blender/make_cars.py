@@ -32,7 +32,7 @@ WANTED = ARGS[1:]
 
 def export(name):
     bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=True, export_extras=True, export_yup=True, use_selection=False)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=True, export_extras=True, export_attributes=True, export_yup=True, use_selection=False)
     for o in bpy.data.objects:
         if o.type == "MESH":
             print("EXPORTED", name, o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), "triangles")

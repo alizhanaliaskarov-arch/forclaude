@@ -4,6 +4,7 @@ import { STEPS, UPGRADES, stock, tune } from '../vehicle/tuning.js';
 import { EVENTS } from '../race/events.js';
 import { FIRST_SKY, TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
 import { NEW_STAR, prizePay, taskPay, tripPay } from './money.js';
+import { NEAT, clean as isClean } from './upkeep.js';
 
 const KEY = 'parking-sim';
 const CHOICE = { paint: PAINTS, rim: RIMS, rimColor: RIM_COLORS, tint: TINTS };
@@ -24,6 +25,7 @@ export class Progress {
     this.money = 0;
     this.owned = new Set(); // ids of what was bought
     this.tuning = Object.fromEntries(CARS.map((c) => [c.id, stock()]));
+    this.state = Object.fromEntries(CARS.map((c) => [c.id, { fuel: c.tank * 0.6, dirt: 0 }])); // litres, 0..1
     this.settings = { sound: true, sensors: true, fps: false };
     this.sky = { ...FIRST_SKY }; // the hour and the weather
     try {
@@ -48,7 +50,10 @@ export class Progress {
         this.money = this.stars * NEW_STAR + this.trips.done * OLD_TRIP;
         for (const [id, stars] of Object.entries(ONCE_FOR_STARS)) if (this.stars >= stars) this.owned.add(id);
       }
-      for (const { id } of CARS) {
+      for (const { id, tank } of CARS) {
+        const { fuel, dirt } = saved.state?.[id] || {};
+        if (fuel >= 0 && fuel <= tank) this.state[id].fuel = fuel;
+        if (dirt >= 0 && dirt <= 1) this.state[id].dirt = dirt;
         for (const u of UPGRADES) {
           const step = saved.tuning?.[id]?.[u.id];
           if (whole(step) && step <= STEPS) this.tuning[id][u.id] = step;
@@ -67,7 +72,7 @@ export class Progress {
 
   save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, events: this.events, trips: this.trips, settings: this.settings, sky: this.sky, car: this.car, looks: this.looks, money: this.money, owned: [...this.owned], tuning: this.tuning }));
+      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, events: this.events, trips: this.trips, settings: this.settings, sky: this.sky, car: this.car, looks: this.looks, money: this.money, owned: [...this.owned], tuning: this.tuning, state: this.state }));
     } catch {
       // see above
     }
@@ -113,9 +118,14 @@ export class Progress {
     return paid;
   }
 
-  /** What a drive would bring now: the hour and the weather count. */
+  /** Petrol and dirt of the chosen car. */
+  get now() {
+    return this.state[this.car];
+  }
+
+  /** What a drive would bring now: the hour, the weather and a clean car count. */
   tripPay(metres, clean) {
-    return tripPay(metres, clean, this.trips.clean, hardship(this.sky));
+    return tripPay(metres, clean, this.trips.clean, hardship(this.sky) + (isClean(this.now.dirt) ? NEAT : 0));
   }
 
   /** A finished drive in the city. @param metres along the streets */

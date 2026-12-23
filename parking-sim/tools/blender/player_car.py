@@ -9,6 +9,9 @@ from carlib import (
     line, loft, new_object, path, smooth,
 )
 
+import panels
+from panels import door_marks, tag
+
 BRAND = "KORVA"
 TO_FRONT = Matrix.Rotation(math.radians(-90), 4, "Z")  # turns lathe's X axis towards the front (-Y)
 TO_Z = Matrix.Rotation(math.radians(-90), 4, "Y")  # ... and towards +Z, for parts placed with stick()
@@ -76,23 +79,7 @@ def cut_lines(sh):
             sh.groove([sh.side(s, z, sgn) for s, z in path(pts)])
     bonnet_line(sh)
     rear_bumper_line(sh, sp["rear_line"])
-    if sp["lid"] == "boot":  # up the back, over the edge, along the rear window
-        rg, tail = station(sh, "rear_glass")[0], station(sh, "trunk")
-        z0, top, k = sp["rear_line"] + 0.008, tail[2] - 0.07, tail[4] / 0.92
-        e = sh.L - 0.23
-        lid = [sh.back(0.60, z) for z, _ in path([(z0, 0), (top, 0)], 0.03)]
-        lid += [sh.aim(0.60 + 0.09 * i / 8, e, tail[2] - 0.065, (0, -math.cos(a), -math.sin(a))) for i, a in enumerate(math.radians(11 * k) for k in range(1, 9))]
-        g = tail[0] + 0.055
-        lid += [sh.top(x * k, s) for x, s in path([(0.695, e - 0.02), (0.70, g + 0.065), (0.66, g), (0.60, g - 0.010), (0, g)])]
-        sh.groove(lid + [mirrored(h) for h in reversed(lid[:-1])])
-    else:  # a tailgate: its sides run through the lamps, its hinge line across the roof
-        rg = station(sh, "rear_glass")
-        x1 = (sp["tail"][0][0][0] + sp["tail"][0][1][0]) / 2 if sp["tail_style"] == "wide" else sp["tail"][0][0][0] - 0.035
-        for sgn in (1, -1):
-            sh.groove([sh.back(sgn * x1, z) for z, _ in path([(sp["rear_line"] + 0.008, 0), (sp["tail"][0][0][1] + 0.01, 0)], 0.04)])
-        w = rg[5] * 0.90
-        if not sp.get("spoiler"):
-            sh.groove([sh.top(x, rg[0] - 0.035) for x, _ in line((-w, 0), (w, 0), 24)])
+    sh.groove(panels.lid_groove(sh))
     # fuel flap on the right rear wing
     fs, fz = sp["flap"]
     ring = [(fs + 0.062 * math.cos(a), fz + 0.062 * math.sin(a)) for a in (2 * math.pi * i / 28 for i in range(28))]
@@ -589,24 +576,41 @@ def cabin(body):
     # doors from the inside; their top closes the gap up to the window
     lower, _ = window_lines(body, ws[0] + 0.04, rg[0] - 0.015)
     door0, door1 = max(ws[0] + 0.10, lower[0][0]), min(rg[0] - 0.06, lower[-1][0])
-    sills = [(s, interp(lower, (s - lower[0][0]) / (lower[-1][0] - lower[0][0]))[1]) for s in (door0 + (door1 - door0) * i / 18 for i in range(19))]
+    marks = door_marks(sp)
+    cuts = sorted({door0, door1, *(s for m in marks for s in m if door0 < s < door1)})
     for sgn in (1, -1):
-        cols = []
-        for s, z in sills:
-            x = abs(body.side(s, z - 0.006)[0].x)
-            z -= C["dz"]
-            cols.append([(sgn * a, body.Y(s), b) for a, b in ((0.808 * kx, 0.880), (0.812 * kx, 0.905), (x - 0.030, z - 0.001), (x - 0.004, z - 0.006))])
-        sh.add(loft("door_top", cols, "interior"))
         X = lambda a, b: tuple(sorted((sgn * a, sgn * b)))
-        rounded("door_card", *X(0.805 * kx, 0.850 * kx), 1.56, min(3.30, rear0 + 0.02), floor + 0.03, 0.905, "interior", 0.02)
-        rounded("door_insert", *X(0.792 * kx, 0.81 * kx), 1.75, 2.78, 0.68, 0.80, "seat", 0.012)
-        rounded("armrest", *X(0.725 * kx, 0.82 * kx), 2.30, 2.86, 0.615, 0.665, "seat", 0.018)
-        rounded("inner_handle", *X(0.776 * kx, 0.796 * kx), 2.16, 2.28, 0.745, 0.765, "chrome", 0.005)
-        for k in range(2 if sgn < 0 else 4):
-            rounded("window_switch", *X(0.748 * kx, 0.772 * kx), 2.36 + 0.034 * k, 2.386 + 0.034 * k, 0.660, 0.671, "trim", 0.003)
-        spk = lathe("speaker", [(0.0, 0.0), (0.004, 0.066), (0.006, 0.070), (0.0, 0.075)], "trim", 32)
-        spk.data.transform(Matrix.Translation((sgn * 0.806 * kx, Y(1.98), 0.42)) @ (Matrix.Rotation(math.pi, 4, "Z") if sgn > 0 else Matrix()))
-        sh.add(spk)
+        for a, b in zip(cuts, cuts[1:]):
+            cols = []
+            for s, _ in line((a, 0), (b, 0), max(2, int((b - a) / 0.09))):
+                z = interp(lower, (s - lower[0][0]) / (lower[-1][0] - lower[0][0]))[1]
+                x = abs(body.side(s, z - 0.006)[0].x)
+                z -= C["dz"]
+                cols.append([(sgn * p, body.Y(s), q) for p, q in ((0.808 * kx, 0.880), (0.812 * kx, 0.905), (x - 0.030, z - 0.001), (x - 0.004, z - 0.006))])
+            k = next((i for i, m in enumerate(marks) if m[0] <= (a + b) / 2 <= m[1]), None)
+            tag(sh.add(loft("door_top", cols, "interior")), None if k is None else ("door_fl", "door_fr", "door_rl", "door_rr")[k * 2 + (sgn < 0)])
+        for i, (a, b) in enumerate(marks):
+            door = ("door_fl", "door_fr", "door_rl", "door_rr")[i * 2 + (sgn < 0)]
+            part = lambda *args: tag(rounded(*args), door)
+            a, b = a - C["ds"] + (0.05 if i == 0 else 0.035), b - C["ds"] - 0.035
+            if i:
+                b = min(b, rear0 - 0.03)
+            m = (a + b) / 2
+            part("door_card", *X(0.805 * kx, 0.850 * kx), a, b, floor + 0.075, 0.905, "interior", 0.02)
+            part("door_insert", *X(0.792 * kx, 0.81 * kx), a + 0.14, b - 0.04, 0.68, 0.80, "seat", 0.012)
+            part("armrest", *X(0.725 * kx, 0.82 * kx), max(m - 0.05, b - 0.56), b - 0.05, 0.615, 0.665, "seat", 0.018)
+            h = a + 0.55 if i == 0 else a + 0.16
+            part("inner_handle", *X(0.776 * kx, 0.796 * kx), h, h + 0.12, 0.745, 0.765, "chrome", 0.005)
+            for k in range(4 if sgn > 0 and i == 0 else 1):
+                w = max(m - 0.05, b - 0.56) + 0.06 + 0.034 * k
+                part("window_switch", *X(0.748 * kx, 0.772 * kx), w, w + 0.026, 0.660, 0.671, "trim", 0.003)
+            spk = lathe("speaker", [(0.0, 0.0), (0.004, 0.066), (0.006, 0.070), (0.0, 0.075)], "trim", 32)
+            spk.data.transform(Matrix.Translation((sgn * 0.806 * kx, Y(a + (0.34 if i == 0 else 0.20)), 0.46)) @ (Matrix.Rotation(math.pi, 4, "Z") if sgn > 0 else Matrix()))
+            tag(sh.add(spk), door)
+        # panelling behind the last door, up to the rear seats
+        last = marks[-1][1] - C["ds"]
+        if last < rear0 - 0.05:
+            rounded("side_panel", *X(0.79 * kx, 0.84 * kx), last - 0.02, rear0 + 0.02, floor + 0.03, 0.905, "interior", 0.02)
     # headliner under the glass roof; the painted roof rails have their own lining in the game
     cols = []
     hw = fw[5] * 0.855
@@ -681,19 +685,24 @@ def build(spec):
         spec["frit"] = [(ws - 0.10, ws + 0.05), (fw - 0.07, fw + 0.06), (rg - 0.06, rg + 0.05), (low - 0.045, low + 0.12)]
     sh = Shell(spec, 3)
     sh.wheel_arches()
-    cut_lines(sh)
     cut_recesses(sh)
+    cut_lines(sh)
     head_lamps(sh)
     tail_lamps(sh)
     front_and_rear(sh)
     sides_and_roof(sh)
-    smooth(sh.body, 40)
+    exterior = len(sh.parts)
+    _, upper = window_lines(sh, station(sh, "windshield")[0] + 0.04, station(sh, "rear_glass")[0] - 0.015)
     zm, ym = cabin(sh)
     steering_wheel(sh)
+    hinges = panels.split(sh, exterior, upper)
+    smooth(sh.body, 40)
+    panels.number([sh.body] + sh.parts)
     C = spec["cabin"]
     body = join([sh.body] + sh.parts, "body")
     for key, name in (("wheelbase", "wheelbase"), ("front_axle", "front_axle"), ("length", "length"), ("track_half", "track"), ("wheel_radius", "wheel_r")):
         body[key] = spec[name]
+    body["panels"] = hinges
     body["gauges"] = list(gauges(sh))
     body["screen"] = list(screen(sh))
     body["plate_f"] = list(spec["plate_f"])

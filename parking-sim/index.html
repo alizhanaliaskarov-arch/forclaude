@@ -22,6 +22,7 @@
           </div>
           <div class="hud-right">
             <button id="btnLights" class="chip btn icon lamp" type="button" title="Фары (L)" aria-label="Фары" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.500 5.500c5 0 8.500 2.500 8.500 6.500s-3.500 6.500-8.500 6.500c-1-1.700-1.500-4-1.500-6.500s.500-4.800 1.500-6.500z" /><path d="M8 7L2.500 8.500M7.500 12H2M8 17l-5.500-1.500" /></svg></button>
+            <button id="btnDoors" class="chip btn icon doors free-only" type="button" title="Двери, капот, багажник (O)" aria-label="Двери, капот, багажник" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.500 20.500V10.500H4.500l0 6.500 3.500 3.500zM4.500 10.500L12 3.500h8.500v7M15.500 14.500h2.500" /></svg></button>
             <button id="btnCamera" class="chip btn" type="button" title="Сменить камеру (C)">Камера</button>
             <button id="btnReset" class="chip btn free-only" type="button" title="Поставить на колёса здесь же (R)">На колёса</button>
             <button id="btnRespawn" class="chip btn free-only" type="button" title="Вернуть машину на старт (T)">На старт</button>
@@ -44,7 +45,10 @@
           <div class="dash-speed"><span id="speed">0</span><small>км/ч</small></div>
           <div id="gear" class="dash-gear">D1</div>
           <div class="dash-rpm"><div id="rpmFill"></div></div>
+          <div id="fuel" class="dash-fuel free-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4.500h9.500V21M2.500 21h12.500M4 11h9.500M13.500 13.500h2.200v4.300a1.700 1.700 0 0 0 3.400 0V9L16 5.500" /></svg><i><b id="fuelFill"></b></i></div>
         </div>
+
+        <div id="care" class="care" hidden></div>
 
         <div id="steer" class="steer" aria-label="Руль">
           <svg class="rim" viewBox="0 0 100 100" aria-hidden="true">

@@ -35,6 +35,7 @@ import { fallen } from '../race/cones.js';
 import { eventById, inRain, layoutOf, setup } from '../race/events.js';
 import { standingsOf } from '../ui/races.js';
 import { Hud } from '../ui/Hud.js';
+import { Care } from './Care.js';
 import { Menu } from '../ui/Menu.js';
 
 const FREE = { number: 0, start: START, cars: [], clear: [] }; // the site without a task
@@ -65,6 +66,8 @@ export class Game {
       }),
       map: driving(() => this.openMap()),
       lights: driving(() => this.switchLights()),
+      doors: driving(() => this.care.toggleSheet()),
+      main: driving(() => this.care.main()),
       restart: driving(() => this.restart()),
       pause: () => this.togglePause(),
       lever: driving(() => {
@@ -90,12 +93,24 @@ export class Game {
         this.newTrip();
         this.openMap();
       },
-      service: () => {
-        this.city.goService(this.car.sim.pose());
+      errand: (kind) => {
+        this.city.goErrand(kind, this.car.sim.pose());
         this.newTrip();
         this.openMap();
       },
       tow: () => this.tow(),
+      deliver: () => {
+        this.togglePause();
+        this.care.deliver();
+      },
+      tap: (x, y) => {
+        this.care.tap(x, y);
+        this.menu.setAjar(this.car.model.panels.anyOpen);
+      },
+      panels: () => {
+        this.care.toggleAll();
+        this.menu.setAjar(this.car.model.panels.anyOpen);
+      },
       sky: () => this.goSky(),
       time: (v) => this.setSky({ time: v }),
       weather: (v) => this.setSky({ weather: v }),
@@ -203,6 +218,7 @@ export class Game {
     this.scene.add(model.root, this.marker.group, this.debris.group);
     this.sensors = new Sensors(this.car);
     this.cameraController = new CameraController(this.camera, this.canvas, this.car, isMobile ? 'high' : 'chase');
+    this.care = new Care(this);
     this.goHome();
   }
 
@@ -224,6 +240,7 @@ export class Game {
     this.input.throttle = this.input.brake = 0;
     this.resetCar(false);
     this.car.repair();
+    this.care.reset();
     this.debris.clear();
     this.settle();
     this.cameraController.snap();
@@ -241,6 +258,7 @@ export class Game {
     this.leave();
     this.setScenery(FREE);
     this.place(LOBBY);
+    this.menu.setAjar(false);
     this.menu.home();
     if (bill !== null) this.menu.notice(`Машину починили. Ремонт: ${roubles(bill)}`);
     this.applyLook(this.car.model, this.lookFor(this.car.spec.id));
@@ -265,6 +283,7 @@ export class Game {
     const foggy = a.weather === 'fog';
     this.world.glare.set(a.lamps * (foggy ? 0.5 : 0.62), foggy ? 5.5 : a.rain ? 3.4 : 2.6, foggy ? 45 : a.rain ? 220 : 900);
     this.world.signals.halos.visible = a.dark;
+    this.world.wash.setNight(Math.max(night, a.dark ? 0.3 : 0));
     this.world.shop.setNight(Math.max(night, a.dark ? 0.3 : 0));
     this.rain.set(a);
     const sight = a.weather === 'fog' ? 95 : 260;
@@ -311,7 +330,7 @@ export class Game {
     if (this.mode === 'menu') {
       this.menu.home();
       this.showLobby();
-    } else this.menu.pause(this.level || this.event, this.mode === 'free', this.car.damage.health);
+    } else this.menu.pause(this.level || this.event, this.mode === 'free', this.car.damage.health, this.careReport);
   }
 
   /** "Another one each time": called when something new begins, not when it is repeated. */
@@ -454,6 +473,8 @@ export class Game {
     this.sensors = new Sensors(this.car);
     this.marker.setCar(spec);
     this.cameraController.setCar(this.car);
+    this.care.reset();
+    this.menu.setAjar(false);
     this.settle();
     this.cameraController.snap();
   }
@@ -483,6 +504,8 @@ export class Game {
   }
 
   leave() {
+    this.care.reset();
+    this.progress.save();
     this.unlockView();
     this.mode = 'menu';
     this.paused = true;
@@ -639,7 +662,13 @@ export class Game {
     this.paused = true;
     this.input.releaseAll();
     this.city.plan(this.car.sim.pose());
-    this.menu.map(this.city, () => this.drawMap(), this.car.damage.health);
+    this.menu.map(this.city, () => this.drawMap(), this.car.damage.health, this.careReport);
+  }
+
+  /** Petrol and dirt, for the menus. */
+  get careReport() {
+    const { fuel, dirt } = this.progress.now;
+    return { fuel, dirt, tank: this.car.spec.tank, reach: this.care.reach, low: this.care.needsDelivery };
   }
 
   drawMap() {
@@ -722,7 +751,8 @@ export class Game {
     } else if (this.session?.state !== 'crash') {
       this.paused = true;
       this.input.releaseAll();
-      this.menu.pause(this.level || this.event, this.mode === 'free', this.car.damage.health);
+      this.progress.save(); // petrol and dirt change all the time
+      this.menu.pause(this.level || this.event, this.mode === 'free', this.car.damage.health, this.careReport);
     }
   }
 
@@ -762,6 +792,7 @@ export class Game {
     if (impact) this.crumple(impact);
     if (this.mode === 'free') {
       const pose = sim.pose();
+      this.care.step(h);
       if (hit && !this.wasHit && this.speedBefore > 0.6) {
         this.bang(this.speedBefore);
         this.city.faults++;
@@ -839,11 +870,12 @@ export class Game {
     if (this.mode !== 'free') return;
     this.input.releaseAll();
     this.input.lever = false;
+    this.care.reset();
     this.car.sim.place(SERVICE.x, 0.02, SERVICE.z, SERVICE.yaw + Math.PI); // nose towards the street
     this.debris.clear();
     this.car.sync(1);
     this.cameraController.snap();
-    if (this.city.toService) this.city.goAnywhere(this.car.sim.pose());
+    if (this.city.errand === 'service') this.city.goAnywhere(this.car.sim.pose());
     else this.city.carried(this.car.sim.pose());
     this.newTrip();
     this.menu.hide();
@@ -852,9 +884,9 @@ export class Game {
   }
 
   arrive() {
-    if (this.city.toService) {
-      if (this.car.damage.loss > 0) this.repair();
-      return;
+    if (this.city.errand) {
+      if (this.city.errand === 'service' && this.car.damage.loss > 0) this.repair();
+      return; // petrol and the wash are offered by the sheet
     }
     const clean = !this.city.faults;
     const pay = roubles(this.progress.arrive(clean, this.city.metres));
@@ -879,6 +911,7 @@ export class Game {
   resetCar(inPlace) {
     if (!this.car) return;
     this.car.reset(inPlace);
+    this.care.endFilling();
     this.input.lever = false;
     this.cameraController.snap();
   }
@@ -912,7 +945,7 @@ export class Game {
           if (city.on || city.traffic.cars.length) city.before(h, sim.pose(), this.hiding);
           if (this.event) this.rivals.before(h, sim.pose(), session.state === 'drive', session.s);
           const input = this.input.read(h, sim.reverse);
-          sim.step(h, session?.state === 'crash' ? WRECKED : session?.state === 'ready' ? { ...PARKED, steer: input.steer } : input);
+          sim.step(h, this.care.washing ? PARKED : session?.state === 'crash' ? WRECKED : session?.state === 'ready' ? { ...PARKED, steer: input.steer } : input);
         },
         (h) => {
           sim.afterStep();
@@ -935,6 +968,7 @@ export class Game {
     const { show } = this.cameraController;
     this.lighting.followShadow(show ? this._focus.set(show.x, 0, show.z) : this.car.position);
     this.world.greenery.update(this.camera.position);
+    this.world.town.update(this.camera.position);
     const moving = this.rivals.cars.length ? this.rivals.cars : city.traffic.cars;
     if (moving.length) city.cars.update(this.paused ? 0 : dt, moving, this.alpha ?? 1, this.camera.position);
     if (!city.traffic.cars.length) city.traffic.time += dt; // the lights go on without traffic
@@ -943,6 +977,8 @@ export class Game {
     shared.uTime.value = (shared.uTime.value + dt) % 3600;
     this.sky.sky.material.uniforms.drift.value += dt * 0.00018;
     this.rain.update(dt, this.camera, this.car);
+    this.care.frame(dt);
+    this.car.model.update(dt);
     this.car.model.wipers.update(dt, this.air.rain > 0 && this.mode !== 'menu');
     this.car.model.wipers.drops.visible = this.air.rain > 0 && this.cameraController.view.id === 'cockpit';
     this.world.glare.material.uniforms.pixels.value = this.canvas.height / 2;
@@ -986,6 +1022,7 @@ export class Game {
       sky: { ...this.progress.sky, lights: this.beams, grip: this.car.sim.grip },
       money: this.progress.money,
       health: this.car.damage.health,
+      care: { ...this.progress.now, open: this.car.model.panels.names.filter((n) => this.car.model.panels.isOpen(n)), sheet: this.care.sheet.kind, filling: !!this.care.filling, washing: !!this.care.washing },
       mode: this.mode,
       trip: this.city.on ? { to: this.city.place.title, left: this.city.guide(this.car.sim.pose()).d, faults: this.city.faults, cars: this.city.traffic.cars.length } : null,
       contest: this.event && { id: this.event.id, state: this.session.state, wait: this.session.wait, gate: this.session.gate, lap: this.session.lap, time: this.session.total, place: this.session.place, points: this.session.points, rivals: this.rivals.cars.map((c) => [c.x, c.z, c.v]) },

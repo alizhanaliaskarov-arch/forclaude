@@ -3,6 +3,7 @@
 import { Drivetrain } from './Drivetrain.js';
 
 const G = 9.81;
+const CRAWL = 5; // m/s with an empty tank
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 function rotate(q, v) {
@@ -79,6 +80,7 @@ export class VehiclePhysics {
     this.power = 1; // less than 1 with a damaged engine
     this.grip = 1; // less than 1 on a wet road
     this.pull = 0; // steering that is bent by this angle
+    this.dry = false; // no petrol: the last drops are enough to crawl
     this.reset();
   }
 
@@ -156,6 +158,7 @@ export class VehiclePhysics {
     } else if (input.reverse !== undefined && input.reverse !== this.reverse && abs < 1.2) {
       this.reverse = input.reverse;
     }
+    if (this.dry) throttle *= abs < CRAWL ? 0.45 : 0;
     this.braking = brake > 0.02;
     this.load = this.braking ? 0 : throttle;
 

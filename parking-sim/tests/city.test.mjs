@@ -1,6 +1,6 @@
 // The city with the real physics: nothing stands in the way of the traffic, every address can be
 // reached, cars that are hit give way and drive on, and the player's car gets there on its wheels.
-import { BOX, NODES, SERVICE, SPOTS } from '../src/city/plan.js';
+import { BOX, NODES, SERVICE, SPOTS, WASHING, WASH_SPOT } from '../src/city/plan.js';
 import { buildNetwork } from '../src/city/network.js';
 import { Traffic } from '../src/city/Traffic.js';
 import { TrafficBodies } from '../src/city/TrafficBodies.js';
@@ -44,6 +44,13 @@ const START = { x: -2.5, z: 118, yaw: 0 };
   const blocked = open.filter((s) => !free(s, 1, 2.4));
   check('every free place is really free', !blocked.length, blocked.length ? blocked.slice(0, 5).map((s) => `${s.kind} ${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(' ') : `${open.length} of ${SPOTS.length}`);
   check('the workshop can be reached', free(SERVICE, 1.2, 3) && free({ ...SERVICE, x: SERVICE.x + 6 }, 1.2, 3) && /Автосервис/.test(describe(SERVICE).title));
+  const lane = [[-150, 112], [-160, 112], [-168, 112], [-179, 112], [-187, 112]].map(([x, z]) => ({ x, z, yaw: -Math.PI / 2 }));
+  const out = [[-193, 118, 0], [-193, 124, 0], [-187, 129.5, Math.PI / 2], [-172, 129.5, Math.PI / 2], [-158, 129.5, Math.PI / 2]].map(([x, z, yaw]) => ({ x, z, yaw }));
+  const stuck = [...lane, ...out].filter((p) => !free(p, 1.05, 2.5));
+  check('one can drive through the car wash and back to the street', !stuck.length, stuck.map((p) => `${p.x},${p.z}`).join(' '));
+  check('the walls of the car wash are solid', !free({ x: WASHING.x, z: WASHING.z + WASHING.w / 2 + 0.1, yaw: 0 }, 0.1, 0.1) && /Автомойка/.test(describe(WASH_SPOT).title));
+  const wrongPump = SPOTS.filter((s) => s.kind === 'pump' && (s.pump.x - s.x) * -Math.cos(s.yaw) < 0);
+  check('at the pumps the fuel door looks at the pump', !wrongPump.length, wrongPump.length);
   const tight = CARS.filter((c) => c.outline.some(([z, w]) => w * 2 > 2.4 || Math.abs(z) * 2 > 5.2));
   check('every car fits into every place', !tight.length, tight.map((c) => c.id).join());
   const names = open.map(describe);

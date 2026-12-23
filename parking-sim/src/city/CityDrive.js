@@ -1,7 +1,7 @@
 // Driving around the city: the traffic, the cars by the kerb, the trips from address to address and
 // what counts as clean driving.
 import { Session } from '../game/Session.js';
-import { SERVICE } from './plan.js';
+import { SERVICE, WASH_SPOT } from './plan.js';
 import { Traffic } from './Traffic.js';
 import { TrafficBodies } from './TrafficBodies.js';
 import { TrafficCars, trafficTypes } from './TrafficCars.js';
@@ -53,6 +53,7 @@ export class CityDrive {
   /** The next address. */
   goTo(spot, pose) {
     this.spot = spot;
+    this.errand = null;
     this.place = describe(spot);
     this.session = new Session({ mode: 'any', par: Infinity }, spot, this.spec);
     this.faults = 0;
@@ -73,15 +74,25 @@ export class CityDrive {
   }
 
   goNear(x, z, pose) {
+    for (const [kind, p, r] of [['wash', WASH_SPOT, 11], ['service', SERVICE, 9]]) if (Math.hypot(x - p.x, z - p.z) < r) return this.goErrand(kind, pose);
     this.goTo(nearestSpot(this.free, x, z), pose);
   }
 
-  goService(pose) {
-    this.goTo(SERVICE, pose);
+  /** An errand is a place the player drives to for the car's sake; nobody pays for the way. @param kind 'service', 'wash' or 'fuel' */
+  goErrand(kind, pose) {
+    const pumps = () => this.free.filter((s) => s.kind === 'pump').reduce((a, b) => (Math.hypot(b.x - pose.x, b.z - pose.z) < Math.hypot(a.x - pose.x, a.z - pose.z) ? b : a));
+    this.goTo({ service: SERVICE, wash: WASH_SPOT }[kind] || pumps(), pose);
+    this.errand = kind;
   }
 
-  get toService() {
-    return this.spot === SERVICE;
+  /** The pump the car stands at, or null. */
+  atPump(pose) {
+    if (Math.abs(pose.speed) > 0.15) return null;
+    return this.free.find((s) => s.kind === 'pump' && Math.abs(s.x - pose.x) < 1.1 && Math.abs(s.z - pose.z) < 2.2 && Math.abs(Math.cos(pose.yaw)) > 0.93) || null;
+  }
+
+  atWash(pose) {
+    return Math.abs(pose.speed) < 0.15 && Math.abs(pose.x - WASH_SPOT.x) < 1.3 && Math.abs(pose.z - WASH_SPOT.z) < 0.9 && Math.abs(Math.sin(pose.yaw)) > 0.97;
   }
 
   /** Does the car stand in front of the workshop? */
@@ -113,7 +124,8 @@ export class CityDrive {
     const red = this.lights.update(pose, this.traffic.time);
     if (red) this.faults++;
     if (this.session.state === 'done') {
-      this.wait += dt;
+      // after an errand the next address waits until the car has left the place
+      if (!this.errand || Math.hypot(pose.x - this.spot.x, pose.z - this.spot.z) > 9) this.wait += dt;
       if (this.wait < PAUSE) return red ? 'red' : null;
       this.goAnywhere(pose);
       return 'next';

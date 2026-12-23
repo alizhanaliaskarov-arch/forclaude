@@ -3,6 +3,9 @@ const deg = Math.PI / 180;
 
 export const SEDAN = {
   id: 'sedan',
+  tank: 50, // litres
+  range: 13, // kilometres with a full tank, scaled to a small town
+  flap: [4.3, 0.8], // fuel door on the right: metres behind the front bumper, height
   name: 'Седан',
   about: 'Спокойный и послушный. На нём проще всего учиться.',
   price: 0, // roubles
@@ -67,6 +70,9 @@ function car({ engine, suspension, brakes, gearbox, steer, ...rest }) {
 
 export const HATCH = car({
   id: 'hatch',
+  tank: 45, // litres
+  range: 14, // kilometres with a full tank, scaled to a small town
+  flap: [3.72, 0.83], // fuel door on the right: metres behind the front bumper, height
   name: 'Хэтчбек',
   about: 'Короче седана на полметра и разворачивается на пятачке.',
   price: 0,
@@ -91,6 +97,9 @@ export const HATCH = car({
 
 export const SUV = car({
   id: 'suv',
+  tank: 60, // litres
+  range: 11, // kilometres with a full tank, scaled to a small town
+  flap: [4.12, 0.94], // fuel door on the right: metres behind the front bumper, height
   name: 'Внедорожник',
   about: 'Тяжёлый и высокий, сильнее кренится. Тянет всеми четырьмя колёсами.',
   price: 15000,
@@ -117,6 +126,9 @@ export const SUV = car({
 
 export const COUPE = car({
   id: 'coupe',
+  tank: 55, // litres
+  range: 9.5, // kilometres with a full tank, scaled to a small town
+  flap: [4.05, 0.79], // fuel door on the right: metres behind the front bumper, height
   name: 'Купе',
   about: 'Низкое и очень резвое. Разгоняется быстрее всех, поэтому с газом осторожнее.',
   price: 45000,
@@ -142,6 +154,9 @@ export const COUPE = car({
 
 export const VAN = car({
   id: 'van',
+  tank: 60, // litres
+  range: 11.5, // kilometres with a full tank, scaled to a small town
+  flap: [4.45, 0.83], // fuel door on the right: metres behind the front bumper, height
   name: 'Минивэн',
   about: 'Самый длинный. Зато колёса выворачиваются сильнее, чем у остальных.',
   price: 25000,

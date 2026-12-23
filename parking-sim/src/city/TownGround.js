@@ -5,7 +5,7 @@ import { flatShape, roundedRect } from '../world/geometry.js';
 import { streetUV } from '../world/groundMaps.js';
 import { KERB, pathsOf } from '../world/layout.js';
 import {
-  BAY, BLOCK, BOX, BUILDINGS, CORNER, DIR, EDGES, FUEL, HALF, ISLANDS, LANE, LAWNS, LAWN_Y, NODES, PARK_PATHS, PAVEMENT, POND, SPOTS, STOP_LINE, TOWN, ZEBRA,
+  BAY, BLOCK, BOX, BUILDINGS, CORNER, DIR, EDGES, FUEL, HALF, ISLANDS, LANE, LAWNS, LAWN_Y, NODES, PARK_PATHS, PAVEMENT, POND, SPOTS, STOP_LINE, TOWN, WASHING, ZEBRA,
   blockOutline, cornerPlates, cutRect, notchRect, outerKerb, townAsphalt,
 } from './plan.js';
 
@@ -190,6 +190,12 @@ function markings(p) {
   for (const q of FUEL.pumps) {
     for (const s of [-1, 1]) for (const k of [-1.25, 1.25]) p.bar('yellow', q.x + s * 2.15 + k, q.z, 0.1, 5.6);
   }
-  const wash = FUEL.wash;
-  p.bar('yellow', wash.x + wash.w / 2 + 3, wash.z, 5, 0.1);
+  const shop = FUEL.wash;
+  p.bar('yellow', shop.x + shop.w / 2 + 3, shop.z, 5, 0.1);
+  // the way through the car wash: in from the street, round at the back, out by the second gate
+  const { x, z, l } = WASHING;
+  for (const at of [x + l / 2 + 9, x + l / 2 + 3.5]) p.shape('white', ARROW, at, z, -Math.PI / 2);
+  p.shape('white', ARROW, x - l / 2 - 8, z + 8, Math.PI);
+  p.shape('white', ARROW, x + 4, z + 15.5, Math.PI / 2);
+  for (const s of [-1, 1]) p.bar('yellow', x + l / 2 + 4, z + s * 1.7, 7, 0.1);
 }

@@ -3,9 +3,10 @@
 3D parking simulator on **Three.js + Vite**, with **Rapier** for the physics.
 Done so far: stage 1 (the scene), stage 2 (a car with real physics, in a detailed car park),
 stage 3 (30 parking tasks, crashes, stars, parking sensors, sound, menus), stage 4 (a garage with five cars),
-stage 5 (a city with traffic, trips from address to address and a map)
+stage 5 (a city with traffic, trips from address to address and a map),
 stage 6 (damage: dents, scuffs, broken lamps, a weaker engine, and a workshop),
-stage 7 (money and tuning) and stage 8 (driving trials and races).
+stage 7 (money and tuning), stage 8 (driving trials and races), stage 9 (night and weather)
+and stage 10 (petrol, a car wash, doors, bonnet and boot that open).
 
 ## Run
 
@@ -39,6 +40,8 @@ Add `?q=low` or `?q=high` to the address to force a quality preset. By default p
 | Pause | Esc | the pause button |
 | City: back on the wheels, back to the start | R, T | «На колёса», «На старт» |
 | Headlights | L | the lamp button |
+| City: doors, bonnet, boot | O, or click the part of the car | the door button, or tap the car |
+| City: fill up, wash | F | the button on the sheet |
 | City map | M | tap the small map |
 | Look around, zoom | drag, wheel | one finger, pinch |
 
@@ -66,6 +69,11 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - «Погода» sets the hour (day, sunset, night) and the weather (clear, cloudy, rain, fog), from the start screen or from the pause;
   it can also change before every drive. In the rain tyres and brakes hold 14% less, contests against the clock allow 8% more time.
   Trips in the dark, in rain or fog pay up to 20% more.
+- Petrol is used in the city only. Stop at a pump and fill up; ten litres are there even without money. With an empty tank the car
+  crawls on, and ten litres can be delivered. Driving makes the car dirty, rain and grass more so. The car wash next to the
+  workshop cleans it for 300 ₽, and a clean car earns 10% more on trips. Tasks and contests need no petrol.
+- Doors, bonnet and boot open in the garage and in the city while the car stands. A door opens only as far as there is room.
+  They shut when the car drives off.
 - Progress, the chosen car and settings are kept in the browser's localStorage under `parking-sim`.
 
 ## What is in it
@@ -89,6 +97,9 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - **Damage.** Place, direction and force of a crash come from the physics. All parts of the body follow one smooth field, so
   lamps, glass and bumpers stay together. Scratches, cracks and broken lamps are drawn by the shaders. Parked and driving cars
   get dents, too.
+- **What opens.** The parts are cut out of the body in Blender, with seams, linings, an engine bay and a boot behind them. Every vertex
+  carries the number of its part, and the shader turns it, so an open car costs no more draw calls than a shut one.
+- **Dirt and car wash.** Dust, foam and water are painted by the shaders in front of and behind the brushes of a moving gantry.
 - **Physics.** Sprung suspension on every wheel, torque curve and automatic gearbox, reverse, handbrake, tyre slip.
   Kerbs, wheel stops, posts, trees, walls and parked cars are solid.
 - **Car park.** 231 cells in seven rows (228 of them stalls) with one-way aisles, numbers, worn paint, accessible bays, islands,
@@ -105,21 +116,25 @@ All textures are generated in code, so the project ships no image files. The car
 index.html, vite.config.js    page with the HUD markup; dev server and build settings
 src/main.js                   entry: WebGL check, starts the game
 src/core/Game.js              renderer, scene, loading, main loop
+src/core/Care.js              petrol, washing and opening parts: joins rules, car, scenery and buttons
 src/core/Quality.js           device detection, quality presets, adaptive resolution
 src/controls/                 DriveInput (keys, wheel, pedals), CameraController (five cameras)
 src/game/levels.js            the tasks: place, start, cars, cones, gates, star time. Add a task here
 src/game/money.js             what tasks and trips pay, what repairs cost
+src/game/upkeep.js            what petrol and washing cost, how fast a car gets dirty; no rendering
 src/game/                     Session (rules), Progress (saved results, wallet, purchases), Marker (what glows), Obstacles (cones, barriers)
 src/city/plan.js              the city as plain numbers: streets, blocks, buildings, places to park, trees, lamps
 src/city/                     network (lanes, lights), Traffic (who drives how), TrafficBodies (physics), TrafficCars (looks),
-                              CityDrive (trips and faults), places, route, TownGround, Buildings, TownProps
+                              CityDrive (trips and faults), places, route, TownGround, Buildings, TownProps,
+                              CarWash (building and gantry), Hose (from the pump to the car)
 src/race/events.js            the ten contests: courses, medals, prizes, rivals. Add one here
 src/race/                     track (racing line), Pilot (drives along it), Rivals, Contest (rules), Course, boards, cones
 src/audio/Sound.js            engine, tyres, sensors, crash; all synthesised
-src/ui/                       Hud (instruments), Menu (all screens), races (screens of the contests), Radar (parking sensors picture), CityMap
+src/ui/                       Hud (instruments), Menu (all screens), races (screens of the contests), Radar (parking sensors picture), CityMap,
+                              CareSheet (what can be done with a standing car)
 src/physics/PhysicsWorld.js   Rapier world built from the scenery's list of solids; fixed 60 Hz steps
 src/vehicle/                  VehiclePhysics + Drivetrain (simulation), CarModel + materials (looks),
-                              Damage (what a crash does, no rendering), bodywork (shows it), Debris (bits, smoke),
+                              Damage (what a crash does, no rendering), bodywork (shows it), Panels (what opens), coat (shader parts for panels, dirt, foam), Debris (bits, smoke),
                               Instruments, Mirrors, Headlights, Wipers, Sensors, Vehicle (joins both), tuning (upgrades), specs (all numbers of the cars,
                               colours, rims, tints and their prices)
 src/world/layout.js           the plan: stalls, aisles, roads, kerbs, buildings. Plain numbers, no rendering
@@ -132,7 +147,7 @@ src/world/World.js            builds everything below from the plan
   ambience, Glare               light of street lamps and windows, shared by all materials
   WetGround, Rain               wet road with its mirror image, drops and splashes
   geometry, textures, groundMaps  shared helpers
-tools/blender/                make_cars.py: generates public/models/*.glb. car_specs (numbers), player_car, wheels, parked_cars, carlib
+tools/blender/                make_cars.py: generates public/models/*.glb. car_specs (numbers), player_car, panels (doors, bonnet, boot), wheels, parked_cars, carlib
 tools/outline.mjs             measures a model's outline for src/vehicle/specs.js
 tools/model-viewer.html       looks at one model, open /tools/model-viewer.html while the dev server runs
 tools/pack-preview.mjs        used by npm run pack
@@ -142,6 +157,7 @@ tests/traffic.test.mjs        ten minutes of traffic: no touch, no red light, no
 tests/city.test.mjs           free lanes and places, routes, drives through the traffic, accidents, trips
 tests/race.test.mjs           every contest is driven with several cars; rules, medals, prizes
 tests/tuning.test.mjs         each step of tuning is felt, the garage's figures are true, no car tips over
+tests/upkeep.test.mjs         petrol, dirt, the wash, saves, and doors beside a wall
 tests/damage.test.mjs         crashes: where the dents are, how bad, what gets worse, repairs
 tests/levels.test.mjs         finds a way for every task (autopilot.mjs) and drives it with the real physics
 ```

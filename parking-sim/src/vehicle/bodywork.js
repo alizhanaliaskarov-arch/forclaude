@@ -87,6 +87,19 @@ export function wearable(materials) {
   }
 }
 
+/** The same shape in smaller faces. The modifier drops attributes it does not know, so the panels travel as a colour. */
+function finer(geometry) {
+  const panel = geometry.attributes.aPanel;
+  if (panel) geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: panel.count * 3 }, (_, i) => (i % 3 ? 0 : panel.getX(i / 3))), 3));
+  const g = new TessellateModifier(0.14, 6).modify(geometry);
+  if (panel) {
+    const { color } = g.attributes;
+    g.setAttribute('aPanel', new THREE.BufferAttribute(Float32Array.from({ length: color.count }, (_, i) => Math.round(color.getX(i))), 1));
+    g.deleteAttribute('color');
+  }
+  return g;
+}
+
 /** The bodywork of one car, as it was made and as it is now. */
 export class Bodywork {
   constructor(body) {
@@ -101,7 +114,7 @@ export class Bodywork {
   prepare() {
     for (const p of this.parts) {
       // door cards, armrests and number plates are a few big faces: they need points that can follow the dent
-      if (COARSE.has(p.mesh.userData.surface)) p.geometry = p.mesh.geometry = new TessellateModifier(0.14, 6).modify(p.mesh.geometry);
+      if (COARSE.has(p.mesh.userData.surface)) p.geometry = p.mesh.geometry = finer(p.mesh.geometry);
       const g = p.geometry;
       const n = g.attributes.position.count;
       const plain = (name) => {

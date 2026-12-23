@@ -234,7 +234,7 @@ PLAYER_VAN = dict(
         [(3.605, 0.965), (4.42, 0.965)],  # rail of the sliding door
         [(0.500, 0.640), (0.17, 0.640)],
     ],
-    rear_line=0.620, lid="gate", flap=(4.45, 0.830), spoiler=0.10,
+    sliding=True, rear_line=0.620, lid="gate", flap=(4.45, 0.830), spoiler=0.10,
     handles=(2.385, 2.830), handle_z=0.960, mirror=(1.46, 1.195),
     brand_z=0.920, badge=("V 2.0", 0.44, 0.860),
     reflector=(0.55, 0.78, 0.500), rear_sensors=0.560,

@@ -91,7 +91,7 @@ const yard = (side, from, to, depth, kind) => ({ side, from, to, depth, chamfer:
 export const BLOCK = {
   W1: { x0: -295, z0: -175, x1: -155, z1: -15, kind: 'houses', notches: [bay('e', -95, 3), bay('s', -225, 3)] },
   E1: { x0: 155, z0: -175, x1: 295, z1: -15, kind: 'houses', notches: [bay('w', -95, 3), bay('s', 225, 3)] },
-  W2: { x0: -295, z0: -5, x1: -155, z1: 156, kind: 'fuel', notches: [yard('e', 42, 98, 30, 'fuel'), bay('n', -225, 4), bay('s', -225, 4)] },
+  W2: { x0: -295, z0: -5, x1: -155, z1: 156, kind: 'fuel', notches: [yard('e', 42, 98, 30, 'fuel'), yard('e', 106, 134, 45, 'wash'), bay('n', -225, 4), bay('s', -225, 4)] },
   E2: { x0: 155, z0: -5, x1: 295, z1: 156, kind: 'offices', notches: [yard('w', 34, 102, 23.4, 'stalls'), bay('e', 75, 5), bay('s', 225, 4)] },
   S1: { x0: -145, z0: 166, x1: 145, z1: 295, kind: 'court', notches: [bay('s', -80, 5), bay('s', 75, 5), bay('w', 230, 4), bay('e', 230, 4)] },
   W3: { x0: -295, z0: 166, x1: -155, z1: 295, kind: 'flats', notches: [bay('n', -225, 4), bay('e', 230, 4), bay('s', -225, 5)] },
@@ -212,14 +212,18 @@ for (const b of Object.values(BLOCK)) {
     }
   }
 }
-/** Pumps of the filling station; cars stand beside them, facing north or south. */
+/** Pumps of the filling station; cars stand beside them with the fuel door towards the pump. */
 export const FUEL = { x: -170, z: 70, pumps: [], canopy: [16, 34], shop: { x: -193, z: 70, w: 11, d: 26 }, wash: { x: -193, z: 98.5, w: 11, d: 14 } };
 for (const x of [-174.5, -165.5]) for (const z of [61, 79]) FUEL.pumps.push({ x, z });
 FUEL.pumps.forEach((p) => {
-  for (const s of [-1, 1]) SPOTS.push({ x: p.x + s * 2.15, z: p.z, yaw: s > 0 ? NORTH : SOUTH, w: 2.6, l: 6, block: 'W2', side: 'e', kind: 'pump' });
+  for (const s of [-1, 1]) SPOTS.push({ x: p.x + s * 2.15, z: p.z, yaw: s > 0 ? SOUTH : NORTH, w: 2.6, l: 6, block: 'W2', side: 'e', kind: 'pump', pump: p });
 });
 /** In front of the workshop next to the pumps: cars that stop here are repaired. */
 export const SERVICE = { x: -181.6, z: 94.3, yaw: WEST, w: 3, l: 6, block: 'W2', side: 'e', kind: 'service' };
+
+/** The car wash: a bay open at both ends, along x; one drives in from the street and out at the back. */
+export const WASHING = { x: -179, z: 112, l: 12, w: 5.2, h: 3.3 };
+export const WASH_SPOT = { x: WASHING.x, z: WASHING.z, yaw: WEST, w: 3.4, l: 7, block: 'W2', side: 'e', kind: 'wash' };
 
 // ---------------------------------------------------------------- buildings
 /**

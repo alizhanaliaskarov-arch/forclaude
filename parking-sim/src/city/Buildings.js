@@ -174,7 +174,8 @@ function triangle(w, h) {
 
 export class TownBuildings {
   /** @param flats (walls, building, colour) builds a house with flats into the current batches */
-  constructor(quality, anisotropy, facade, flats) {
+  constructor(quality, anisotropy, facade, flats, matte) {
+    this.matte = matte;
     this.group = new THREE.Group();
     this.group.name = 'town';
     this.solids = [];
@@ -456,22 +457,34 @@ export class TownBuildings {
     for (const [a, b] of [[-30, -8], [-14, 6], [8, -12], [28, 4], [36, -16]]) box('metal', 0x9aa0a6, a, H, b, 4, 1.8, 3);
   }
 
+  /** Who looks from above sees the pumps. */
+  update({ x, y, z }) {
+    this.canopy.visible = y < 5 || Math.abs(x - FUEL.x) > 24 || Math.abs(z - FUEL.z) > 34;
+  }
+
   /** Filling station: canopy, pumps, a shop and a workshop. */
   filling() {
     const { matte, metal } = this.b;
     const { x, z, pumps, canopy: [cw, cl], shop, wash } = FUEL;
     const green = 0x0f5c3a;
-    matte.box(0xf1efe8, x, 5.1, z, cw, 0.35, cl);
-    matte.box(green, x, 5.35, z, cw + 0.3, 0.75, cl + 0.3);
-    matte.box(0xf1c531, x, 5.32, z, cw + 0.34, 0.12, cl + 0.34);
+    // on its own, so that it can step aside for a camera above it
+    const roof = new Batch();
+    const front = new Quads();
+    roof.box(0xf1efe8, x, 5.1, z, cw, 0.35, cl);
+    roof.box(green, x, 5.35, z, cw + 0.3, 0.75, cl + 0.3);
+    roof.box(0xf1c531, x, 5.32, z, cw + 0.34, 0.12, cl + 0.34);
     for (const dx of [-4.5, 4.5]) for (const dz of [-9, 0, 9]) {
-      matte.box(0xfffbe8, x + dx, 5.06, z + dz, 1.6, 0.05, 0.6);
+      roof.box(0xfffbe8, x + dx, 5.06, z + dz, 1.6, 0.05, 0.6);
       shine(x + dx, z + dz, { power: 0.55, h: 5, color: [1, 0.95, 0.85] });
     }
     for (const s of [1, -1]) {
       const [px, pz] = [x + (s * (cw + 0.36)) / 2, z + s * 3.4];
-      this.fronts.panel([px, 5.44, pz], [0, -s], 6.8, 0.62, [s, 0], SIGN[17], 0xffffff);
+      front.panel([px, 5.44, pz], [0, -s], 6.8, 0.62, [s, 0], SIGN[17], 0xffffff);
     }
+    this.canopy = new THREE.Group();
+    const signs = new THREE.Mesh(front.geometry(), this.frontMaterial);
+    this.canopy.add(roof.mesh(this.matte, 'canopy'), signs);
+    this.group.add(this.canopy);
     for (const p of pumps) {
       matte.box(0xb9b5ac, p.x, 0, p.z, 1.1, 0.16, 5);
       for (const k of [-1.9, 1.9]) {
