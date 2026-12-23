@@ -68,7 +68,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - The garage («Гараж») has nine cars. The saloon, the hatchback and the Ugra 70 are yours from the start. The Ugra 01 costs 4,000 ₽,
   the Ugra 09 6,000 ₽, the Ugra 4×4 10,000 ₽, the SUV 15,000 ₽,
   the minivan 25,000 ₽ and the coupé 45,000 ₽. Paint is free; five of the eight rim designs and two window tints cost money
-  and can be tried on first. The «Тюнинг» tab improves the chosen car. Every car keeps its own look and tuning.
+  and can be tried on first. The «Тюнинг» tab improves the chosen car.
+  The four Ugra cars also have a «Стайлинг» tab: how high they sit, spoilers, stickers and words on the glass. Every car keeps its own look and tuning.
 - «Погода» sets the hour (day, sunset, night) and the weather (clear, cloudy, rain, fog), from the start screen or from the pause;
   it can also change before every drive. In the rain tyres and brakes hold 14% less, contests against the clock allow 8% more time.
   Trips in the dark, in rain or fog pay up to 20% more.
@@ -144,7 +145,7 @@ src/ui/                       Hud (instruments), Menu (all screens), races (scre
 src/physics/PhysicsWorld.js   Rapier world built from the scenery's list of solids; fixed 60 Hz steps
 src/vehicle/                  VehiclePhysics + Drivetrain (simulation), CarModel + materials (looks),
                               Damage (what a crash does, no rendering), bodywork (shows it), Panels (what opens), coat (shader parts for panels, dirt, foam), Debris (bits, smoke),
-                              Instruments, Mirrors, Headlights, Wipers, Sensors, Vehicle (joins both), tuning (upgrades), specs (all numbers of the cars,
+                              Instruments, Mirrors, Headlights, Wipers, Sensors, Vehicle (joins both), tuning (upgrades), styling (stances, spoilers, stickers: data), Spoilers, Stickers, specs (all numbers of the cars,
                               colours, rims, tints and their prices)
 src/world/layout.js           the plan: stalls, aisles, roads, kerbs, buildings. Plain numbers, no rendering
 src/world/World.js            builds everything below from the plan
@@ -165,6 +166,7 @@ tests/rules.test.mjs          what counts as parked and as a crash, stars, openi
 tests/traffic.test.mjs        ten minutes of traffic: no touch, no red light, no endless waiting
 tests/city.test.mjs           free lanes and places, routes, drives through the traffic, accidents, trips
 tests/race.test.mjs           every contest is driven with several cars; rules, medals, prizes
+tests/styling.test.mjs        spoilers fit the bodywork, lowered cars drive, the garage sells and keeps the styling
 tests/tuning.test.mjs         each step of tuning is felt, the garage's figures are true, no car tips over
 tests/upkeep.test.mjs         petrol, dirt, the wash, saves, and doors beside a wall
 tests/cabin.test.mjs          the driver's head and the dice under the mirror: right direction, never outside the cabin

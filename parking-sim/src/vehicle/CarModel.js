@@ -8,6 +8,9 @@ import { Wipers } from './Wipers.js';
 import { Bodywork, wearable } from './bodywork.js';
 import { Panels } from './Panels.js';
 import { Dice } from './Dice.js';
+import { spoilersFor } from './Spoilers.js';
+import { Stickers } from './Stickers.js';
+import { canStyle } from './styling.js';
 import { coat, shadowCoat, soilUniforms } from './coat.js';
 import { carMaterials, contactShadowTexture, dress, projectUV } from './materials.js';
 
@@ -24,10 +27,10 @@ export class CarModel {
       throw err;
     });
     const [gltf, set] = await Promise.all([loader.loadAsync(url), wheels]);
-    return new CarModel(gltf.scene, set.scene, look, detail);
+    return new CarModel(url.match(/([^/.]+)\.[^/]*$/)[1], gltf.scene, set.scene, look, detail);
   }
 
-  constructor(scene, wheelSet, look, detail) {
+  constructor(id, scene, wheelSet, look, detail) {
     this.root = new THREE.Group();
     this.root.name = 'car';
     this.gauges = new GaugeCluster();
@@ -93,6 +96,8 @@ export class CarModel {
       body.traverse((m) => m.isMesh && m.userData.surface === name && (found ??= m));
       return found;
     };
+    this.spoilers = {};
+    if (canStyle(id)) this.addSpoilers(body, id);
     this.wipers = new Wipers(part('trim'), part('glass'), M.trim, this.panels.uniforms);
     M.glass.userData.uniforms = this.wipers.uniforms;
     this.bodywork = new Bodywork(body);
@@ -101,6 +106,8 @@ export class CarModel {
     this.lit = false;
     this.mirrors = new Mirrors(mirrorFaces, ud, detail === 'low' ? 2 : 1);
     this.mirrors.eachMaterial((m) => coat(m, 'live', coating));
+
+    if (canStyle(id)) this.stickers = new Stickers(id, this.dims, M, detail);
 
     this.dice = new Dice(ud.mirror_c);
     this.root.add(this.dice.group);
@@ -138,6 +145,7 @@ export class CarModel {
     this.addContactShadow();
     this.setRims(look.rim, look.rimColor);
     this.setTint(look.tint);
+    this.setStyle(look);
 
     // from the driver's seat you see the back of the body panels: a grey lining, shown on demand
     // (a little light of its own stands in for what bounces around the cabin)
@@ -153,6 +161,28 @@ export class CarModel {
       m.add(inside);
       this.lining.push(inside);
     }
+  }
+
+  /** All of them hang on the boot lid from the start, so that dents and dirt reach them; one is shown. */
+  addSpoilers(body, id) {
+    const lid = this.panels.get('boot').id;
+    for (const [name, set] of Object.entries(spoilersFor(id, lid))) {
+      this.spoilers[name] = Object.entries(set).map(([surface, geometry]) => {
+        const m = new THREE.Mesh(geometry, this.materials[surface]);
+        m.userData.surface = surface;
+        m.customDepthMaterial = this.shadowMaterial;
+        m.castShadow = m.receiveShadow = true;
+        m.visible = false;
+        body.add(m);
+        return m;
+      });
+    }
+  }
+
+  /** Spoiler, stickers and words on the glass; only some cars have them. */
+  setStyle(look) {
+    for (const [name, meshes] of Object.entries(this.spoilers)) for (const m of meshes) m.visible = name === look.spoiler;
+    this.stickers?.set(look);
   }
 
   /** Soft dark patch on the ground under the car; it lies on the plane through the four tyres. */
@@ -221,7 +251,7 @@ export class CarModel {
       }
       for (const hit of raycaster.intersectObject(this.own[0], true)) {
         const panel = hit.object.geometry.attributes.aPanel?.getX(hit.face.a) || 0;
-        if (hit.object.material.side === THREE.BackSide || !ok(panel)) continue;
+        if (!hit.object.visible || hit.object.material.side === THREE.BackSide || !ok(panel)) continue;
         if (!best || hit.distance < best.distance) best = { distance: hit.distance, panel };
         break;
       }
@@ -329,6 +359,7 @@ export class CarModel {
     this.mirrors.dispose();
     this.wipers.dispose();
     this.dice.dispose();
+    this.stickers?.dispose();
     this.headlights.dispose();
   }
 }

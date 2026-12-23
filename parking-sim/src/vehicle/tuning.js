@@ -18,8 +18,11 @@ const GRIP = [1, 1.04, 1.08, 1.12];
 const DROP = [0, 0.01, 0.02, 0.03]; // metres
 const MASS = [1, 0.97, 0.94, 0.9];
 
-/** @param spec from specs.js @param levels {engine, brakes, chassis, weight}, each 0..STEPS */
-export function tune(spec, levels) {
+/**
+ * @param spec from specs.js @param levels {engine, brakes, chassis, weight}, each 0..STEPS
+ * @param drop metres the body sits lower for its looks (higher when below zero)
+ */
+export function tune(spec, levels, drop = 0) {
   const { engine: e, brakes: b, chassis: c, weight: w } = { ...stock(), ...levels };
   // more grip would tip a tall car over
   const grip = spec.comHeight > 0.55 ? 1 + (GRIP[c] - 1) / 2 : GRIP[c];
@@ -30,7 +33,7 @@ export function tune(spec, levels) {
     inertia: { x: i.x * MASS[w], y: i.y * MASS[w], z: i.z * MASS[w] },
     engine: { ...spec.engine, torque: spec.engine.torque.map(([rpm, t]) => [rpm, t * TORQUE[e]]) },
     brakes: { ...spec.brakes, max: spec.brakes.max * BRAKES[b] },
-    suspension: { ...spec.suspension, stiffness: spec.suspension.stiffness * STIFFNESS[c], drop: DROP[c] },
+    suspension: { ...spec.suspension, stiffness: spec.suspension.stiffness * STIFFNESS[c], drop: DROP[c] + drop },
     grip: { ...spec.grip, front: spec.grip.front * grip, rear: spec.grip.rear * grip },
     steer: { ...spec.steer, lateralLimit: spec.steer.lateralLimit * grip },
   };

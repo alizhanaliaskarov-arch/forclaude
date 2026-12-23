@@ -6,6 +6,7 @@ import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, TINTS, carById, power, turningCi
 import { DELIVERY, CAN, PETROL, WASH, clean } from '../game/upkeep.js';
 import { eventCard, eventResult, eventsScreen } from './races.js';
 import { TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
+import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS, canStyle, stancesOf } from '../vehicle/styling.js';
 import { STEPS, UPGRADES, sprint, stopping, tune } from '../vehicle/tuning.js';
 
 const CRASH = {
@@ -200,11 +201,13 @@ export class Menu {
     const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
     const tab = (name, text) => `<button type="button" class="tab" data-act="tab:${name}" aria-pressed="${this.tab === name}">${text}</button>`;
     const spec = p.specOf(id);
+    if (this.tab === 'style' && !canStyle(id)) this.tab = 'look';
+    const page = { tuning: () => this.tuning(car), style: () => this.styling(id, trial), look: () => this.wardrobe(id, trial) };
     this.show('garage', `<div class="panel">
       <header>${button('home', 'Назад', 'small')}<h1>Гараж</h1><span class="total">${roubles(p.money)}</span></header>
       <div class="row">${CARS.map(stall).join('')}</div>
       <h2>${car.name}</h2>
-      ${own ? `<div class="tabs">${tab('look', 'Внешний вид')}${tab('tuning', 'Тюнинг')}</div>${this.tab === 'tuning' ? this.tuning(car) : this.wardrobe(id, trial)}` : `<p class="lead">${car.about}</p>${this.offer(car.price, `buycar:${id}`, 'Купить')}`}
+      ${own ? `<div class="tabs${canStyle(id) ? ' three' : ''}">${tab('look', 'Внешний вид')}${canStyle(id) ? tab('style', 'Стайлинг') : ''}${tab('tuning', 'Тюнинг')}</div>${page[this.tab]()}` : `<p class="lead">${car.about}</p>${this.offer(car.price, `buycar:${id}`, 'Купить')}`}
       ${own ? `<p class="lead story">${car.about}</p>` : ''}
       <dl class="facts">${fact('Длина', `${comma(car.length, 2)} м`)}${fact('Разворот', `${comma(turningCircle(car))} м`)}${fact('Мощность', `${power(spec)} л. с.`)}${fact('До 100 км/ч', `${comma(sprint(spec))} с`)}${fact('Масса', `${spec.mass} кг`)}${fact('Привод', DRIVE[car.drive])}</dl>
       <p class="notice" role="status" hidden></p></div><div class="openall"><span>Нажмите на дверь, капот или багажник</span>${button('panels', this.ajar ? 'Закрыть всё' : 'Открыть всё', 'small')}</div>`);
@@ -244,6 +247,22 @@ export class Menu {
       <h3>Стёкла</h3><div class="tints">${TINTS.map(tint).join('')}</div>${offer('tint', 'Затонировать')}`;
   }
 
+  /** What only the domestic cars have. */
+  styling(id, trial) {
+    const p = this.progress;
+    const look = trial ? { ...p.looks[id], [trial.key]: trial.item.id } : p.looks[id];
+    const part = (key, title, list, verb) => {
+      const pick = (x) => `<button type="button" class="tint" data-act="${key}:${x.id}" aria-pressed="${look[key] === x.id}" aria-label="${title}: ${x.name}${p.has(x) ? '' : `, ${roubles(x.price)}`}">${x.name}${p.has(x) ? '' : `<span class="need">${roubles(x.price)}</span>`}</button>`;
+      return `<h3>${title}</h3><div class="tints${list.length === 4 ? ' pairs' : ''}">${list.map(pick).join('')}</div>${trial?.key === key ? this.offer(trial.item.price, 'buy', verb) : ''}`;
+    };
+    const dots = WRAP_COLORS.map((c) => `<button type="button" class="dot" data-act="wrapColor:${c.id}" aria-pressed="${look.wrapColor === c.id}" aria-label="Цвет наклеек: ${c.name}" title="${c.name}" style="--c:${css(c.color)}"></button>`).join('');
+    return `${part('stance', 'Посадка', stancesOf(id), 'Поставить')}
+      ${part('spoiler', 'Спойлер', SPOILERS, 'Поставить')}
+      ${part('wrap', 'Рисунок на кузове', WRAPS, 'Наклеить')}
+      ${part('banner', 'Надпись на стёклах', BANNERS, 'Наклеить')}
+      <h3>Цвет наклеек</h3><div class="dots">${dots}</div>`;
+  }
+
   tuning(car) {
     const p = this.progress;
     const levels = p.tuning[car.id];
@@ -251,7 +270,7 @@ export class Menu {
     const what = {
       engine: (s) => `${power(s)} л. с., до сотни за ${comma(sprint(s))} с`,
       brakes: (s) => `Со 100 км/ч до остановки ${Math.round(stopping(s))} м`,
-      chassis: (s, n) => (n ? `Ниже на ${n} см, меньше крены, крепче держит дорогу` : 'Заводская высота'),
+      chassis: (s, n) => (n ? `Ниже на ${n} см, меньше крены, крепче держит дорогу` : 'Заводские пружины и шины'),
       weight: (s) => `Масса ${s.mass} кг`,
     };
     const row = (u) => {

@@ -16,6 +16,7 @@ import { Debris } from '../vehicle/Debris.js';
 import { dentDepth } from '../vehicle/Damage.js';
 import { Sensors, RANGE } from '../vehicle/Sensors.js';
 import { LEVELS, START, randomLevel, sceneryOf, targetOf } from '../game/levels.js';
+import { BANNERS, SPOILERS, STANCES, WRAPS } from '../vehicle/styling.js';
 import { Session } from '../game/Session.js';
 import { Progress } from '../game/Progress.js';
 import { TOWING, repairCost, roubles } from '../game/money.js';
@@ -122,6 +123,11 @@ export class Game {
       paint: (v) => this.dress('paint', v),
       rim: (v) => this.pick('rim', RIMS.find((r) => r.id === v)),
       tint: (v) => this.pick('tint', TINTS.find((t) => t.id === v)),
+      stance: (v) => this.style('stance', STANCES, v),
+      spoiler: (v) => this.style('spoiler', SPOILERS, v),
+      wrap: (v) => this.style('wrap', WRAPS, v),
+      banner: (v) => this.style('banner', BANNERS, v),
+      wrapColor: (v) => this.dress('wrapColor', v),
       buy: () => this.buyTrial(),
       buycar: (id) => this.buyCar(id),
       upgrade: (kind) => this.upgrade(kind),
@@ -266,6 +272,7 @@ export class Game {
     this.menu.home();
     if (bill !== null) this.menu.notice(`Машину починили. Ремонт: ${roubles(bill)}`);
     this.applyLook(this.car.model, this.lookFor(this.car.spec.id));
+    this.applyStance();
     this.showLobby();
     this.showCar(this.progress.car); // after a look at a closed one
   }
@@ -388,8 +395,20 @@ export class Game {
 
   refreshGarage() {
     const { car } = this.progress;
-    if (this.car.spec.id === car) this.applyLook(this.car.model, this.lookFor(car));
+    if (this.car.spec.id === car) {
+      this.applyLook(this.car.model, this.lookFor(car));
+      this.applyStance();
+    }
     this.menu.garage(car, this.trial);
+  }
+
+  /** Something from the styling tab: turns the car to where it can be seen. */
+  style(key, list, id) {
+    const item = list.find((x) => x.id === id);
+    const { yaw } = this.car.sim.pose();
+    const side = { spoiler: [Math.PI - 0.6, 0.3], banner: [0.35, 0.22], wrap: [id === 'stripes' ? 0.5 : 1.15, id === 'stripes' ? 0.5 : 0.2], stance: [1.3, 0.1] }[key];
+    if (item.price) this.cameraController.face(yaw + side[0], side[1]);
+    this.pick(key, item);
   }
 
   /** Rims and tints: what is owned goes on at once, the rest may be tried on first. */
@@ -404,6 +423,16 @@ export class Game {
     if (!this.trial) return;
     this.trial = null;
     this.applyLook(this.car.model, this.lookFor(this.car.spec.id));
+    this.applyStance();
+  }
+
+  /** Sets the car on the springs it wears now. */
+  applyStance() {
+    const { id, suspension } = this.car.spec;
+    const spec = this.progress.specOf(id, this.lookFor(id));
+    if (spec.suspension.drop === suspension.drop) return;
+    this.car.retune(spec);
+    this.settle();
   }
 
   buyTrial() {
@@ -444,6 +473,7 @@ export class Game {
     model.setPaint(look.paint);
     model.setRims(look.rim, look.rimColor);
     model.setTint(look.tint);
+    model.setStyle(look);
   }
 
   /** Swaps the car on the site for another one. Resolves to false when it could not be loaded. */

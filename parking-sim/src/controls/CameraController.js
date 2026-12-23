@@ -136,8 +136,15 @@ export class CameraController {
     const { show } = this;
     if (!show?.around) return;
     show.idle = 0;
+    show.goal = null;
     show.yaw -= dx * 0.008;
     show.pitch = THREE.MathUtils.clamp(show.pitch + dy * 0.004, 0.06, 0.9);
+  }
+
+  /** The garage: turns the car so that what was just put on can be seen. */
+  face(yaw, pitch = 0.24) {
+    const { show } = this;
+    if (show?.around) Object.assign(show, { idle: -4, goal: { yaw: yaw + Math.round((show.yaw - yaw) / (2 * Math.PI)) * 2 * Math.PI, pitch } });
   }
 
   /** Shifts the picture into the part of the screen that an open panel leaves free. */
@@ -167,7 +174,12 @@ export class CameraController {
     if (show.around) {
       // the garage: all the way round, and it can be turned by hand
       show.idle = (show.idle ?? 9) + dt;
-      if (show.idle > 2.5) show.yaw += dt * 0.16;
+      if (show.goal) {
+        const k = 1 - Math.exp(-dt * 4);
+        show.yaw += (show.goal.yaw - show.yaw) * k;
+        show.pitch += (show.goal.pitch - show.pitch) * k;
+        if (Math.abs(show.goal.yaw - show.yaw) < 0.01) show.goal = null;
+      } else if (show.idle > 2.5) show.yaw += dt * 0.16;
     }
     const portrait = camera.aspect < 0.8 ? (show.around ? 1.2 : 1.45) : 1;
     const a = show.yaw + (show.around ? 0 : (show.sway ?? 0.55) * Math.sin(show.turn));

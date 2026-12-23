@@ -1,5 +1,6 @@
 // Stars, money, cars and settings, kept in this browser. Works without storage too, until the page closes.
 import { CARS, PAINTS, RIMS, RIM_COLORS, TINTS, firstLook } from '../vehicle/specs.js';
+import { BANNERS, SPOILERS, STANCES, WRAPS, WRAP_COLORS, canStyle, stancesOf } from '../vehicle/styling.js';
 import { STEPS, UPGRADES, stock, tune } from '../vehicle/tuning.js';
 import { EVENTS } from '../race/events.js';
 import { FIRST_SKY, TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
@@ -8,7 +9,8 @@ import { NEAT, clean as isClean } from './upkeep.js';
 
 const KEY = 'parking-sim';
 const CHOICE = { paint: PAINTS, rim: RIMS, rimColor: RIM_COLORS, tint: TINTS };
-const GOODS = [...CARS, ...RIMS, ...TINTS].filter((x) => x.price);
+const STYLE = { spoiler: SPOILERS, wrap: WRAPS, wrapColor: WRAP_COLORS, banner: BANNERS }; // for the domestic cars
+const GOODS = [...CARS, ...RIMS, ...TINTS, ...STANCES, ...SPOILERS, ...WRAPS, ...BANNERS].filter((x) => x.price);
 // before there was money, stars opened these: whoever had them keeps them
 const ONCE_FOR_STARS = { aero: 6, suv: 12, multi: 18, van: 25, turbine: 32, coupe: 45, mesh: 55 };
 const OLD_TRIP = 700;
@@ -59,7 +61,7 @@ export class Progress {
           const step = saved.tuning?.[id]?.[u.id];
           if (whole(step) && step <= STEPS) this.tuning[id][u.id] = step;
         }
-        for (const [key, list] of Object.entries(CHOICE)) {
+        for (const [key, list] of Object.entries(canStyle(id) ? { ...CHOICE, ...STYLE, stance: stancesOf(id) } : CHOICE)) {
           const item = list.find((x) => x.id === saved.looks?.[id]?.[key]);
           if (item && this.has(item)) this.looks[id][key] = item.id;
         }
@@ -154,7 +156,7 @@ export class Progress {
     return Object.values(this.levels).reduce((a, r) => a + r.stars, 0);
   }
 
-  /** Does this car, rim or tint belong to the player? */
+  /** Does this car, rim, tint or spoiler belong to the player? */
   has(item) {
     return !item.price || this.owned.has(item.id);
   }
@@ -178,9 +180,9 @@ export class Progress {
     return true;
   }
 
-  /** The numbers of a car with everything that was done to it. */
-  specOf(id) {
-    return tune(CARS.find((c) => c.id === id), this.tuning[id]);
+  /** The numbers of a car with everything that was done to it. @param look when another one is being tried on */
+  specOf(id, look = this.looks[id]) {
+    return tune(CARS.find((c) => c.id === id), this.tuning[id], STANCES.find((s) => s.id === look.stance).drop);
   }
 
   choose(id) {
@@ -188,7 +190,7 @@ export class Progress {
     this.save();
   }
 
-  /** @param key 'paint', 'rim', 'rimColor' or 'tint' */
+  /** @param key a key of the look: 'paint', 'rim', 'spoiler'… */
   dress(id, key, value) {
     this.looks[id][key] = value;
     this.save();

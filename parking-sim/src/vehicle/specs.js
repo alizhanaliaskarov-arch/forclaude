@@ -1,4 +1,5 @@
 // Numbers that make each car drive like itself. Units: metres, kilograms, newtons, radians.
+import { BANNERS, PLAIN_STYLE, WRAP_COLORS } from './styling.js';
 const deg = Math.PI / 180;
 
 export const SEDAN = {
@@ -357,10 +358,14 @@ const FIRST_LOOK = {
   coupe: { paint: 'orange', rim: 'twin', rimColor: 'black' },
   van: { paint: 'navy', rim: 'twin', rimColor: 'silver' },
 };
-export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory' });
+export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 
 /** Names from the saved game -> what CarModel wants. */
-export const lookOf = ({ paint, rim, rimColor, tint }) => ({
+export const lookOf = ({ paint, rim, rimColor, tint, spoiler, wrap, wrapColor, banner }) => ({
+  spoiler,
+  wrap,
+  wrapColor: WRAP_COLORS.find((c) => c.id === wrapColor).color,
+  banner: BANNERS.find((b) => b.id === banner).text,
   tint: TINTS.find((t) => t.id === tint),
   paint: PAINTS.find((p) => p.id === paint).color,
   rim,

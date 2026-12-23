@@ -526,6 +526,7 @@ body:not(.race-mode) .race-only { display: none; }
 .rimpick .need { color: var(--paint); }
 .rimpick[aria-pressed='true'] .wheel { box-shadow: 0 0 0 3px var(--accent); }
 .tints { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tints.pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tint { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 52px; padding: 6px; border: 2px solid rgba(242, 240, 232, 0.35); border-radius: 8px; background: none; color: inherit; font: 600 17px/1.1 var(--sign-font); cursor: pointer; }
 .tint[aria-pressed='true'] { border-color: var(--accent); }
 /* the hour and the weather: the scene behind is the preview, so the panel leaves it uncovered */
@@ -557,6 +558,7 @@ body:not(.race-mode) .race-only { display: none; }
 .sky .acts { position: sticky; bottom: -1px; padding-top: 8px; background: var(--asphalt); }
 .lamp[aria-pressed='true'], .doors[aria-pressed='true'] { color: var(--accent); }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; border-bottom: 2px solid rgba(242, 240, 232, 0.35); }
+.tabs.three { grid-template-columns: 1.15fr 1fr 0.85fr; }
 .tab { min-height: 46px; padding: 0; border: 0; border-bottom: 5px solid transparent; margin-bottom: -2px; background: none; color: #cfd2d4; font: 600 20px/1 var(--sign-font); cursor: pointer; }
 .tab[aria-pressed='true'] { border-color: var(--accent); color: var(--paint); }
 .tuning { list-style: none; margin: 6px 0 0; padding: 0; }
