@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GaugeCluster, centreScreenTexture } from './Instruments.js';
 import { Mirrors } from './Mirrors.js';
+import { Bodywork, wearable } from './bodywork.js';
 import { carMaterials, contactShadowTexture, dress, projectUV } from './materials.js';
 
 const PLATE_TEXT = 'P 707 RK';
@@ -28,6 +29,7 @@ export class CarModel {
     screen ??= centreScreenTexture();
     this.materials = carMaterials(look.paint, { plate: PLATE_TEXT, detail, gauges: this.gauges.texture, screen });
     const M = this.materials;
+    wearable(M);
 
     const body = scene.getObjectByName('body');
     const tyreSrc = wheelSet.getObjectByName('tyre').clone();
@@ -59,6 +61,7 @@ export class CarModel {
           const { min, max } = m.geometry.boundingBox;
           projectUV(m.geometry, (x, y) => [(x - min.x) / (max.x - min.x), (y - min.y) / (max.y - min.y)]);
         }
+        m.userData.surface = name;
         dress(m, name, M, ud);
       });
     };
@@ -68,6 +71,7 @@ export class CarModel {
     swap(steering);
     this.root.add(body, steering);
     this.own = [body, steering];
+    this.bodywork = new Bodywork(body);
     this.mirrors = new Mirrors(mirrorFaces, ud, detail === 'low' ? 2 : 1);
 
     this.steering = steering;
@@ -176,6 +180,12 @@ export class CarModel {
     this.materials.taillight.emissiveIntensity = brake ? 1.5 : 0.55;
     this.materials.brake_light.emissiveIntensity = brake ? 3 : 0;
     this.materials.reverse_light.emissiveIntensity = reverse ? 1.8 : 0;
+  }
+
+  /** @param hit the dent that is new or has grown; without it the whole car is gone over */
+  showDamage(damage, hit = null) {
+    if (damage.hits.length) this.bodywork.shape(damage, hit);
+    else this.bodywork.restore();
   }
 
   setPaint(color) {

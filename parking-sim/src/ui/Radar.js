@@ -16,8 +16,8 @@ export class Radar {
     this.timer = 0;
   }
 
-  /** @param fit result of measure() or null @param target its place */
-  draw(dt, sensors, fit, target) {
+  /** @param fit result of measure() or null @param target its place @param damage colours the dented sides */
+  draw(dt, sensors, fit, target, damage) {
     this.timer -= dt;
     if (this.timer > 0) return;
     this.timer = 0.05;
@@ -46,17 +46,40 @@ export class Radar {
       g.stroke();
     }
 
-    g.beginPath();
-    for (const side of [1, -1]) {
-      const list = side > 0 ? outline : [...outline].reverse();
-      for (const [z, x] of list) g.lineTo(side * x * K, -z * K);
+    if (this.shape !== outline) {
+      this.shape = outline;
+      this.body = new Path2D();
+      for (const side of [1, -1]) {
+        const list = side > 0 ? outline : [...outline].reverse();
+        for (const [z, x] of list) this.body.lineTo(side * x * K, -z * K);
+      }
+      this.body.closePath();
     }
-    g.closePath();
     g.fillStyle = '#e9ebee';
-    g.fill();
+    g.fill(this.body);
     g.fillStyle = '#1a1f26';
     g.fillRect(-0.62 * K, -glass[0] * K, 1.24 * K, (glass[0] - glass[1]) * K);
     g.fillRect(-0.58 * K, -glass[2] * K, 1.16 * K, (glass[2] - glass[3]) * K);
+
+    // dented sides, from yellow to red
+    const { zones } = damage;
+    const [nose, tail] = [outline[0][0] * K, outline[outline.length - 1][0] * K];
+    for (const [name, x, y] of [['front', 0, -nose], ['rear', 0, -tail], ['left', -0.95 * K, 0], ['right', 0.95 * K, 0]]) {
+      const v = zones[name];
+      if (v < 0.03) continue;
+      g.save();
+      g.clip(this.body);
+      g.translate(x, y);
+      if (x) g.scale(0.55, 2.1);
+      else g.scale(1.25, 1);
+      const f = g.createRadialGradient(0, 0, 0, 0, 0, 1.05 * K);
+      const c = `${Math.round(255 - 30 * v)},${Math.round(190 - 150 * v)},40`;
+      f.addColorStop(0, `rgba(${c},${0.65 + 0.35 * v})`);
+      f.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = f;
+      g.fillRect(-2 * K, -2 * K, 4 * K, 4 * K);
+      g.restore();
+    }
 
     // arcs: one per sensor, closer to the car when the obstacle is closer
     sensors.values.forEach((d, i) => {

@@ -2,8 +2,9 @@
 
 3D parking simulator on **Three.js + Vite**, with **Rapier** for the physics.
 Done so far: stage 1 (the scene), stage 2 (a car with real physics, in a detailed car park),
-stage 3 (30 parking tasks, crashes, stars, parking sensors, sound, menus), stage 4 (a garage with five cars)
-and stage 5 (a city with traffic, trips from address to address and a map).
+stage 3 (30 parking tasks, crashes, stars, parking sensors, sound, menus), stage 4 (a garage with five cars),
+stage 5 (a city with traffic, trips from address to address and a map)
+and stage 6 (damage: dents, scuffs, broken lamps, a weaker engine, and a workshop).
 
 ## Run
 
@@ -12,7 +13,7 @@ npm install
 npm run dev      # dev server at http://localhost:5173 (also on your local network, for a phone)
 npm run build    # production build into dist/
 npm run preview  # serve the build at http://localhost:4173
-npm test         # physics, rules, traffic, the city, and an autopilot that parks in every task; no browser needed
+npm test         # physics, rules, damage, traffic, the city, and an autopilot that parks in every task; no browser needed
 npm run test:levels -- 7 12 --car=van   # only these tasks, with another car
 npm run test:city   # only the traffic and the city
 npm run test:cars   # all tasks with the four other cars, several minutes
@@ -49,6 +50,9 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - In the city a yellow route leads to an address: a place by the kerb, a car park or the filling station. Park there and the next
   address follows; any other place can be picked on the map. Hitting something or running a red light is a fault. The game
   counts the trips without faults in a row.
+- Crashes dent the car where it was hit. In the city the damage stays: a hard frontal crash weakens the engine, a hit at a
+  front wheel makes the car pull to one side. The workshop next to the filling station repairs it: drive there and stop, or
+  call the tow truck from the pause screen. Tasks always start with a whole car.
 - The garage («Гараж») has five cars. The saloon and the hatchback are open from the start, the SUV opens with 12 stars,
   the minivan with 25, the coupe with 45. Closed cars can be looked at. Body colours and rim colours are free, four of the
   six rim designs open with stars. Every car keeps its own look.
@@ -63,6 +67,9 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   a park with a pond, a shopping centre, a filling station, 250 places to park. All of it comes from `src/city/plan.js`.
 - **Traffic.** 42 cars and buses (26 on phones) that keep their distance, obey lights and right of way, signal, brake for the player,
   honk, give way when they are hit and then drive on.
+- **Damage.** Place, direction and force of a crash come from the physics. All parts of the body follow one smooth field, so
+  lamps, glass and bumpers stay together. Scratches, cracks and broken lamps are drawn by the shaders. Parked and driving cars
+  get dents, too.
 - **Physics.** Sprung suspension on every wheel, torque curve and automatic gearbox, reverse, handbrake, tyre slip.
   Kerbs, wheel stops, posts, trees, walls and parked cars are solid.
 - **Car park.** 231 cells in seven rows (228 of them stalls) with one-way aisles, numbers, worn paint, accessible bays, islands,
@@ -90,6 +97,7 @@ src/audio/Sound.js            engine, tyres, sensors, crash; all synthesised
 src/ui/                       Hud (instruments), Menu (all screens), Radar (parking sensors picture), CityMap
 src/physics/PhysicsWorld.js   Rapier world built from the scenery's list of solids; fixed 60 Hz steps
 src/vehicle/                  VehiclePhysics + Drivetrain (simulation), CarModel + materials (looks),
+                              Damage (what a crash does, no rendering), bodywork (shows it), Debris (bits, smoke),
                               Instruments, Mirrors, Sensors, Vehicle (joins both), specs (all numbers of the cars,
                               colours, rims, and what opens when)
 src/world/layout.js           the plan: stalls, aisles, roads, kerbs, buildings. Plain numbers, no rendering
@@ -107,6 +115,7 @@ tests/physics.test.mjs        acceleration, braking, cornering, crashes, kerbs, 
 tests/rules.test.mjs          what counts as parked and as a crash, stars, opening of tasks and cars, models against specs
 tests/traffic.test.mjs        ten minutes of traffic: no touch, no red light, no endless waiting
 tests/city.test.mjs           free lanes and places, routes, drives through the traffic, accidents, trips
+tests/damage.test.mjs         crashes: where the dents are, how bad, what gets worse, repairs
 tests/levels.test.mjs         finds a way for every task (autopilot.mjs) and drives it with the real physics
 ```
 

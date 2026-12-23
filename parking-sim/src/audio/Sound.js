@@ -148,6 +148,21 @@ export class Sound {
     if (this.ready) [523, 659, 784, 1047].slice(0, stars + 1).forEach((f, i) => this.note(f, this.ctx.currentTime + i * 0.13, 0.42, 0.17, 'triangle'));
   }
 
+  /** Broken glass. */
+  shatter() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 9; i++) this.note(2600 + Math.random() * 3800, t + 0.03 + Math.random() * 0.35, 0.09 + Math.random() * 0.12, 0.035, 'triangle');
+  }
+
+  /** Two strokes of a ratchet and a bell: the car is repaired. */
+  repaired() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 10; i++) this.note(1500, t + i * 0.035 + (i > 4 ? 0.12 : 0), 0.02, 0.08, 'square');
+    [784, 1175].forEach((f, i) => this.note(f, t + 0.5 + i * 0.1, 0.35, 0.14, 'triangle'));
+  }
+
   /** @param force 0..1 */
   crash(force) {
     if (!this.ready) return;

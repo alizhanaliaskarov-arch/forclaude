@@ -75,6 +75,9 @@ export class VehiclePhysics {
 
     this.drivetrain = new Drivetrain(spec);
     this.spin = [0, 0, 0, 0];
+    this.time = 0;
+    this.power = 1; // less than 1 with a damaged engine
+    this.pull = 0; // steering that is bent by this angle
     this.reset();
   }
 
@@ -110,6 +113,7 @@ export class VehiclePhysics {
     this.braking = false;
     this.stopTime = 0;
     this.drivetrain.reset();
+    this.impact = this.before = null;
     this.prev = this.curr = this.snapshot();
   }
 
@@ -159,7 +163,7 @@ export class VehiclePhysics {
     const goal = (clamp(input.steer, -1, 1) * lock) / spec.steer.max;
     const rate = (Math.abs(goal) < Math.abs(this.steer) ? 3.4 : 2.1) * dt;
     this.steer += clamp(goal - this.steer, -rate, rate);
-    const angle = this.steer * spec.steer.max;
+    const angle = this.steer * spec.steer.max + this.pull;
     // Ackermann: the inner wheel turns tighter than the outer one
     const t = Math.tan(angle);
     const ack = (x) => Math.atan((spec.wheelbase * t) / (spec.wheelbase - x * t));
@@ -167,7 +171,7 @@ export class VehiclePhysics {
     c.setWheelSteering(1, ack(-spec.trackHalf));
 
     // engine
-    const force = this.drivetrain.update(dt, this.braking ? 0 : throttle, this.speed, this.reverse);
+    const force = this.drivetrain.update(dt, this.braking ? 0 : throttle, this.speed, this.reverse) * this.power;
     const driven = { rear: [2, 3], front: [0, 1], all: [0, 1, 2, 3] }[spec.drive];
     for (let i = 0; i < 4; i++) {
       const pulling = driven.includes(i) && !(input.handbrake && i > 1);
@@ -211,6 +215,48 @@ export class VehiclePhysics {
       const locked = input.handbrake && i > 1;
       if (!locked) this.spin[i] += (this.speed / spec.wheelRadius) * dt;
     }
+    this.time += dt;
+    this.before = { v: { ...body.linvel() }, w: { ...body.angvel() } };
+  }
+
+  /**
+   * What hit the car in the last step, in the terms of Damage.add(), or null. All forces but those of
+   * contacts are part of the speed before the step, so whatever changed since then is the crash.
+   */
+  findImpact() {
+    if (!this.before) return null;
+    const { v, w } = this.before;
+    const [v1, w1] = [this.body.linvel(), this.body.angvel()];
+    const [ax, az] = [v1.x - v.x, v1.z - v.z];
+    const change = Math.hypot(ax, az);
+    if (change < 0.12) return null;
+    const touch = this.physics.contacts(this.colliders);
+    if (!touch) return null;
+    const { points, other } = touch;
+    const q = this.body.rotation();
+    const back = { x: -q.x, y: -q.y, z: -q.z, w: q.w };
+    const c = this.body.translation();
+    const push = rotate(back, { x: ax / change, y: 0, z: az / change });
+    const flat = Math.hypot(push.x, push.z) || 1;
+    const n = [push.x / flat, push.z / flat];
+    let [s0, u0, u1, y] = [Infinity, Infinity, -Infinity, 0];
+    const mid = { x: 0, z: 0 };
+    for (const p of points) {
+      const l = rotate(back, { x: p.x - c.x, y: p.y - c.y, z: p.z - c.z });
+      s0 = Math.min(s0, l.x * n[0] + l.z * n[1]);
+      const u = l.x * n[1] - l.z * n[0];
+      u0 = Math.min(u0, u);
+      u1 = Math.max(u1, u);
+      y += l.y / points.length;
+      mid.x += p.x / points.length;
+      mid.z += p.z / points.length;
+    }
+    if (s0 > -0.3) return null; // pushed from inside: the solver untangling two bodies
+    // a corner that is hit gives way faster than the whole car
+    const dw = w1.y - w.y;
+    const [rx, rz] = [mid.x - c.x, mid.z - c.z];
+    const strength = ((ax + dw * rz) * ax + (az - dw * rx) * az) / change;
+    return { n, s0, u0, u1, y, v: Math.max(change, strength), time: this.time, other, world: { ...mid, y: c.y + y, dx: ax / change, dz: az / change } };
   }
 
   /** What the body is touching right now: 'car', 'pole', 'cone', 'wall', 'object' or null. */
@@ -228,6 +274,7 @@ export class VehiclePhysics {
   afterStep() {
     this.prev = this.curr;
     this.curr = this.snapshot();
+    this.impact = this.findImpact();
   }
 
   get gearLabel() {

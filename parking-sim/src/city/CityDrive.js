@@ -1,6 +1,7 @@
 // Driving around the city: the traffic, the cars by the kerb, the trips from address to address and
 // what counts as clean driving.
 import { Session } from '../game/Session.js';
+import { SERVICE } from './plan.js';
 import { Traffic } from './Traffic.js';
 import { TrafficBodies } from './TrafficBodies.js';
 import { TrafficCars, trafficTypes } from './TrafficCars.js';
@@ -58,6 +59,19 @@ export class CityDrive {
 
   goNear(x, z, pose) {
     this.goTo(nearestSpot(this.free, x, z), pose);
+  }
+
+  goService(pose) {
+    this.goTo(SERVICE, pose);
+  }
+
+  get toService() {
+    return this.spot === SERVICE;
+  }
+
+  /** Does the car stand in front of the workshop? */
+  atService(pose) {
+    return Math.abs(pose.speed) < 0.15 && Math.abs(pose.x - SERVICE.x) < 3 && Math.abs(pose.z - SERVICE.z) < 1.6;
   }
 
   plan(pose) {

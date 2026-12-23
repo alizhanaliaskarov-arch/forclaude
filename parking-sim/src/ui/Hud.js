@@ -97,7 +97,7 @@ export class Hud {
     const { rpm } = car.sim.drivetrain;
     this.set('rpm', this.rpmEl, 'transform', `scaleX(${Math.min(1, rpm / car.spec.engine.redline).toFixed(2)})`);
     this.set('lever', this.leverEl, 'text', lever ? 'R' : 'D');
-    this.radar.draw(dt, sensors, session?.fit, session?.target);
+    this.radar.draw(dt, sensors, session?.fit, session?.target, car.damage);
     this.countFrames(dt);
   }
 

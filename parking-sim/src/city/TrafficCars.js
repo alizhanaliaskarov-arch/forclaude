@@ -2,7 +2,7 @@
 // and a city bus. Every kind of car takes a handful of draw calls, however many there are.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { LOOK, PAINTS, PLATES, TYPES, makeMaterial, pack, plateAtlas, plateCell } from '../world/ParkedCars.js';
+import { LOOK, PAINTS, PLATES, TYPES, WHOLE, makeMaterial, pack, plateAtlas, plateCell } from '../world/ParkedCars.js';
 import { mulberry32 } from '../world/random.js';
 import { contactShadowTexture } from '../vehicle/materials.js';
 
@@ -154,6 +154,7 @@ export class TrafficCars {
       m.frustumCulled = false;
       if (extra) {
         g.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2));
+        g.setAttribute('aDent', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4));
         g.setAttribute('aBrake', new THREE.InstancedBufferAttribute(new Float32Array(n), 1));
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
         m.receiveShadow = true;
@@ -252,6 +253,7 @@ export class TrafficCars {
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, c.color);
       mesh.geometry.attributes.aCell.setXY(i, ...c.cell);
+      mesh.geometry.attributes.aDent.setXYZW(i, ...(c.dent || WHOLE));
       mesh.geometry.attributes.aBrake.setX(i, c.braking ? 1 : 0);
       set.caster.setMatrixAt(n.caster++, m);
       if (level < 2 || set.always) {
@@ -291,7 +293,7 @@ export class TrafficCars {
       if (!n) return;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      for (const a of ['aCell', 'aBrake']) if (mesh.geometry.attributes[a]) mesh.geometry.attributes[a].needsUpdate = true;
+      for (const a of ['aCell', 'aBrake', 'aDent']) if (mesh.geometry.attributes[a]) mesh.geometry.attributes[a].needsUpdate = true;
     };
     this.sets.forEach((s, i) => {
       s.levels.forEach((l, k) => show(l, count[i].levels[k]));

@@ -188,13 +188,18 @@ export class Menu {
     if (this.progress.next > 6) this.root.querySelector('.stall.next')?.scrollIntoView({ block: 'center' });
   }
 
-  /** @param city CityDrive: where to and how far @param draw paints the canvas */
-  map(city, draw) {
+  /** How the car is, when it is not as good as new. */
+  condition(health) {
+    return health < 100 ? `<p class="condition${health < 50 ? ' bad' : ''}"><span>Состояние машины</span><b>${health}%</b><i style="--v:${health}%"></i></p>` : '';
+  }
+
+  /** @param city CityDrive: where to and how far @param draw paints the canvas @param health of the car, percent */
+  map(city, draw, health = 100) {
     const t = this.progress.trips;
     this.show('map', `<div class="panel"><h1>Карта города</h1>
       <p class="where">${city.place.title}</p><p class="lead">${city.place.about} По улицам ${Math.round(city.route.length / 10) * 10} м.</p>
-      <div class="acts">${button('resume', 'Поехали', 'main')}${button('address', 'Другой адрес')}</div>
-      <p class="lead">Нажмите на карту, чтобы выбрать место самому.</p>
+      <div class="acts">${button('resume', 'Поехали', 'main')}${button('address', 'Другой адрес')}${health < 100 && !city.toService ? button('service', 'В автосервис') : ''}</div>
+      ${this.condition(health)}<p class="lead">Нажмите на карту, чтобы выбрать место самому.</p>
       ${t.done ? `<p class="lead">Поездок: ${t.done}. Без нарушений подряд: ${t.clean}, лучший результат ${t.best}.</p>` : ''}</div>
       <canvas id="bigmap" role="img" aria-label="Карта города. Нажмите, чтобы выбрать, куда ехать."></canvas>`);
     draw(this.root.querySelector('#bigmap'));
@@ -232,10 +237,10 @@ export class Menu {
     this.screen = 'crash';
   }
 
-  /** @param city true while driving around the city */
-  pause(level, city) {
-    this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}
-      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + button('levels', 'Все задания') : ''}${city ? button('map', 'Карта города') : ''}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
+  /** @param city true while driving around the city @param health of the car, percent */
+  pause(level, city, health = 100) {
+    this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}${city ? this.condition(health) : ''}
+      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + button('levels', 'Все задания') : ''}${city ? button('map', 'Карта города') : ''}${city && health < 100 ? button('tow', 'Эвакуатор в автосервис') : ''}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
     this.screen = 'pause';
   }
 }

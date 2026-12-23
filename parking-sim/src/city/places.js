@@ -13,6 +13,7 @@ export function describe(spot) {
   const { edge } = p;
   const node = NODES[edge.a];
   const street = STREETS.find((s) => (edge.alongX ? s.z === node.z : s.x === node.x)).name;
+  if (spot.kind === 'service') return { title: 'Автосервис', about: 'Остановитесь у ворот, машину починят.' };
   if (spot.kind === 'pump') return { title: `Заправка, ${street}`, about: 'Остановитесь у колонки.' };
   if (spot.kind === 'stall') return { title: `${spot.block === 'E4' ? 'Торговый центр' : 'Офисы'}, ${street}`, about: 'Встаньте на место, можно любой стороной.' };
   // odd numbers on one side of the street, even ones on the other

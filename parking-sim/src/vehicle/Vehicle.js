@@ -1,5 +1,6 @@
 // Joins the simulated car (VehiclePhysics) and the visible one (CarModel).
 import * as THREE from 'three';
+import { Damage } from './Damage.js';
 import { VehiclePhysics } from './VehiclePhysics.js';
 
 export class Vehicle {
@@ -8,6 +9,7 @@ export class Vehicle {
     this.spec = spec;
     this.model = model;
     this.sim = new VehiclePhysics(physics, spec, spawn);
+    this.damage = new Damage(spec);
     this.position = new THREE.Vector3();
     this.quaternion = model.root.quaternion;
     this.forward = new THREE.Vector3(0, 0, 1);
@@ -34,6 +36,39 @@ export class Vehicle {
     this.model.setSteeringWheel(this.sim.steer * this.spec.steer.wheelTurns * Math.PI * 2);
     this.model.setLights({ brake: this.sim.braking, reverse: this.sim.reverse });
     this.model.setGauges(this.kmh, this.sim.drivetrain.rpm, this.sim.gearLabel);
+  }
+
+  /** After a physics step: takes the damage of a crash. @returns the impact, or null */
+  suffer() {
+    const { impact } = this.sim;
+    const hit = impact && this.damage.add(impact);
+    if (!hit) return null;
+    this.changed = this.changed === undefined || this.changed === hit ? hit : null; // null: more than one dent
+    if (this.damage.stale) this.changed = null;
+    this.damage.stale = false;
+    this.sim.power = this.damage.power;
+    this.sim.pull = this.damage.pull;
+    return impact;
+  }
+
+  /** Before a picture is drawn: brings the bodywork up to date. */
+  showDamage() {
+    if (this.changed === undefined) return;
+    this.model.showDamage(this.damage, this.changed);
+    this.changed = undefined;
+  }
+
+  repair() {
+    this.damage.repair();
+    this.sim.power = 1;
+    this.sim.pull = 0;
+    this.changed = undefined;
+    this.model.showDamage(this.damage);
+  }
+
+  /** Where smoke would come out of the bonnet. */
+  bonnet(out) {
+    return out.set(0, 0.85, this.spec.length / 2 - 0.75).applyQuaternion(this.quaternion).add(this.position);
   }
 
   get kmh() {

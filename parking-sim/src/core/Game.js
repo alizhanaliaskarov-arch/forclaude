@@ -4,7 +4,7 @@ import { pickQuality, AdaptiveResolution, isMobile } from './Quality.js';
 import { SkyEnvironment } from '../world/SkyEnvironment.js';
 import { Lighting } from '../world/Lighting.js';
 import { World } from '../world/World.js';
-import { ParkedCars } from '../world/ParkedCars.js';
+import { ParkedCars, dent } from '../world/ParkedCars.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PhysicsWorld, STEP } from '../physics/PhysicsWorld.js';
 import { Vehicle } from '../vehicle/Vehicle.js';
@@ -12,6 +12,8 @@ import { CarModel } from '../vehicle/CarModel.js';
 import { carById, lookOf, modelOf } from '../vehicle/specs.js';
 import { DriveInput } from '../controls/DriveInput.js';
 import { CameraController, VIEWS } from '../controls/CameraController.js';
+import { Debris } from '../vehicle/Debris.js';
+import { dentDepth } from '../vehicle/Damage.js';
 import { Sensors, RANGE } from '../vehicle/Sensors.js';
 import { LEVELS, START, randomLevel, sceneryOf, targetOf } from '../game/levels.js';
 import { Session } from '../game/Session.js';
@@ -20,6 +22,7 @@ import { Marker } from '../game/Marker.js';
 import { Obstacles } from '../game/Obstacles.js';
 import { Sound } from '../audio/Sound.js';
 import { CityDrive, CITY_START } from '../city/CityDrive.js';
+import { SERVICE } from '../city/plan.js';
 import { Hud } from '../ui/Hud.js';
 import { Menu } from '../ui/Menu.js';
 
@@ -69,6 +72,12 @@ export class Game {
         this.newTrip();
         this.openMap();
       },
+      service: () => {
+        this.city.goService(this.car.sim.pose());
+        this.newTrip();
+        this.openMap();
+      },
+      tow: () => this.tow(),
       garage: () => this.goGarage(),
       car: (id) => this.viewCar(id),
       paint: (v) => this.dress('paint', v),
@@ -147,6 +156,7 @@ export class Game {
     this.parked = new ParkedCars(others.scene, this.quality.parkedCars + this.quality.townCars, { detail: this.quality.name });
     this.obstacles = new Obstacles(this.physics);
     this.marker = new Marker();
+    this.debris = new Debris();
     this.city = new CityDrive(this.physics, others.scene, this.parked.shapes, this.quality);
     this.scene.add(this.parked.group, this.obstacles.group, this.city.cars.group);
     this.setScenery(FREE);
@@ -158,7 +168,7 @@ export class Game {
     model.setReflections(reflections);
     this.car = new Vehicle(this.physics, model, spec, START);
     this.marker.setCar(spec);
-    this.scene.add(model.root, this.marker.group);
+    this.scene.add(model.root, this.marker.group, this.debris.group);
     this.sensors = new Sensors(this.car);
     this.cameraController = new CameraController(this.camera, this.canvas, this.car, isMobile ? 'high' : 'chase');
     this.goHome();
@@ -170,7 +180,9 @@ export class Game {
   setScenery(level, more = []) {
     const scene = sceneryOf(level, this.quality.parkedCars);
     this.physics.remove(this.placed || []);
-    this.placed = [...this.parked.setCars([...scene.cars, ...more]), ...scene.solids].map((s) => this.physics.add(s));
+    const cars = [...scene.cars, ...more];
+    this.placed = [...this.parked.setCars(cars), ...scene.solids].map((s) => this.physics.add(s));
+    this.standing = new Map(cars.map((c, i) => [this.placed[i].handle, c])); // whose collider is it?
     this.obstacles.set(scene.cones, scene.barriers);
   }
 
@@ -179,6 +191,8 @@ export class Game {
     this.input.releaseAll();
     this.input.throttle = this.input.brake = 0;
     this.resetCar(false);
+    this.car.repair();
+    this.debris.clear();
     this.settle();
     this.cameraController.snap();
   }
@@ -330,7 +344,7 @@ export class Game {
     this.paused = true;
     this.input.releaseAll();
     this.city.plan(this.car.sim.pose());
-    this.menu.map(this.city, () => this.drawMap());
+    this.menu.map(this.city, () => this.drawMap(), this.car.damage.health);
   }
 
   drawMap() {
@@ -411,7 +425,7 @@ export class Game {
     } else if (this.session?.state !== 'crash') {
       this.paused = true;
       this.input.releaseAll();
-      this.menu.pause(this.level, this.mode === 'free');
+      this.menu.pause(this.level, this.mode === 'free', this.car.damage.health);
     }
   }
 
@@ -446,15 +460,21 @@ export class Game {
   judge(h) {
     const { sim } = this.car;
     const hit = sim.touching();
+    const impact = this.car.suffer();
+    if (impact) this.crumple(impact);
     if (this.mode === 'free') {
       const pose = sim.pose();
       if (hit && !this.wasHit && this.speedBefore > 0.6) {
         this.bang(this.speedBefore);
         this.city.faults++;
         if (hit === 'traffic' || hit === 'car') this.hud.toast('Вы задели машину. Эта поездка уже с нарушением', 2600);
+        this.advise = 2.8;
       }
       this.wasHit = !!hit;
       const event = this.city.after(h, pose);
+      if (this.advise > 0 && (this.advise -= h) <= 0) this.showCondition();
+      this.atWork = this.city.atService(pose) && this.car.damage.loss > 0 ? this.atWork + h : 0;
+      if (this.atWork > 1) this.repair();
       if (event === 'red') this.hud.toast('Вы проехали на красный. Эта поездка уже с нарушением', 2600);
       if (event === 'done') this.arrive();
       if (event === 'next') {
@@ -475,7 +495,57 @@ export class Game {
     this.speedBefore = Math.hypot(sim.body.linvel().x, sim.body.linvel().z);
   }
 
+  /** Everything a hit does besides the car itself: the other car, bits on the road, the noise of glass. */
+  crumple({ v, other, world }) {
+    const parked = this.standing.get(other);
+    const moving = this.city.traffic.cars.find((c) => c.body && c.body.numColliders() && c.body.collider(0).handle === other);
+    const theirs = parked || (moving && !moving.bus ? moving : null);
+    if (theirs) dent(theirs, world, dentDepth(v));
+    if (parked) this.parked.timer = 0;
+    if (v > 2) this.debris.burst(world, v, theirs || moving ? ['glass', 'red', 'dark'] : ['glass', 'dark'], this.car.sim.body.linvel());
+    if (v > 4) this.sound.shatter();
+  }
+
+  /** Once in a while: how bad it is and what to do about it. */
+  showCondition() {
+    const { health, power, pull } = this.car.damage;
+    const level = health > 80 ? 0 : health > 50 ? 1 : 2;
+    if (level <= (this.advised || 0)) return;
+    this.advised = level;
+    const why = power < 0.8 ? 'Двигатель потерял мощность. ' : pull ? 'Машину тянет в сторону. ' : 'Машина повреждена. ';
+    this.hud.toast(`${why}<b>Автосервис</b> есть на карте`, 4200);
+  }
+
+  repair() {
+    this.car.repair();
+    this.debris.clear();
+    this.atWork = this.advised = 0;
+    this.sound.repaired();
+    this.hud.toast('Машину починили', 2600);
+  }
+
+  /** The car is taken to the workshop and comes out as new. */
+  tow() {
+    if (this.mode !== 'free') return;
+    this.input.releaseAll();
+    this.input.lever = false;
+    this.car.sim.place(SERVICE.x, 0.02, SERVICE.z, SERVICE.yaw + Math.PI); // nose towards the street
+    this.debris.clear();
+    this.car.sync(1);
+    this.cameraController.snap();
+    if (this.city.toService) this.city.goAnywhere(this.car.sim.pose());
+    else this.city.plan(this.car.sim.pose());
+    this.newTrip();
+    this.menu.hide();
+    this.paused = false;
+    this.repair();
+  }
+
   arrive() {
+    if (this.city.toService) {
+      if (this.car.damage.loss > 0) this.repair();
+      return;
+    }
     const clean = !this.city.faults;
     const t = this.progress.arrive(clean);
     this.sound.success(clean ? 3 : 1);
@@ -537,6 +607,7 @@ export class Game {
         },
       );
       this.car.sync(alpha);
+      this.car.showDamage();
       this.alpha = alpha;
       for (const e of city.traffic.events.splice(0)) this.sound.honk(Math.hypot(e.car.x - this.car.position.x, e.car.z - this.car.position.z), e.car.bus);
       this.obstacles.update();
@@ -544,6 +615,7 @@ export class Game {
       if (session?.state === 'crash' && (this.crashTimer += dt) > CRASH_PAUSE) this.finish(() => this.menu.crash(this.level, session.hit));
       else if (this.progress.settings.sensors && Math.abs(sim.speed) < 4 && session?.state !== 'crash') this.sound.sensor(this.sensors.nearest, RANGE);
     }
+    this.debris.update(this.paused ? 0 : dt, this.car.bonnet(this._focus), this.mode === 'free' ? this.car.damage.smoke : 0, this.canvas.height);
     this.sound.update(this.paused ? null : this.car, this.cameraController.view.id === 'cockpit');
     if (session) this.marker.update(dt, session);
     this.cameraController.update(dt);
@@ -589,6 +661,7 @@ export class Game {
       stalls: this.lot.stalls.length,
       parkedCars: this.parked.cars.length,
       car: this.car.spec.id,
+      health: this.car.damage.health,
       mode: this.mode,
       trip: this.city.on ? { to: this.city.place.title, left: this.city.guide(this.car.sim.pose()).d, faults: this.city.faults, cars: this.city.traffic.cars.length } : null,
       task: this.session && { number: this.level.number, state: this.session.state, gate: this.session.gate, time: this.session.time },

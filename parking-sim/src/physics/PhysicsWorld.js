@@ -105,6 +105,26 @@ export class PhysicsWorld {
     return kind;
   }
 
+  /** Where things (not ground or kerbs) press on the colliders: {points: [{x, y, z}], other}, or null. */
+  contacts(colliders) {
+    const points = [];
+    let other = null;
+    for (const own of colliders) {
+      this.world.contactPairsWith(own, (c) => {
+        if (this.low.has(c.handle)) return;
+        this.world.contactPair(own, c, (m) => {
+          for (let i = 0; i < m.numSolverContacts(); i++) {
+            const p = m.solverContactPoint(i);
+            if (!p) continue;
+            points.push({ x: p.x, y: p.y, z: p.z });
+            other = c.handle;
+          }
+        });
+      });
+    }
+    return points.length ? { points, other } : null;
+  }
+
   /** Metres from a point along a level direction to the nearest obstacle, up to `max`. */
   distance(from, dir, max, body) {
     const seen = (c) => !this.low.has(c.handle);

@@ -218,6 +218,8 @@ for (const x of [-174.5, -165.5]) for (const z of [61, 79]) FUEL.pumps.push({ x,
 FUEL.pumps.forEach((p) => {
   for (const s of [-1, 1]) SPOTS.push({ x: p.x + s * 2.15, z: p.z, yaw: s > 0 ? NORTH : SOUTH, w: 2.6, l: 6, block: 'W2', side: 'e', kind: 'pump' });
 });
+/** In front of the workshop next to the pumps: cars that stop here are repaired. */
+export const SERVICE = { x: -181.6, z: 94.3, yaw: WEST, w: 3, l: 6, block: 'W2', side: 'e', kind: 'service' };
 
 // ---------------------------------------------------------------- buildings
 /**

@@ -10,7 +10,7 @@ import { BLOCK, BUILDINGS, DIR, FENCES, FUEL, LAWN_Y } from './plan.js';
 const SHOPS = [
   ['ХЛЕБ', '#7a3b1d'], ['КОФЕЙНЯ', '#3b2a22'], ['АПТЕКА', '#1c7a48'], ['ЦВЕТЫ', '#8b2f5a'], ['КНИГИ', '#1f3f63'], ['ПРОДУКТЫ', '#a32a22'], ['ОПТИКА', '#22565e'], ['ПЕКАРНЯ', '#8a5a1c'],
   ['ОДЕЖДА', '#26282b'], ['РЕМОНТ ОБУВИ', '#5a4433'], ['САЛОН КРАСОТЫ', '#6a3a6e'], ['ИГРУШКИ', '#c2571b'], ['ЗООТОВАРЫ', '#3f6b2a'], ['АВТОЗАПЧАСТИ', '#1b57b5'], ['СПОРТТОВАРЫ', '#14532f'], ['СТОЛОВАЯ', '#9a2f2f'],
-  ['ТОРГОВЫЙ ЦЕНТР', '#173a5e'], ['ЗАПРАВКА', '#0f5c3a'], ['МОЙКА', '#1b57b5'], ['МАГАЗИН', '#0f5c3a'],
+  ['ТОРГОВЫЙ ЦЕНТР', '#173a5e'], ['ЗАПРАВКА', '#0f5c3a'], ['АВТОСЕРВИС', '#1b57b5'], ['МАГАЗИН', '#0f5c3a'],
 ];
 const S = 1024;
 /** Pixel rectangle of the atlas as [u0, v0, u1, v1]. */
@@ -455,7 +455,7 @@ export class TownBuildings {
     for (const [a, b] of [[-30, -8], [-14, 6], [8, -12], [28, 4], [36, -16]]) box('metal', 0x9aa0a6, a, H, b, 4, 1.8, 3);
   }
 
-  /** Filling station: canopy, pumps, a shop and a car wash. */
+  /** Filling station: canopy, pumps, a shop and a workshop. */
   filling() {
     const { matte, metal } = this.b;
     const { x, z, pumps, canopy: [cw, cl], shop, wash } = FUEL;

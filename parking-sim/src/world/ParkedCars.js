@@ -131,17 +131,40 @@ function hullPoints(geometry, maxHalfWidth) {
   return new Float32Array(out);
 }
 
+/** One dent per instance: how deep, direction of the push, where the surface is, how far from the middle. */
+const DENT = `
+attribute vec4 aDent;
+float dentAt(vec3 p) {
+  vec2 n = vec2(sin(aDent.y), cos(aDent.y));
+  float s = clamp((dot(p.xz, n) - aDent.z) / 0.95, 0.0, 1.0);
+  float u = clamp(abs(p.x * n.y - p.z * n.x - aDent.w) / 0.95, 0.0, 1.0);
+  float e = clamp(abs(p.y - 0.62) / 0.6, 0.0, 1.0);
+  float w = (1.0 - s * s * (3.0 - 2.0 * s)) * (1.0 - u * u * (3.0 - 2.0 * u)) * (1.0 - e * e);
+  return aDent.x * w * (1.0 + 0.16 * sin(p.x * 11.0) * sin(p.y * 13.0 + p.z * 4.0));
+}
+vec3 dented(vec3 p) { return p + vec3(sin(aDent.y), 0.0, cos(aDent.y)) * dentAt(p); }
+`;
+
 /** Standard three.js shading with roughness, metalness, paint and plate taken from attributes. */
 export function makeMaterial(atlas, clearcoat, lamps = false) {
   const Material = clearcoat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const mat = new Material({ vertexColors: true, map: atlas, ...(clearcoat ? { clearcoat: 1, clearcoatRoughness: 0.04 } : {}) });
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 aLook;\nattribute vec2 aCell;\nvarying vec3 vLook;${lamps ? '\nattribute float aBrake;\nvarying float vLit;' : ''}`)
+      .replace('#include <common>', `#include <common>\nattribute vec3 aLook;\nattribute vec2 aCell;\n${DENT}\nvarying vec3 vLook;${lamps ? '\nattribute float aBrake;\nvarying float vLit;' : ''}`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
         vMapUv = uv.x < 0.0 ? vec2(1.0 - 0.5 / ${GRID}.0, 0.5 / ${ROWS}.0) : (uv + aCell) / vec2(${GRID}.0, ${ROWS}.0);
         vLook = vec3(aLook.xy, max(0.0, aLook.z));${lamps ? '\nvLit = max(0.0, -aLook.z) * aBrake;' : ''}`)
-      .replace('#include <color_vertex>', 'vColor = mix(color, instanceColor, max(0.0, aLook.z));');
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        if (aDent.x > 0.0) {
+          vec3 dt = normalize(abs(normal.y) < 0.8 ? vec3(normal.z, 0.0, -normal.x) : vec3(0.0, -normal.z, normal.y));
+          vec3 ds = cross(normal, dt);
+          vec3 dp = dented(position);
+          objectNormal = normalize(cross(dented(position + dt * 0.02) - dp, dented(position + ds * 0.02) - dp));
+        }`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (aDent.x > 0.0) transformed = dented(position);')
+      .replace('#include <color_vertex>', `vColor = mix(color, instanceColor, max(0.0, aLook.z));
+        if (aDent.x > 0.0) vColor *= 1.0 - 0.45 * clamp(dentAt(position) * 7.0, 0.0, 1.0);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vLook;${lamps ? '\nvarying float vLit;' : ''}`)
       .replace('#include <emissivemap_fragment>', lamps ? 'totalEmissiveRadiance += vec3(1.5, 0.02, 0.015) * vLit;' : '#include <emissivemap_fragment>')
@@ -164,6 +187,18 @@ export function carShapes(gltf) {
 
 export const carSolids = (cars, shapes) => cars.map((c) => ({ type: 'hull', points: shapes[c.type].points, x: c.x, z: c.z, rot: c.yaw, kind: 'car' }));
 
+export const WHOLE = [0, 0, 0, 0];
+
+/** Dents a parked or driving car. @param at {x, z, dx, dz}: where, and the push on the player's car */
+export function dent(car, at, depth) {
+  if (depth < 0.01 || depth < (car.dent?.[0] || 0)) return;
+  const [s, c] = [Math.sin(car.yaw), Math.cos(car.yaw)];
+  const [x, z] = [at.x - car.x, at.z - car.z];
+  const local = [x * c - z * s, x * s + z * c];
+  const n = [-(at.dx * c - at.dz * s), -(at.dx * s + at.dz * c)]; // the other way round for the other car
+  car.dent = [depth, Math.atan2(n[0], n[1]), local[0] * n[0] + local[1] * n[1], local[0] * n[1] - local[1] * n[0]];
+}
+
 export class ParkedCars {
   /** @param capacity the most cars setCars() will ever be given */
   constructor(gltf, capacity, { detail = 'high' } = {}) {
@@ -181,6 +216,7 @@ export class ParkedCars {
       const mesh = (object, material) => {
         const m = new THREE.InstancedMesh(pack(object, near.userData), material, capacity);
         m.geometry.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2));
+        m.geometry.setAttribute('aDent', new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4));
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
         m.receiveShadow = true;
         m.frustumCulled = false; // the instances move between the meshes all the time
@@ -196,6 +232,7 @@ export class ParkedCars {
 
   /** Replaces all cars. @param cars list of {type 0..2, x, z, yaw, paint, plate} */
   setCars(cars) {
+    for (const c of cars) c.dent = null;
     this.cars = cars;
     const flat = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -264,11 +301,12 @@ export class ParkedCars {
         mesh.setMatrixAt(i, c.matrix);
         mesh.setColorAt(i, c.color);
         mesh.geometry.attributes.aCell.setXY(i, c.cell[0], c.cell[1]);
+        mesh.geometry.attributes.aDent.setXYZW(i, ...(c.dent || WHOLE));
       }
       for (const [k, m] of levels.entries()) {
         m.count = n[k];
         m.visible = m.count > 0;
-        m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.aCell.needsUpdate = true;
+        m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.aCell.needsUpdate = m.geometry.attributes.aDent.needsUpdate = true;
       }
     }
   }

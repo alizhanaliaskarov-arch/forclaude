@@ -7,7 +7,7 @@ const W = TOWN.x1 - TOWN.x0 + 2 * EDGE;
 const H = TOWN.z1 - TOWN.z0 + 2 * EDGE;
 const C = { land: '#2b3a2c', block: '#50555a', lawn: '#3f5a3c', street: '#9ea2a5', house: '#c9c3b4', water: '#4f8fae', path: '#8a8f86', yard: '#83878b', route: '#ffc928', me: '#ffffff' };
 const FONT = '"Sofia Sans Condensed", "Arial Narrow", Arial, sans-serif';
-const PLACES = [['Супермаркет', SHOP.x, SHOP.front - SHOP.depth / 2], ['Заправка', FUEL.x - 30, FUEL.z], ['Офисы', 235, 60], ['Парк', 60, 335], ['Торговый центр', 225, 385]];
+const PLACES = [['Супермаркет', SHOP.x, SHOP.front - SHOP.depth / 2], ['Заправка', FUEL.x - 30, FUEL.z - 12], ['Автосервис', FUEL.x - 42, FUEL.z + 50], ['Офисы', 235, 60], ['Парк', 60, 335], ['Торговый центр', 225, 385]];
 
 function paint(k) {
   const c = document.createElement('canvas');
