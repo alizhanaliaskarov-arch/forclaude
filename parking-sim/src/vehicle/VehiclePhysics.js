@@ -53,7 +53,7 @@ export class VehiclePhysics {
     this.controller = c;
     const sus = spec.suspension;
     const sag = G / (4 * sus.stiffness);
-    const hardY = spec.wheelRadius + sus.rest - sag; // wheels sit at ride height when parked
+    const hardY = spec.wheelRadius + sus.rest - sag + (sus.drop || 0); // at ride height when parked; a lowered body moves its springs up
     const zf = spec.wheelbase / 2;
     this.wheelPos = [
       { x: spec.trackHalf, z: zf },

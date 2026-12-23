@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PhysicsWorld, STEP } from '../physics/PhysicsWorld.js';
 import { Vehicle } from '../vehicle/Vehicle.js';
 import { CarModel } from '../vehicle/CarModel.js';
-import { carById, lookOf, modelOf } from '../vehicle/specs.js';
+import { RIMS, TINTS, carById, lookOf, modelOf } from '../vehicle/specs.js';
 import { DriveInput } from '../controls/DriveInput.js';
 import { CameraController, VIEWS } from '../controls/CameraController.js';
 import { Debris } from '../vehicle/Debris.js';
@@ -18,6 +18,7 @@ import { Sensors, RANGE } from '../vehicle/Sensors.js';
 import { LEVELS, START, randomLevel, sceneryOf, targetOf } from '../game/levels.js';
 import { Session } from '../game/Session.js';
 import { Progress } from '../game/Progress.js';
+import { TOWING, repairCost, roubles } from '../game/money.js';
 import { Marker } from '../game/Marker.js';
 import { Obstacles } from '../game/Obstacles.js';
 import { Sound } from '../audio/Sound.js';
@@ -47,7 +48,11 @@ export class Game {
     const actions = {
       camera: driving(() => this.nextCamera()),
       reset: driving(() => (this.mode === 'task' ? this.restart() : this.resetCar(true))),
-      respawn: driving(() => this.mode === 'free' && this.resetCar(false)),
+      respawn: driving(() => {
+        if (this.mode !== 'free') return;
+        this.resetCar(false);
+        this.city.carried(this.car.sim.pose());
+      }),
       map: driving(() => this.openMap()),
       restart: driving(() => this.restart()),
       pause: () => this.togglePause(),
@@ -81,7 +86,12 @@ export class Game {
       garage: () => this.goGarage(),
       car: (id) => this.viewCar(id),
       paint: (v) => this.dress('paint', v),
-      rim: (v) => this.dress('rim', v),
+      rim: (v) => this.pick('rim', RIMS.find((r) => r.id === v)),
+      tint: (v) => this.pick('tint', TINTS.find((t) => t.id === v)),
+      buy: () => this.buyTrial(),
+      buycar: (id) => this.buyCar(id),
+      upgrade: (kind) => this.upgrade(kind),
+      tab: (name) => this.showTab(name),
       rimColor: (v) => this.dress('rimColor', v),
       spin: (dx, dy) => this.cameraController.spin(dx, dy),
       go: () => this.go(),
@@ -143,7 +153,7 @@ export class Game {
   /** Loads what comes over the network: the physics engine and the cars. */
   async load() {
     const loader = (this.loader = new GLTFLoader());
-    const spec = carById(this.progress.car);
+    const spec = this.progress.specOf(this.progress.car);
     const [rapier, model, others] = await Promise.all([
       import('@dimforge/rapier3d-compat').then(async (m) => {
         await m.default.init();
@@ -204,10 +214,14 @@ export class Game {
   }
 
   goHome() {
+    const bill = this.mode === 'free' ? this.settleRepair() : null;
+    this.trial = null;
     this.leave();
     this.setScenery(FREE);
     this.place(LOBBY);
     this.menu.home();
+    if (bill !== null) this.menu.notice(`Машину починили. Ремонт: ${roubles(bill)}`);
+    this.applyLook(this.car.model, this.lookFor(this.car.spec.id));
     this.showLobby();
     this.showCar(this.progress.car); // after a look at a closed one
   }
@@ -216,28 +230,89 @@ export class Game {
 
   goGarage() {
     if (this.mode !== 'menu') this.goHome();
+    this.trial = null;
     this.menu.garage(this.progress.car);
     this.cameraController.showcase(GARAGE);
   }
 
   /** Puts a car on show; an open one is also the car to drive from now on. */
   viewCar(id) {
+    if (this.mode !== 'menu') this.goGarage(); // straight from the result of a task
+    this.dropTrial();
     if (this.progress.has(carById(id))) this.progress.choose(id);
     this.menu.garage(id);
     return this.showCar(id);
   }
 
   dress(key, value) {
+    this.progress.dress(this.progress.car, key, value);
+    this.refreshGarage();
+  }
+
+  /** What the car wears: the saved look and, on top of it, what is being tried on. */
+  lookFor(id) {
     const { car, looks } = this.progress;
-    this.progress.dress(car, key, value);
-    if (this.car.spec.id === car) this.applyLook(this.car.model, looks[car]);
-    this.menu.garage(car);
+    return this.trial && id === car ? { ...looks[id], [this.trial.key]: this.trial.item.id } : looks[id];
+  }
+
+  refreshGarage() {
+    const { car } = this.progress;
+    if (this.car.spec.id === car) this.applyLook(this.car.model, this.lookFor(car));
+    this.menu.garage(car, this.trial);
+  }
+
+  /** Rims and tints: what is owned goes on at once, the rest may be tried on first. */
+  pick(key, item) {
+    const own = this.progress.has(item);
+    this.trial = own ? null : { key, item };
+    if (own) this.dress(key, item.id);
+    else this.refreshGarage();
+  }
+
+  dropTrial() {
+    if (!this.trial) return;
+    this.trial = null;
+    this.applyLook(this.car.model, this.lookFor(this.car.spec.id));
+  }
+
+  buyTrial() {
+    const { trial } = this;
+    if (!trial || !this.progress.buy(trial.item)) return;
+    this.trial = null;
+    this.sound.gate();
+    this.dress(trial.key, trial.item.id);
+  }
+
+  buyCar(id) {
+    if (!this.progress.buy(carById(id))) return;
+    this.sound.success(3);
+    this.viewCar(id);
+    this.menu.notice('Машина ваша. На ней уже можно ехать.');
+  }
+
+  upgrade(kind) {
+    const { car } = this.progress;
+    if (!this.progress.upgrade(car, kind)) return;
+    this.sound.repaired();
+    // a car that is still loading gets its numbers when it is put on the site
+    if (this.car.spec.id === car) {
+      this.car.retune(this.progress.specOf(car));
+      this.settle();
+    }
+    this.refreshGarage();
+  }
+
+  showTab(name) {
+    this.dropTrial();
+    this.menu.tab = name;
+    this.refreshGarage();
   }
 
   applyLook(model, names) {
     const look = lookOf(names);
     model.setPaint(look.paint);
     model.setRims(look.rim, look.rimColor);
+    model.setTint(look.tint);
   }
 
   /** Swaps the car on the site for another one. Resolves to false when it could not be loaded. */
@@ -271,10 +346,11 @@ export class Game {
     return true;
   }
 
-  install(spec, model) {
+  install({ id }, model) {
     const old = this.car;
+    const spec = this.progress.specOf(id); // work may have been done on it while it was loading
     model.setReflections(this.reflections);
-    this.applyLook(model, this.progress.looks[spec.id]); // it may have changed while loading
+    this.applyLook(model, this.lookFor(id)); // it may have changed while loading
     old.dispose();
     this.car = new Vehicle(this.physics, model, spec, old.sim.spawn);
     this.scene.add(model.root);
@@ -487,9 +563,9 @@ export class Game {
       if (event === 'crash') this.bang(this.speedBefore);
       if (event === 'done') {
         const { result } = this.session;
-        const opened = this.level.number ? this.progress.record(this.level.number, result) : [];
+        const earned = this.level.number ? this.progress.record(this.level.number, result) : this.progress.practise(result);
         this.sound.success(result.stars);
-        this.finish(() => this.menu.result(this.level, result, opened));
+        this.finish(() => this.menu.result(this.level, result, earned));
       }
     }
     this.speedBefore = Math.hypot(sim.body.linvel().x, sim.body.linvel().z);
@@ -516,12 +592,22 @@ export class Game {
     this.hud.toast(`${why}<b>Автосервис</b> есть на карте`, 4200);
   }
 
-  repair() {
+  /** Repairs the car and pays for it. @returns roubles, or null when there was nothing to repair */
+  settleRepair(extra = 0) {
+    const { damage } = this.car;
+    if (!damage.loss) return null;
+    const paid = this.progress.pay(repairCost(damage.health) + extra);
     this.car.repair();
+    return paid;
+  }
+
+  /** @param extra roubles for the tow truck */
+  repair(extra = 0) {
+    const paid = this.settleRepair(extra);
     this.debris.clear();
     this.atWork = this.advised = 0;
     this.sound.repaired();
-    this.hud.toast('Машину починили', 2600);
+    this.hud.toast(`Машину починили: <b>−${roubles(paid)}</b>`, 2800);
   }
 
   /** The car is taken to the workshop and comes out as new. */
@@ -534,11 +620,11 @@ export class Game {
     this.car.sync(1);
     this.cameraController.snap();
     if (this.city.toService) this.city.goAnywhere(this.car.sim.pose());
-    else this.city.plan(this.car.sim.pose());
+    else this.city.carried(this.car.sim.pose());
     this.newTrip();
     this.menu.hide();
     this.paused = false;
-    this.repair();
+    this.repair(TOWING);
   }
 
   arrive() {
@@ -547,9 +633,10 @@ export class Game {
       return;
     }
     const clean = !this.city.faults;
-    const t = this.progress.arrive(clean);
+    const pay = roubles(this.progress.arrive(clean, this.city.metres));
+    const t = this.progress.trips;
     this.sound.success(clean ? 3 : 1);
-    this.hud.toast(clean ? `Доехали без нарушений. Подряд: <b>${t.clean}</b>` : 'Доехали. В следующий раз попробуйте без нарушений', 3300);
+    this.hud.toast(clean ? `<b>+${pay}</b> Доехали без нарушений, подряд: ${t.clean}` : `<b>+${pay}</b> Доехали. Без нарушений платят вдвое больше`, 3600);
   }
 
   bang(speed) {
@@ -661,6 +748,7 @@ export class Game {
       stalls: this.lot.stalls.length,
       parkedCars: this.parked.cars.length,
       car: this.car.spec.id,
+      money: this.progress.money,
       health: this.car.damage.health,
       mode: this.mode,
       trip: this.city.on ? { to: this.city.place.title, left: this.city.guide(this.car.sim.pose()).d, faults: this.city.faults, cars: this.city.traffic.cars.length } : null,

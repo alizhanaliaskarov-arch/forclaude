@@ -1,21 +1,23 @@
 // Proves that every parking task can be done: an autopilot drives the real car through each of them.
 // Run: npm run test:levels            (all, in parallel)
 //      node tests/levels.test.mjs 7 12 r3   (only these; r = random task with that seed)
-//      add --car=van for another car, npm run test:cars takes all of them
+//      add --car=van for another car, --tuned for one with all the work done, npm run test:cars takes all of them
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { LEVELS, randomLevel, sceneryOf, targetOf } from '../src/game/levels.js';
 import { Session } from '../src/game/Session.js';
 import { carById } from '../src/vehicle/specs.js';
+import { tune } from '../src/vehicle/tuning.js';
 
 const which = process.argv.find((a) => a.startsWith('--car='));
-const spec = carById(which ? which.slice(6) : 'sedan');
-const args = process.argv.slice(2).filter((a) => a !== which);
+const tuned = process.argv.includes('--tuned');
+const spec = tune(carById(which ? which.slice(6) : 'sedan'), tuned ? { engine: 3, brakes: 3, chassis: 3, weight: 3 } : {});
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (!args.length) {
   const jobs = [...LEVELS.map((l) => String(l.number)), ...Array.from({ length: 10 }, (_, i) => 'r' + (i + 1))];
   const n = Math.min(4, availableParallelism());
   const codes = await Promise.all(
-    Array.from({ length: n }, (_, k) => new Promise((done) => fork(new URL(import.meta.url), [...jobs.filter((_, i) => i % n === k), `--car=${spec.id}`]).on('exit', done))),
+    Array.from({ length: n }, (_, k) => new Promise((done) => fork(new URL(import.meta.url), [...jobs.filter((_, i) => i % n === k), `--car=${spec.id}`, ...(tuned ? ['--tuned'] : [])]).on('exit', done))),
   );
   const bad = codes.reduce((a, c) => a + (c ?? 1), 0);
   console.log(bad ? `${spec.id}: ${bad} FAILED` : `${spec.id}: all ${jobs.length} tasks passed`);

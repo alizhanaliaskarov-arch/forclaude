@@ -1,7 +1,9 @@
 // The screens over the scene: start, list of tasks, task card, pause, crash, result.
 import { CHAPTERS, LEVELS } from '../game/levels.js';
 import { PRECISE } from '../game/Session.js';
-import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, carById, power, turningCircle } from '../vehicle/specs.js';
+import { TOWING, repairCost, roubles, tripPay } from '../game/money.js';
+import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, TINTS, carById, power, turningCircle } from '../vehicle/specs.js';
+import { STEPS, UPGRADES, sprint, stopping, tune } from '../vehicle/tuning.js';
 
 const CRASH = {
   car: 'Вы задели припаркованную машину.',
@@ -48,8 +50,7 @@ function rimSvg(id) {
   }[id]();
   return `<svg class="wheel" viewBox="-20 -20 40 40" aria-hidden="true"><circle class="behind" r="19.500"/><g fill="none" stroke="currentColor">${arms}<circle r="16" stroke-width="1.300"/></g><circle r="3.600" fill="currentColor"/></svg>`;
 }
-const plural = (n, [one, few, many]) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
-const forStars = (n) => `${n} ${plural(n, ['звезду', 'звезды', 'звёзд'])}`;
+const lower = (t) => t[0].toLowerCase() + t.slice(1);
 
 const star = (on) => `<svg class="star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.300l2.950 6.200 6.750.86-4.970 4.660 1.290 6.700L12 17.430 5.980 20.720l1.290-6.700L2.300 9.360l6.750-.86z"/></svg>`;
 const stars = (n) => `<span class="stars" role="img" aria-label="Звёзды: ${n} из 3">${[1, 2, 3].map((i) => star(i <= n)).join('')}</span>`;
@@ -59,6 +60,7 @@ export class Menu {
   /** @param progress Progress @param on {act: fn} called with the value after the colon in data-act */
   constructor(progress, on) {
     this.progress = progress;
+    this.tab = 'look'; // of the garage: 'look' or 'tuning'
     this.root = document.getElementById('menu');
     this.root.addEventListener('click', (e) => {
       const el = e.target.closest('[data-act]');
@@ -124,39 +126,83 @@ export class Menu {
     this.show('home', `<div class="panel">
       <h1>Парковка</h1>
       <p class="lead">${first ? '30 заданий от первого заезда до полной стоянки. Заденете что-нибудь — начнёте сначала.' : `Собрано звёзд: ${p.stars} из ${LEVELS.length * 3}`}</p>
+      <p class="wallet">${roubles(p.money)}</p>
       <div class="acts">${main}${finished ? '' : button('levels', 'Все задания')}${button('random', 'Случайное место')}${button('free', 'Кататься по городу')}${button('garage', `Гараж: ${carById(p.car).name.toLowerCase()}`)}</div>
       ${this.switches()}<p class="notice" role="status" hidden></p></div>`);
   }
 
-  /** @param id the car on show; it is the chosen one only when it is open */
-  garage(id) {
+  /** @param id the car on show; it is the chosen one only when it is owned @param trial {key, item} being tried on */
+  garage(id, trial = null) {
     const p = this.progress;
     const car = carById(id);
-    const open = p.has(car);
-    const look = p.looks[id];
+    const own = p.has(car);
     const old = this.screen === 'garage' && this.root.querySelector('.panel');
-    const scroll = old ? old.scrollTop : 0;
+    const scroll = old && this.shownTab === this.tab ? old.scrollTop : 0;
     const focus = old && this.root.contains(document.activeElement) ? document.activeElement.dataset.act : null;
     const paint = (c) => css(PAINTS.find((x) => x.id === p.looks[c.id].paint).color);
-    const stall = (c) => `<button type="button" class="stall ${c.id === id ? 'next' : ''} ${p.has(c) ? '' : 'locked'}" data-act="car:${c.id}" aria-pressed="${c.id === id}" aria-label="${c.name}${p.has(c) ? '' : `, закрыт, нужно ${forStars(c.stars)}`}">
+    const stall = (c) => `<button type="button" class="stall ${c.id === id ? 'next' : ''} ${p.has(c) ? '' : 'locked'}" data-act="car:${c.id}" aria-pressed="${c.id === id}" aria-label="${c.name}${p.has(c) ? '' : `, стоит ${roubles(c.price)}`}">
         <span class="stop"></span><span class="bay">${carSvg(p.has(c) ? paint(c) : '#6a6e73', c)}</span>
-        <span class="need">${p.has(c) ? '' : `${star(true)}${c.stars}`}</span></button>`;
+        <span class="need">${p.has(c) ? '' : `${c.price / 1000} тыс.`}</span></button>`;
     const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
-    const dot = (key, c) => `<button type="button" class="dot" data-act="${key}:${c.id}" aria-pressed="${look[key] === c.id}" aria-label="${c.name}" title="${c.name}" style="--c:${css(c.color)}"></button>`;
-    const metal = css(RIM_COLORS.find((c) => c.id === look.rimColor).color);
-    const rim = (r) => `<button type="button" class="rimpick" data-act="rim:${r.id}" aria-pressed="${look.rim === r.id}" ${p.has(r) ? '' : 'aria-disabled="true"'} aria-label="${r.name}${p.has(r) ? '' : `, закрыты, нужно ${forStars(r.stars)}`}" title="${r.name}">${rimSvg(r.id)}${p.has(r) ? '' : `<span class="need">${star(true)}${r.stars}</span>`}</button>`;
+    const tab = (name, text) => `<button type="button" class="tab" data-act="tab:${name}" aria-pressed="${this.tab === name}">${text}</button>`;
+    const spec = p.specOf(id);
     this.show('garage', `<div class="panel">
-      <header>${button('home', 'Назад', 'small')}<h1>Гараж</h1><span class="total">${star(true)}${p.stars}</span></header>
+      <header>${button('home', 'Назад', 'small')}<h1>Гараж</h1><span class="total">${roubles(p.money)}</span></header>
       <div class="row">${CARS.map(stall).join('')}</div>
-      <h2>${car.name}</h2><p class="lead">${car.about}</p>
-      ${open ? `<h3>Цвет кузова</h3><div class="dots">${PAINTS.map((c) => dot('paint', c)).join('')}</div>
-      <h3>Диски</h3><div class="rims${look.rimColor === 'black' ? ' dark' : ''}" style="color:${metal}">${RIMS.map(rim).join('')}</div>
-      <div class="dots">${RIM_COLORS.map((c) => dot('rimColor', c)).join('')}</div>`
-      : `<p class="shut">${star(true)}<span>Откроется за ${forStars(car.stars)}. У вас ${p.stars}, осталось собрать ${car.stars - p.stars}.</span></p><div class="acts">${button(`level:${p.next}`, `К заданию ${p.next}`, 'main')}</div>`}
-      <dl class="facts">${fact('Длина', `${comma(car.length, 2)} м`)}${fact('Разворот', `${comma(turningCircle(car))} м`)}${fact('Мощность', `${power(car)} л. с.`)}${fact('До 100 км/ч', `${comma(car.zeroToHundred)} с`)}${fact('Масса', `${car.mass} кг`)}${fact('Привод', DRIVE[car.drive])}</dl>
+      <h2>${car.name}</h2>
+      ${own ? `<div class="tabs">${tab('look', 'Внешний вид')}${tab('tuning', 'Тюнинг')}</div>${this.tab === 'tuning' ? this.tuning(car) : this.wardrobe(id, trial)}` : `<p class="lead">${car.about}</p>${this.offer(car.price, `buycar:${id}`, 'Купить')}`}
+      ${own ? `<p class="lead story">${car.about}</p>` : ''}
+      <dl class="facts">${fact('Длина', `${comma(car.length, 2)} м`)}${fact('Разворот', `${comma(turningCircle(car))} м`)}${fact('Мощность', `${power(spec)} л. с.`)}${fact('До 100 км/ч', `${comma(sprint(spec))} с`)}${fact('Масса', `${spec.mass} кг`)}${fact('Привод', DRIVE[car.drive])}</dl>
       <p class="notice" role="status" hidden></p></div>`);
+    this.shownTab = this.tab;
     this.root.querySelector('.panel').scrollTop = scroll;
     if (focus) this.root.querySelector(`[data-act="${focus}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** A price with a button, or what is missing and where to earn it. */
+  offer(price, act, verb) {
+    const p = this.progress;
+    if (p.money >= price) return `<div class="acts">${button(act, `${verb} за ${roubles(price)}`, 'main')}</div>`;
+    return `<p class="short">Стоит ${roubles(price)}, не хватает ${roubles(price - p.money)}. Деньги платят за задания и поездки по городу.</p>
+      <div class="acts">${p.levels[LEVELS.length] ? button('levels', 'К заданиям', 'main') : button(`level:${p.next}`, `К заданию ${p.next}`, 'main')}</div>`;
+  }
+
+  wardrobe(id, trial) {
+    const p = this.progress;
+    const look = trial ? { ...p.looks[id], [trial.key]: trial.item.id } : p.looks[id];
+    const dot = (key, c) => `<button type="button" class="dot" data-act="${key}:${c.id}" aria-pressed="${look[key] === c.id}" aria-label="${c.name}" title="${c.name}" style="--c:${css(c.color)}"></button>`;
+    const label = (x) => `aria-label="${x.name}${p.has(x) ? '' : `, ${roubles(x.price)}`}" title="${x.name}"`;
+    const price = (x) => (p.has(x) ? '' : `<span class="need">${roubles(x.price)}</span>`);
+    const metal = css(RIM_COLORS.find((c) => c.id === look.rimColor).color);
+    const rim = (r) => `<button type="button" class="rimpick" data-act="rim:${r.id}" aria-pressed="${look.rim === r.id}" ${label(r)}>${rimSvg(r.id)}${price(r)}</button>`;
+    const tint = (t) => `<button type="button" class="tint" data-act="tint:${t.id}" aria-pressed="${look.tint === t.id}" ${label(t)}>${t.name}${price(t)}</button>`;
+    const offer = (key, verb) => (trial?.key === key ? this.offer(trial.item.price, 'buy', verb) : '');
+    return `<h3>Цвет кузова</h3><div class="dots">${PAINTS.map((c) => dot('paint', c)).join('')}</div>
+      <h3>Диски</h3><div class="rims${look.rimColor === 'black' ? ' dark' : ''}" style="color:${metal}">${RIMS.map(rim).join('')}</div>${offer('rim', 'Купить диски')}
+      <div class="dots">${RIM_COLORS.map((c) => dot('rimColor', c)).join('')}</div>
+      <h3>Стёкла</h3><div class="tints">${TINTS.map(tint).join('')}</div>${offer('tint', 'Затонировать')}`;
+  }
+
+  tuning(car) {
+    const p = this.progress;
+    const levels = p.tuning[car.id];
+    const now = p.specOf(car.id);
+    const what = {
+      engine: (s) => `${power(s)} л. с., до сотни за ${comma(sprint(s))} с`,
+      brakes: (s) => `Со 100 км/ч до остановки ${Math.round(stopping(s))} м`,
+      chassis: (s, n) => (n ? `Ниже на ${n} см, меньше крены, крепче держит дорогу` : 'Заводская высота'),
+      weight: (s) => `Масса ${s.mass} кг`,
+    };
+    const row = (u) => {
+      const n = levels[u.id];
+      const price = u.prices[n];
+      const next = price && tune(car, { ...levels, [u.id]: n + 1 });
+      const missing = price > p.money;
+      return `<li><b>${u.name}</b><span class="steps" role="img" aria-label="Ступень ${n} из ${STEPS}">${u.prices.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>
+        <p>${what[u.id](now, n)}${next ? `<br><span class="after">Станет: ${lower(what[u.id](next, n + 1))}</span>` : ''}</p>
+        ${price ? `<button type="button" class="act small" data-act="upgrade:${u.id}" ${missing ? 'aria-disabled="true"' : ''} aria-label="${u.name}: улучшить за ${roubles(price)}${missing ? ', не хватает денег' : ''}">${roubles(price)}</button>` : '<span class="full">Максимум</span>'}</li>`;
+    };
+    return `<ul class="tuning">${UPGRADES.map(row).join('')}</ul>`;
   }
 
   /** A line at the bottom of the garage or start screen; empty text takes it away. */
@@ -188,17 +234,22 @@ export class Menu {
     if (this.progress.next > 6) this.root.querySelector('.stall.next')?.scrollIntoView({ block: 'center' });
   }
 
+  /** What a repair takes from the wallet. */
+  bill(health, extra = 0) {
+    return roubles(Math.min(this.progress.money, repairCost(health) + extra));
+  }
+
   /** How the car is, when it is not as good as new. */
-  condition(health) {
-    return health < 100 ? `<p class="condition${health < 50 ? ' bad' : ''}"><span>Состояние машины</span><b>${health}%</b><i style="--v:${health}%"></i></p>` : '';
+  condition(health, repair = false) {
+    return health < 100 ? `<p class="condition${health < 50 ? ' bad' : ''}"><span>Состояние машины</span><b>${health}%</b><i style="--v:${health}%"></i>${repair ? `<span>Ремонт в сервисе или при выходе в меню</span><b>${this.bill(health)}</b>` : ''}</p>` : '';
   }
 
   /** @param city CityDrive: where to and how far @param draw paints the canvas @param health of the car, percent */
   map(city, draw, health = 100) {
     const t = this.progress.trips;
     this.show('map', `<div class="panel"><h1>Карта города</h1>
-      <p class="where">${city.place.title}</p><p class="lead">${city.place.about} По улицам ${Math.round(city.route.length / 10) * 10} м.</p>
-      <div class="acts">${button('resume', 'Поехали', 'main')}${button('address', 'Другой адрес')}${health < 100 && !city.toService ? button('service', 'В автосервис') : ''}</div>
+      <p class="where">${city.place.title}</p><p class="lead">${city.place.about} По улицам ${Math.round(city.route.length / 10) * 10} м.${city.toService || city.session.state === 'done' ? '' : ` Заплатят <b>${roubles(tripPay(city.metres, !city.faults, t.clean))}</b>${city.faults ? ', нарушение уже есть' : ', если без нарушений'}.`}</p>
+      <div class="acts">${button('resume', 'Поехали', 'main')}${button('address', 'Другой адрес')}${health < 100 && !city.toService ? button('service', `В автосервис, ремонт ${this.bill(health)}`, 'wide') : ''}</div>
       ${this.condition(health)}<p class="lead">Нажмите на карту, чтобы выбрать место самому.</p>
       ${t.done ? `<p class="lead">Поездок: ${t.done}. Без нарушений подряд: ${t.clean}, лучший результат ${t.best}.</p>` : ''}</div>
       <canvas id="bigmap" role="img" aria-label="Карта города. Нажмите, чтобы выбрать, куда ехать."></canvas>`);
@@ -221,13 +272,13 @@ export class Menu {
     this.screen = 'intro';
   }
 
-  /** @param opened cars and rims that this result has opened */
-  result(level, r, opened = []) {
+  /** @param pay roubles for this result @param within cars that there is now enough money for */
+  result(level, r, { pay, within }) {
     const last = level.number === LEVELS.length;
     const next = !level.number ? button('random', 'Ещё одно место', 'main') : last ? button('levels', 'Все задания', 'main') : button(`level:${level.number + 1}`, `Дальше: ${LEVELS[level.number].title}`, 'main');
     this.show('card result', `<div class="panel">${stars(r.stars)}<h1>${r.stars === 3 ? 'Идеально' : 'Припарковано'}</h1>${this.goals(level, r)}
-      ${opened.length ? `<p class="opened">${star(true)}<span>В гараже открыто: ${opened.map((x) => (RIMS.includes(x) ? `диски «${x.name}»` : x.name.toLowerCase())).join(', ')}</span></p>` : ''}
-      <div class="acts">${next}${opened.length ? button('garage', 'Открыть гараж') : ''}${button('restart', 'Ещё раз')}${last ? '' : button(level.number ? 'levels' : 'home', level.number ? 'Все задания' : 'В меню')}</div></div>`);
+      <p class="earned"><b>+${roubles(pay)}</b><span>Всего ${roubles(this.progress.money)}${within.length ? `, хватает на ${within.map((c) => c.name.toLowerCase()).join(' и ')}` : ''}</span></p>
+      <div class="acts">${next}${within.length ? button(`car:${within.at(-1).id}`, 'Посмотреть в гараже') : ''}${button('restart', 'Ещё раз')}${last ? '' : button(level.number ? 'levels' : 'home', level.number ? 'Все задания' : 'В меню')}</div></div>`);
     this.screen = 'result';
   }
 
@@ -239,8 +290,8 @@ export class Menu {
 
   /** @param city true while driving around the city @param health of the car, percent */
   pause(level, city, health = 100) {
-    this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}${city ? this.condition(health) : ''}
-      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + button('levels', 'Все задания') : ''}${city ? button('map', 'Карта города') : ''}${city && health < 100 ? button('tow', 'Эвакуатор в автосервис') : ''}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
+    this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}${city ? this.condition(health, true) : ''}
+      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + button('levels', 'Все задания') : ''}${city ? button('map', 'Карта города') : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
     this.screen = 'pause';
   }
 }

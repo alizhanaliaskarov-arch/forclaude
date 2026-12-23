@@ -5,7 +5,7 @@ export const SEDAN = {
   id: 'sedan',
   name: 'Седан',
   about: 'Спокойный и послушный. На нём проще всего учиться.',
-  stars: 0, // how many have to be collected before it may be driven
+  price: 0, // roubles
   zeroToHundred: 7.3, // seconds, as the physics test measures it
   mass: 1480,
   comHeight: 0.5, // centre of mass above the ground
@@ -69,7 +69,7 @@ export const HATCH = car({
   id: 'hatch',
   name: 'Хэтчбек',
   about: 'Короче седана на полметра и разворачивается на пятачке.',
-  stars: 0,
+  price: 0,
   zeroToHundred: 9,
   mass: 1190,
   comHeight: 0.52,
@@ -93,7 +93,7 @@ export const SUV = car({
   id: 'suv',
   name: 'Внедорожник',
   about: 'Тяжёлый и высокий, сильнее кренится. Тянет всеми четырьмя колёсами.',
-  stars: 12,
+  price: 15000,
   zeroToHundred: 7.8,
   mass: 1940,
   comHeight: 0.62,
@@ -119,7 +119,7 @@ export const COUPE = car({
   id: 'coupe',
   name: 'Купе',
   about: 'Низкое и очень резвое. Разгоняется быстрее всех, поэтому с газом осторожнее.',
-  stars: 45,
+  price: 45000,
   zeroToHundred: 4.4,
   mass: 1460,
   comHeight: 0.44,
@@ -144,7 +144,7 @@ export const VAN = car({
   id: 'van',
   name: 'Минивэн',
   about: 'Самый длинный. Зато колёса выворачиваются сильнее, чем у остальных.',
-  stars: 25,
+  price: 25000,
   zeroToHundred: 9.8,
   mass: 1870,
   comHeight: 0.6,
@@ -192,11 +192,17 @@ export const PAINTS = [
 export const RIMS = [
   ['twin', 'Двойные спицы', 0],
   ['star', 'Пять лучей', 0],
-  ['aero', 'Обтекаемые', 6],
-  ['multi', 'Тонкие спицы', 18],
-  ['turbine', 'Турбина', 32],
-  ['mesh', 'Сетка', 55],
-].map(([id, name, stars]) => ({ id, name, stars }));
+  ['aero', 'Обтекаемые', 2000],
+  ['multi', 'Тонкие спицы', 3500],
+  ['turbine', 'Турбина', 5000],
+  ['mesh', 'Сетка', 7000],
+].map(([id, name, price]) => ({ id, name, price }));
+
+export const TINTS = [
+  { id: 'factory', name: 'Заводские', price: 0, color: 0x0b1117, opacity: 0.8, metalness: 0.1 },
+  { id: 'dark', name: 'Чёрные', price: 1000, color: 0x040506, opacity: 0.97, metalness: 0.1 },
+  { id: 'mirror', name: 'Зеркальные', price: 3000, color: 0x8fa3b3, opacity: 0.97, metalness: 0.95 },
+];
 
 export const RIM_COLORS = [
   ['silver', 'Серебристый', 0xc9cdd2],
@@ -213,10 +219,11 @@ const FIRST_LOOK = {
   coupe: { paint: 'orange', rim: 'twin', rimColor: 'black' },
   van: { paint: 'navy', rim: 'twin', rimColor: 'silver' },
 };
-export const firstLook = (id) => ({ ...FIRST_LOOK[id] });
+export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory' });
 
 /** Names from the saved game -> what CarModel wants. */
-export const lookOf = ({ paint, rim, rimColor }) => ({
+export const lookOf = ({ paint, rim, rimColor, tint }) => ({
+  tint: TINTS.find((t) => t.id === tint),
   paint: PAINTS.find((p) => p.id === paint).color,
   rim,
   rimColor: RIM_COLORS.find((c) => c.id === rimColor).color,

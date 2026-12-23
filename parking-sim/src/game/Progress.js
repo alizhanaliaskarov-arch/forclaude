@@ -1,8 +1,15 @@
-// Stars, best times and settings, kept in this browser. Works without storage too, until the page closes.
-import { CARS, PAINTS, RIMS, RIM_COLORS, firstLook } from '../vehicle/specs.js';
+// Stars, money, cars and settings, kept in this browser. Works without storage too, until the page closes.
+import { CARS, PAINTS, RIMS, RIM_COLORS, TINTS, firstLook } from '../vehicle/specs.js';
+import { STEPS, UPGRADES, stock, tune } from '../vehicle/tuning.js';
+import { NEW_STAR, taskPay, tripPay } from './money.js';
 
 const KEY = 'parking-sim';
-const CHOICE = { paint: PAINTS, rim: RIMS, rimColor: RIM_COLORS };
+const CHOICE = { paint: PAINTS, rim: RIMS, rimColor: RIM_COLORS, tint: TINTS };
+const GOODS = [...CARS, ...RIMS, ...TINTS].filter((x) => x.price);
+// before there was money, stars opened these: whoever had them keeps them
+const ONCE_FOR_STARS = { aero: 6, suv: 12, multi: 18, van: 25, turbine: 32, coupe: 45, mesh: 55 };
+const OLD_TRIP = 700;
+const whole = (n) => Number.isSafeInteger(n) && n >= 0;
 
 export class Progress {
   constructor(count) {
@@ -11,6 +18,9 @@ export class Progress {
     this.car = CARS[0].id;
     this.looks = Object.fromEntries(CARS.map((c) => [c.id, firstLook(c.id)]));
     this.trips = { done: 0, clean: 0, best: 0 }; // drives in the city; clean = without a fault, in a row
+    this.money = 0;
+    this.owned = new Set(); // ids of what was bought
+    this.tuning = Object.fromEntries(CARS.map((c) => [c.id, stock()]));
     this.settings = { sound: true, sensors: true, fps: false };
     try {
       const saved = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -19,7 +29,18 @@ export class Progress {
       }
       for (const k of Object.keys(this.settings)) if (typeof saved.settings?.[k] === 'boolean') this.settings[k] = saved.settings[k];
       for (const k of Object.keys(this.trips)) if (Number.isInteger(saved.trips?.[k]) && saved.trips[k] >= 0) this.trips[k] = saved.trips[k];
+      if (whole(saved.money)) {
+        this.money = saved.money;
+        for (const { id } of GOODS) if (saved.owned?.includes(id)) this.owned.add(id);
+      } else {
+        this.money = this.stars * NEW_STAR + this.trips.done * OLD_TRIP;
+        for (const [id, stars] of Object.entries(ONCE_FOR_STARS)) if (this.stars >= stars) this.owned.add(id);
+      }
       for (const { id } of CARS) {
+        for (const u of UPGRADES) {
+          const step = saved.tuning?.[id]?.[u.id];
+          if (whole(step) && step <= STEPS) this.tuning[id][u.id] = step;
+        }
         for (const [key, list] of Object.entries(CHOICE)) {
           const item = list.find((x) => x.id === saved.looks?.[id]?.[key]);
           if (item && this.has(item)) this.looks[id][key] = item.id;
@@ -34,29 +55,48 @@ export class Progress {
 
   save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, trips: this.trips, settings: this.settings, car: this.car, looks: this.looks }));
+      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, trips: this.trips, settings: this.settings, car: this.car, looks: this.looks, money: this.money, owned: [...this.owned], tuning: this.tuning }));
     } catch {
       // see above
     }
   }
 
-  /** Keeps the best result. Returns the cars and rims that it opened. */
+  /** Keeps the best result and pays for it. Returns the pay and the cars that there is now enough money for. */
   record(number, { stars, time }) {
-    const before = this.stars;
     const old = this.levels[number];
     this.levels[number] = { stars: Math.max(stars, old?.stars || 0), time: Math.min(time, old?.time || Infinity) };
-    this.save();
-    return [...CARS, ...RIMS].filter((x) => x.stars > before && this.has(x));
+    return this.earn(taskPay(stars, old?.stars));
   }
 
-  /** A finished drive in the city. */
-  arrive(clean) {
+  /** A random place: nothing to remember but the pay. */
+  practise({ stars }) {
+    return this.earn(taskPay(stars, 3));
+  }
+
+  earn(pay) {
+    const before = this.money;
+    this.money += pay;
+    this.save();
+    return { pay, within: CARS.filter((c) => !this.has(c) && c.price > before && c.price <= this.money) };
+  }
+
+  /** Bills never leave anybody stranded: what is missing is let off. Returns what was paid. */
+  pay(bill) {
+    const paid = Math.min(bill, this.money);
+    this.money -= paid;
+    this.save();
+    return paid;
+  }
+
+  /** A finished drive in the city. @param metres along the streets */
+  arrive(clean, metres) {
     const t = this.trips;
+    const { pay } = this.earn(tripPay(metres, clean, t.clean));
     t.done++;
     t.clean = clean ? t.clean + 1 : 0;
     t.best = Math.max(t.best, t.clean);
     this.save();
-    return t;
+    return pay;
   }
 
   /** The first level that is not finished yet; everything up to it is open. */
@@ -73,9 +113,33 @@ export class Progress {
     return Object.values(this.levels).reduce((a, r) => a + r.stars, 0);
   }
 
-  /** Is this car or rim open? */
+  /** Does this car, rim or tint belong to the player? */
   has(item) {
-    return this.stars >= (item.stars || 0);
+    return !item.price || this.owned.has(item.id);
+  }
+
+  buy(item) {
+    if (this.has(item) || this.money < item.price) return false;
+    this.money -= item.price;
+    this.owned.add(item.id);
+    this.save();
+    return true;
+  }
+
+  /** The next step of an upgrade. */
+  upgrade(car, kind) {
+    const levels = this.tuning[car];
+    const price = UPGRADES.find((u) => u.id === kind).prices[levels[kind]];
+    if (!price || this.money < price) return false;
+    this.money -= price;
+    levels[kind]++;
+    this.save();
+    return true;
+  }
+
+  /** The numbers of a car with everything that was done to it. */
+  specOf(id) {
+    return tune(CARS.find((c) => c.id === id), this.tuning[id]);
   }
 
   choose(id) {
@@ -83,7 +147,7 @@ export class Progress {
     this.save();
   }
 
-  /** @param key 'paint', 'rim' or 'rimColor' */
+  /** @param key 'paint', 'rim', 'rimColor' or 'tint' */
   dress(id, key, value) {
     this.looks[id][key] = value;
     this.save();

@@ -198,7 +198,7 @@ for (const seed of [3, 5]) {
   globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = v) };
   store['parking-sim'] = JSON.stringify({ levels: { 1: { stars: 3, time: 9 } } });
   const p = new Progress(30);
-  [true, true, false, true].forEach((c) => p.arrive(c));
+  [true, true, false, true].forEach((c) => p.arrive(c, 500));
   const q = new Progress(30);
   check('trips are kept, older saves still work', q.trips.done === 4 && q.trips.clean === 1 && q.trips.best === 2 && q.stars === 3, JSON.stringify(q.trips));
 }

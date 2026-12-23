@@ -51,6 +51,14 @@ export class CityDrive {
     this.faults = 0;
     this.wait = 0;
     this.plan(pose);
+    this.metres = this.route.length; // what the trip is paid for
+  }
+
+  /** The car was carried to another place: that part of the way is not paid. */
+  carried(pose) {
+    if (!this.on) return;
+    this.plan(pose);
+    this.metres = Math.min(this.metres, this.route.length);
   }
 
   goAnywhere(pose) {

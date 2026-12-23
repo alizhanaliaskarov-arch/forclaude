@@ -18,6 +18,17 @@ export class Vehicle {
     this.sync(1);
   }
 
+  /** The same car with other numbers, back at its spawn. */
+  retune(spec) {
+    const { spawn } = this.sim;
+    this.sim.dispose();
+    this.spec = this.damage.spec = spec;
+    this.sim = new VehiclePhysics(this.physics, spec, spawn);
+    this.sim.power = this.damage.power;
+    this.sim.pull = this.damage.pull;
+    this.sync(1);
+  }
+
   /** Places the model between the last two physics states (alpha 0..1). */
   sync(alpha) {
     const { prev, curr } = this.sim;

@@ -12,7 +12,7 @@ let wheels = null; // the same for all cars, loaded once
 let screen = null; // picture on the centre screen, too
 
 export class CarModel {
-  /** @param look {paint, rim, rimColor}: colours as numbers, rim as the name of a design */
+  /** @param look from lookOf() in specs.js */
   static async load(loader, url, look, detail = 'high') {
     wheels ??= loader.loadAsync(url.replace(/[^/]+$/, 'wheels.glb')).catch((err) => {
       wheels = null; // so that the next attempt asks again
@@ -106,6 +106,7 @@ export class CarModel {
     this._q = new THREE.Quaternion();
     this.addContactShadow();
     this.setRims(look.rim, look.rimColor);
+    this.setTint(look.tint);
 
     // from the driver's seat you see the back of the body panels: a grey lining, shown on demand
     // (a little light of its own stands in for what bounces around the cabin)
@@ -186,6 +187,13 @@ export class CarModel {
   showDamage(damage, hit = null) {
     if (damage.hits.length) this.bodywork.shape(damage, hit);
     else this.bodywork.restore();
+  }
+
+  setTint({ color, opacity, metalness }) {
+    const { glass } = this.materials;
+    glass.color.set(color);
+    glass.opacity = opacity;
+    glass.metalness = metalness;
   }
 
   setPaint(color) {
