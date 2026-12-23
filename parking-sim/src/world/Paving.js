@@ -6,6 +6,7 @@ import { asphaltTextures, kerbTexture, slabTexture } from './textures.js';
 import { symbolAtlas, symbolQuad, useWearMap, wearMap, wornPaintTexture } from './groundMaps.js';
 import { flatShape, sweep, worldUV } from './geometry.js';
 import { KERB, WALK } from './layout.js';
+import { wettable } from './WetGround.js';
 
 export const PAINT_Y = 0.012;
 const SLAB_Y = KERB.height - 0.02;
@@ -28,6 +29,8 @@ export class Paving {
       symbols: onGround({ map: symbolAtlas(anisotropy), roughness: 0.6, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
     };
     useWearMap(this.materials.asphalt, wearMap(size * 2, anisotropy));
+    for (const [kind, m] of Object.entries(this.materials)) wettable(m, { asphalt: { puddles: 1, darker: 0.6 }, slabs: { puddles: 0.45, darker: 0.6 }, kerbs: { darker: 0.62 } }[kind] || { puddles: 0.6, darker: 0.8 });
+    this.meshes = [];
     this.lists = {};
     this.solids = [];
   }
@@ -116,6 +119,7 @@ export class Paving {
       mesh.castShadow = kind === 'kerbs';
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
+      this.meshes.push(mesh);
       list.forEach((g) => g.dispose());
     }
     this.lists = {};

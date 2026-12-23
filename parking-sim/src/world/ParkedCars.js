@@ -2,6 +2,7 @@
 // in one call, because all its surfaces are packed into a single geometry (colour, roughness and
 // metalness travel in vertex attributes) and the paint colour and number plate belong to the instance.
 import * as THREE from 'three';
+import { share } from './ambience.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { contactShadowTexture, drawPlate } from '../vehicle/materials.js';
 import { mulberry32 } from './random.js';
@@ -70,7 +71,7 @@ export function pack(object, extras, { only = () => true, lamps = false } = {}) 
     if (name.startsWith('mirror')) name = 'mirror';
     if (!only(name)) return;
     const [hex, rough, metal, share] = LOOK[name];
-    const paint = lamps && name === 'taillight' ? -1 : share;
+    const paint = lamps && name === 'taillight' ? -1 : lamps && (name === 'headlight' || name === 'drl') ? -2 : share;
     color.set(hex);
     const src = m.geometry;
     const g = new THREE.BufferGeometry();
@@ -146,15 +147,20 @@ vec3 dented(vec3 p) { return p + vec3(sin(aDent.y), 0.0, cos(aDent.y)) * dentAt(
 `;
 
 /** Standard three.js shading with roughness, metalness, paint and plate taken from attributes. */
+/** 1 while the traffic drives with its lights on */
+export const beams = { value: 0 };
+
 export function makeMaterial(atlas, clearcoat, lamps = false) {
   const Material = clearcoat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const mat = new Material({ vertexColors: true, map: atlas, ...(clearcoat ? { clearcoat: 1, clearcoatRoughness: 0.04 } : {}) });
   mat.onBeforeCompile = (sh) => {
+    share(sh);
+    sh.uniforms.uBeams = beams;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 aLook;\nattribute vec2 aCell;\n${DENT}\nvarying vec3 vLook;${lamps ? '\nattribute float aBrake;\nvarying float vLit;' : ''}`)
+      .replace('#include <common>', `#include <common>\nattribute vec3 aLook;\nattribute vec2 aCell;\n${DENT}\nvarying vec3 vLook;${lamps ? '\nattribute float aBrake;\nuniform float uBeams;\nvarying float vLit;' : ''}`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
         vMapUv = uv.x < 0.0 ? vec2(1.0 - 0.5 / ${GRID}.0, 0.5 / ${ROWS}.0) : (uv + aCell) / vec2(${GRID}.0, ${ROWS}.0);
-        vLook = vec3(aLook.xy, max(0.0, aLook.z));${lamps ? '\nvLit = max(0.0, -aLook.z) * aBrake;' : ''}`)
+        vLook = vec3(aLook.xy, max(0.0, aLook.z));${lamps ? '\nvLit = aLook.z < -1.5 ? -uBeams : max(0.0, -aLook.z) * max(aBrake, 0.3 * uBeams);' : ''}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         if (aDent.x > 0.0) {
           vec3 dt = normalize(abs(normal.y) < 0.8 ? vec3(normal.z, 0.0, -normal.x) : vec3(0.0, -normal.z, normal.y));
@@ -167,7 +173,7 @@ export function makeMaterial(atlas, clearcoat, lamps = false) {
         if (aDent.x > 0.0) vColor *= 1.0 - 0.45 * clamp(dentAt(position) * 7.0, 0.0, 1.0);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vLook;${lamps ? '\nvarying float vLit;' : ''}`)
-      .replace('#include <emissivemap_fragment>', lamps ? 'totalEmissiveRadiance += vec3(1.5, 0.02, 0.015) * vLit;' : '#include <emissivemap_fragment>')
+      .replace('#include <emissivemap_fragment>', lamps ? 'totalEmissiveRadiance += vLit < 0.0 ? vec3(3.0, 3.2, 3.5) * -vLit : vec3(1.5, 0.02, 0.015) * vLit;' : '#include <emissivemap_fragment>')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLook.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vLook.y;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>${clearcoat ? '\nmaterial.clearcoat = vLook.z;' : ''}`);

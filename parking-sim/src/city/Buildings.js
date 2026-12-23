@@ -2,7 +2,8 @@
 // shopping centre and the filling station. Flats come from world/City.js. One set of meshes per
 // block, so blocks behind the camera cost nothing.
 import * as THREE from 'three';
-import { CELL, Quads, WALLS } from '../world/City.js';
+import { CELL, Quads, WALLS, litWindows } from '../world/City.js';
+import { shine } from '../world/ambience.js';
 import { Batch } from '../world/geometry.js';
 import { finish, fractalNoise, makeCanvas, mulberry32 } from '../world/textures.js';
 import { BLOCK, BUILDINGS, DIR, FENCES, FUEL, LAWN_Y } from './plan.js';
@@ -180,7 +181,7 @@ export class TownBuildings {
     this.rnd = mulberry32(6060);
     this.facade = facade;
     this.flats = flats;
-    this.frontMaterial = new THREE.MeshStandardMaterial({ ...streetAtlas(quality.textureSize, anisotropy), vertexColors: true, roughness: 1 });
+    this.frontMaterial = litWindows(new THREE.MeshStandardMaterial({ ...streetAtlas(quality.textureSize, anisotropy), vertexColors: true, roughness: 1 }));
     this.sign = 0;
   }
 
@@ -463,7 +464,10 @@ export class TownBuildings {
     matte.box(0xf1efe8, x, 5.1, z, cw, 0.35, cl);
     matte.box(green, x, 5.35, z, cw + 0.3, 0.75, cl + 0.3);
     matte.box(0xf1c531, x, 5.32, z, cw + 0.34, 0.12, cl + 0.34);
-    for (const dx of [-4.5, 4.5]) for (const dz of [-9, 0, 9]) matte.box(0xfffbe8, x + dx, 5.06, z + dz, 1.6, 0.05, 0.6);
+    for (const dx of [-4.5, 4.5]) for (const dz of [-9, 0, 9]) {
+      matte.box(0xfffbe8, x + dx, 5.06, z + dz, 1.6, 0.05, 0.6);
+      shine(x + dx, z + dz, { power: 0.55, h: 5, color: [1, 0.95, 0.85] });
+    }
     for (const s of [1, -1]) {
       const [px, pz] = [x + (s * (cw + 0.36)) / 2, z + s * 3.4];
       this.fronts.panel([px, 5.44, pz], [0, -s], 6.8, 0.62, [s, 0], SIGN[17], 0xffffff);

@@ -42,6 +42,7 @@ export class Hud {
     press('btnRestart', actions.restart);
     press('btnMap', actions.map);
     press('btnTrack', actions.reset);
+    press('btnLights', actions.lights);
     this.lights = $('lights');
     this.slideEl = $('slide');
     this.acc = 0;
@@ -110,6 +111,11 @@ export class Hud {
         : `<b>WASD</b> или <b>стрелки</b> — ехать · <b>пробел</b> — ручник · <b>C</b> — камера · ${last} · <b>мышь</b> — осмотреться`,
       9000,
     );
+  }
+
+  /** The button of the headlights. */
+  setHeadlights(on) {
+    $('btnLights').setAttribute('aria-pressed', on);
   }
 
   toast(html, ms = 1800) {

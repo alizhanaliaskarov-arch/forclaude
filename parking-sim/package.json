@@ -1,17 +1,18 @@
 {
   "name": "realistic-car-parking-simulator",
   "private": true,
-  "version": "0.8.0",
+  "version": "0.9.0",
   "type": "module",
   "description": "Realistic Car Parking Simulator: 3D scene, car and physics (Three.js + Vite + Rapier)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/physics.test.mjs && node tests/rules.test.mjs && node tests/damage.test.mjs && node tests/tuning.test.mjs && node tests/traffic.test.mjs && node tests/city.test.mjs && node tests/race.test.mjs && node tests/levels.test.mjs",
+    "test": "node tests/physics.test.mjs && node tests/rules.test.mjs && node tests/damage.test.mjs && node tests/tuning.test.mjs && node tests/weather.test.mjs && node tests/traffic.test.mjs && node tests/city.test.mjs && node tests/race.test.mjs && node tests/levels.test.mjs",
     "test:city": "node tests/traffic.test.mjs && node tests/city.test.mjs",
     "test:race": "node tests/race.test.mjs",
     "test:levels": "node tests/levels.test.mjs",
+    "test:rain": "node tests/weather.test.mjs && node tests/race.test.mjs wet wetpark && node tests/levels.test.mjs --wet",
     "test:cars": "for c in hatch suv van coupe; do node tests/levels.test.mjs --car=$c || exit 1; done",
     "model": "blender -b --factory-startup --python tools/blender/make_cars.py -- public/models",
     "pack": "npm run build && node tools/pack-preview.mjs"

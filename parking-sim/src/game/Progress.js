@@ -2,6 +2,7 @@
 import { CARS, PAINTS, RIMS, RIM_COLORS, TINTS, firstLook } from '../vehicle/specs.js';
 import { STEPS, UPGRADES, stock, tune } from '../vehicle/tuning.js';
 import { EVENTS } from '../race/events.js';
+import { FIRST_SKY, TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
 import { NEW_STAR, prizePay, taskPay, tripPay } from './money.js';
 
 const KEY = 'parking-sim';
@@ -24,12 +25,17 @@ export class Progress {
     this.owned = new Set(); // ids of what was bought
     this.tuning = Object.fromEntries(CARS.map((c) => [c.id, stock()]));
     this.settings = { sound: true, sensors: true, fps: false };
+    this.sky = { ...FIRST_SKY }; // the hour and the weather
     try {
       const saved = JSON.parse(localStorage.getItem(KEY)) || {};
       for (const [n, r] of Object.entries(saved.levels || {})) {
         if (n >= 1 && n <= count && r.stars >= 1 && r.stars <= 3 && r.time > 0) this.levels[n] = { stars: r.stars, time: r.time };
       }
       for (const k of Object.keys(this.settings)) if (typeof saved.settings?.[k] === 'boolean') this.settings[k] = saved.settings[k];
+      const { time, weather, vary } = saved.sky || {};
+      if (TIMES.some((t) => t.id === time)) this.sky.time = time;
+      if (WEATHERS.some((w) => w.id === weather)) this.sky.weather = weather;
+      this.sky.vary = vary === true;
       for (const k of Object.keys(this.trips)) if (Number.isInteger(saved.trips?.[k]) && saved.trips[k] >= 0) this.trips[k] = saved.trips[k];
       for (const { id } of EVENTS) {
         const r = saved.events?.[id];
@@ -61,7 +67,7 @@ export class Progress {
 
   save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, events: this.events, trips: this.trips, settings: this.settings, car: this.car, looks: this.looks, money: this.money, owned: [...this.owned], tuning: this.tuning }));
+      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, events: this.events, trips: this.trips, settings: this.settings, sky: this.sky, car: this.car, looks: this.looks, money: this.money, owned: [...this.owned], tuning: this.tuning }));
     } catch {
       // see above
     }
@@ -107,10 +113,15 @@ export class Progress {
     return paid;
   }
 
+  /** What a drive would bring now: the hour and the weather count. */
+  tripPay(metres, clean) {
+    return tripPay(metres, clean, this.trips.clean, hardship(this.sky));
+  }
+
   /** A finished drive in the city. @param metres along the streets */
   arrive(clean, metres) {
     const t = this.trips;
-    const { pay } = this.earn(tripPay(metres, clean, t.clean));
+    const { pay } = this.earn(this.tripPay(metres, clean));
     t.done++;
     t.clean = clean ? t.clean + 1 : 0;
     t.best = Math.max(t.best, t.clean);
@@ -169,6 +180,11 @@ export class Progress {
   /** @param key 'paint', 'rim', 'rimColor' or 'tint' */
   dress(id, key, value) {
     this.looks[id][key] = value;
+    this.save();
+  }
+
+  setSky(change) {
+    Object.assign(this.sky, change);
     this.save();
   }
 

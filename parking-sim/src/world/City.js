@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BLOCKS } from './layout.js';
 import { DIR, inTown } from '../city/plan.js';
+import { share, shine } from './ambience.js';
 import { finish, fractalNoise, makeCanvas, mulberry32 } from './textures.js';
 
 export const CELL = 3; // metres per facade cell, both ways
@@ -129,8 +130,39 @@ function facadeAtlas(size, anisotropy) {
   return { map: finish(col, { srgb: true, anisotropy }), roughnessMap: finish(rough, { anisotropy }) };
 }
 
+/**
+ * Lights behind the windows at night. Glass is where the roughness map is dark; the attribute `aGlow`
+ * says what is behind it: below 1 a flat (its own number, so some are lit and some are not), 2 a shop,
+ * which is always lit, 3 a sign that shines as a whole.
+ */
+export function litWindows(material) {
+  material.onBeforeCompile = (sh) => {
+    share(sh);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vGlow;\nuniform float uWindows;\nuniform float uNight;')
+      .replace('#include <emissivemap_fragment>', `
+        vec3 behind = texture2D(map, vMapUv).rgb;
+        if (vGlow > 2.5) totalEmissiveRadiance += behind * behind * 2.6 * uNight;
+        else {
+          float pane = 1.0 - smoothstep(0.12, 0.3, texelRoughness.g);
+          if (vGlow > 1.5) totalEmissiveRadiance += (behind * 1.9 + 0.12) * vec3(1.0, 0.8, 0.55) * pane * uNight;
+          else if (vGlow < uWindows) {
+            float kind = fract(vGlow * 91.7);
+            vec3 lamp = kind < 0.62 ? vec3(1.0, 0.63, 0.3) : kind < 0.9 ? vec3(1.0, 0.84, 0.62) : vec3(0.5, 0.68, 1.0);
+            totalEmissiveRadiance += (behind * 1.15 + 0.17) * lamp * pane * (0.55 + 0.9 * fract(vGlow * 37.3));
+          }
+        }`);
+  };
+  return material;
+}
+
 export class Quads {
   constructor() {
+    this.glow = [];
+    this.rnd = mulberry32(4711);
     this.pos = [];
     this.nor = [];
     this.uv = [];
@@ -144,7 +176,9 @@ export class Quads {
     const at = (a, b) => [p[0] + ux * a, p[1] + b, p[2] + uz * a];
     const quad = [[0, 0], [w, 0], [w, h], [0, 0], [w, h], [0, h]];
     this.c.set(hex);
+    const glow = this.rnd() * 0.999;
     for (const [a, b] of quad) {
+      this.glow.push(glow);
       this.pos.push(...at(a, b));
       this.nor.push(n[0], 0, n[1]);
       const u = inset + (a / w) * (1 - 2 * inset);
@@ -157,7 +191,12 @@ export class Quads {
   /** Wall panel with a free piece of the texture: uv = [u0, v0, u1, v1], v growing upwards. */
   panel(p, [ux, uz], w, h, n, [u0, v0, u1, v1], hex) {
     this.c.set(hex);
+    // see the atlas in city/Buildings.js: shop windows at the top, signs at the bottom, offices between
+    const [shop, sign] = [v0 > 0.74, v1 < 0.32];
+    const glow = shop ? 2 : sign ? 3 : this.rnd() * 0.999;
+    if (shop) shine(p[0] + (ux * w) / 2 + n[0] * 2.4, p[2] + (uz * w) / 2 + n[1] * 2.4, { power: 0.05 * w, h: 3.2, color: [1, 0.82, 0.6] });
     for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+      this.glow.push(glow);
       this.pos.push(p[0] + ux * a * w, p[1] + b * h, p[2] + uz * a * w);
       this.nor.push(n[0], 0, n[1]);
       this.uv.push(u0 + (u1 - u0) * a, v0 + (v1 - v0) * b);
@@ -171,6 +210,7 @@ export class Quads {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setAttribute('aGlow', new THREE.Float32BufferAttribute(this.glow, 1));
     return g;
   }
 }
@@ -183,7 +223,7 @@ export class City {
     this.b = b;
     this.rnd = mulberry32(555);
     const atlas = facadeAtlas(quality.textureSize, anisotropy);
-    this.facade = new THREE.MeshStandardMaterial({ ...atlas, vertexColors: true, roughness: 1, metalness: 0 });
+    this.facade = litWindows(new THREE.MeshStandardMaterial({ ...atlas, vertexColors: true, roughness: 1, metalness: 0 }));
 
     const walls = new Quads();
     BLOCKS.forEach((k, i) => this.block(walls, k, WALLS[i % WALLS.length]));

@@ -1,5 +1,6 @@
 // Textures for the paved ground: a wear map of the whole site (stains, tyre tracks, patches, soft
 // shade along the kerbs), worn road paint, and an atlas of painted symbols and manhole covers.
+import { share } from './ambience.js';
 import * as THREE from 'three';
 import { LOT, PLAN, ROAD, STREET } from './layout.js';
 import { fractalNoise, makeCanvas, mulberry32 } from './textures.js';
@@ -219,6 +220,7 @@ export function wearMap(size, anisotropy) {
 /** Lets a standard material read the wear map through the attribute `aWear`. */
 export function useWearMap(material, texture) {
   material.onBeforeCompile = (sh) => {
+    share(sh);
     sh.uniforms.wearMap = { value: texture };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aWear;\nvarying vec2 vWear;')

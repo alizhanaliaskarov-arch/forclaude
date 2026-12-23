@@ -1,6 +1,8 @@
 // Shows the damage on the car's model: moves the vertices of the bodywork, and teaches the materials
 // to look scuffed, broken or cracked where the vertex attribute `aDamage` says so.
 import * as THREE from 'three';
+import { DROPS, DROPS_PARS } from './Wipers.js';
+import { share } from '../world/ambience.js';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
 
 const INSIDE = new Set(['gauges', 'screen', 'headliner', 'caliper']); // stays as it is
@@ -53,7 +55,7 @@ const LOOKS = {
         float wLine = min(wCracks(wAt * 7.0), wCracks(wAt * 19.0 + 3.0) + 0.05);
         float wCrack = (1.0 - smoothstep(0.02, 0.055, wLine)) * smoothstep(0.05, 0.3, vWear.w);
         diffuseColor = mix(diffuseColor, vec4(0.75, 0.8, 0.82, 0.95), wCrack * 0.85);
-      }`,
+      }${DROPS}`,
     rough: '',
   },
 };
@@ -67,13 +69,15 @@ export function wearable(materials) {
     const look = LOOKS[kind];
     const m = materials[name];
     m.onBeforeCompile = (sh) => {
+      share(sh);
+      Object.assign(sh.uniforms, m.userData.uniforms);
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aDamage;\nvarying vec4 vWear;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear = vec4(position, aDamage);');
       const after = (chunk, code) => {
         if (code) sh.fragmentShader = sh.fragmentShader.replace(`#include <${chunk}>`, `#include <${chunk}>\n${code}`);
       };
-      after('common', NOISE + (kind === 'glass' ? SHARDS : ''));
+      after('common', NOISE + (kind === 'glass' ? SHARDS + DROPS_PARS : ''));
       after('color_fragment', look.color);
       after('roughnessmap_fragment', look.rough);
       after('emissivemap_fragment', look.glow);

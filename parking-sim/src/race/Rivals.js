@@ -15,8 +15,8 @@ export class Rivals {
     this.cars = [];
   }
 
-  /** @param event with rivals [[car, pace, tuning], ...] @param layout from layoutOf(event) */
-  start(event, layout) {
+  /** @param event with rivals [[car, pace, tuning], ...] @param layout from layoutOf(event) @param grip of the road, 1 = dry */
+  start(event, layout, grip = 1) {
     this.clear();
     this.line = layout.line;
     this.laps = layout.laps;
@@ -25,9 +25,10 @@ export class Rivals {
       const spot = layout.grid[i];
       const sim = new VehiclePhysics(this.physics, spec, spot);
       for (const c of sim.colliders) this.physics.kinds.set(c.handle, 'rival');
+      sim.grip = grip;
       const s = this.line.locate(spot.x, spot.z, this.line.from - 10, 25).s;
       const car = {
-        id: i, type: MODEL[id], sim, body: sim.body, spec, pilot: new Pilot(this.line, spec, { pace, s, top: 36 }),
+        id: i, type: MODEL[id], sim, body: sim.body, spec, pilot: new Pilot(this.line, spec, { pace, s, top: 36, wet: grip }),
         length: spec.length, halfWidth: Math.max(...spec.outline.map(([, w]) => w)), paint: PAINT[i], path: {}, left: 0, right: 0, stuck: 0, done: null, v: 0, state: 'race',
       };
       this.show(car);

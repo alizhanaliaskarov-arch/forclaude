@@ -21,6 +21,10 @@ import { Progress } from '../game/Progress.js';
 import { TOWING, repairCost, roubles } from '../game/money.js';
 import { Marker } from '../game/Marker.js';
 import { Obstacles } from '../game/Obstacles.js';
+import { atmosphere, varySky } from '../world/atmosphere.js';
+import { shared } from '../world/ambience.js';
+import { Mirror } from '../world/WetGround.js';
+import { Rain } from '../world/Rain.js';
 import { Sound } from '../audio/Sound.js';
 import { CityDrive, CITY_START } from '../city/CityDrive.js';
 import { SERVICE } from '../city/plan.js';
@@ -28,7 +32,7 @@ import { Contest } from '../race/Contest.js';
 import { Course } from '../race/Course.js';
 import { Rivals } from '../race/Rivals.js';
 import { fallen } from '../race/cones.js';
-import { eventById, layoutOf, setup } from '../race/events.js';
+import { eventById, inRain, layoutOf, setup } from '../race/events.js';
 import { standingsOf } from '../ui/races.js';
 import { Hud } from '../ui/Hud.js';
 import { Menu } from '../ui/Menu.js';
@@ -60,6 +64,7 @@ export class Game {
         this.city.carried(this.car.sim.pose());
       }),
       map: driving(() => this.openMap()),
+      lights: driving(() => this.switchLights()),
       restart: driving(() => this.restart()),
       pause: () => this.togglePause(),
       lever: driving(() => {
@@ -91,6 +96,11 @@ export class Game {
         this.openMap();
       },
       tow: () => this.tow(),
+      sky: () => this.goSky(),
+      time: (v) => this.setSky({ time: v }),
+      weather: (v) => this.setSky({ weather: v }),
+      vary: () => this.setSky({ vary: !this.progress.sky.vary }),
+      skydone: () => this.leaveSky(),
       garage: () => this.goGarage(),
       car: (id) => this.viewCar(id),
       paint: (v) => this.dress('paint', v),
@@ -119,7 +129,6 @@ export class Game {
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.maxPixelRatio));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 0.7;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -128,12 +137,16 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.2, 6000);
 
     const anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy());
-    this.sky = new SkyEnvironment(r, this.scene, { elevation: 36, azimuth: 38 });
-    this.lighting = new Lighting(this.scene, this.sky.sunDirection, this.quality);
+    this.sky = new SkyEnvironment(r, this.scene);
+    this.lighting = new Lighting(this.scene, this.quality);
     this.world = new World(this.scene, this.quality, anisotropy);
+    this.rain = new Rain(this.quality);
+    this.scene.add(this.rain.group);
+    this.mirror = new Mirror(this.quality, [...this.world.paving.meshes, ...this.world.greenery.ground, this.rain.group]);
     this.lot = this.world.lot;
 
     this.adaptive = new AdaptiveResolution(r, this.quality.maxPixelRatio);
+    if (!this.quality.fixed) this.adaptive.onStruggle = () => (this.mirror.enabled = false);
     this.clock = new THREE.Clock();
     this.running = false;
     this._focus = new THREE.Vector3();
@@ -182,11 +195,10 @@ export class Game {
     this.setScenery(FREE);
     this.parked.sort(new THREE.Vector3(REFLECTION_POINT.x, REFLECTION_POINT.y, REFLECTION_POINT.z));
     // paint, glass and chrome mirror the real car park, not just the sky
-    const reflections = (this.reflections = this.sky.captureSurroundings(REFLECTION_POINT));
-    this.parked.setReflections(reflections);
-    this.city.cars.setReflections(reflections);
-    model.setReflections(reflections);
     this.car = new Vehicle(this.physics, model, spec, START);
+    model.root.visible = false;
+    this.applySky();
+    model.root.visible = true;
     this.marker.setCar(spec);
     this.scene.add(model.root, this.marker.group, this.debris.group);
     this.sensors = new Sensors(this.car);
@@ -234,6 +246,79 @@ export class Game {
     this.applyLook(this.car.model, this.lookFor(this.car.spec.id));
     this.showLobby();
     this.showCar(this.progress.car); // after a look at a closed one
+  }
+
+  // ---------------------------------------------------------------- the hour and the weather
+
+  /** Brings light, sky, road and cars into line with the chosen hour and weather. */
+  applySky() {
+    const a = (this.air = atmosphere(this.progress.sky));
+    this.renderer.toneMappingExposure = a.exposure;
+    this.sky.set(a);
+    this.lighting.set(this.sky.sunDirection, a);
+    const night = a.time === 'day' ? 0 : a.time === 'sunset' ? 0.55 : 1;
+    shared.uLamps.value = a.lamps;
+    shared.uWindows.value = a.windows;
+    shared.uNight.value = night;
+    shared.uWet.value = a.wet;
+    shared.uRain.value = a.rain;
+    const foggy = a.weather === 'fog';
+    this.world.glare.set(a.lamps * (foggy ? 0.5 : 0.62), foggy ? 5.5 : a.rain ? 3.4 : 2.6, foggy ? 45 : a.rain ? 220 : 900);
+    this.world.signals.halos.visible = a.dark;
+    this.world.shop.setNight(Math.max(night, a.dark ? 0.3 : 0));
+    this.rain.set(a);
+    const sight = a.weather === 'fog' ? 95 : 260;
+    this.city.cars.setLights(a.dark, a.time === 'day' ? 0.3 : a.time === 'sunset' ? 0.6 : 1, sight);
+    this.car.sim.grip = a.grip;
+    this.beams = a.dark;
+    this.showLights(this.car.model);
+    // paint, glass and chrome mirror the place as it looks now, not just the sky
+    const car = this.car.model.root;
+    const { visible } = car;
+    car.visible = false;
+    const rain = this.rain.group.visible;
+    this.rain.group.visible = false;
+    this.parked.update(1, this.camera.position);
+    this.reflections = this.sky.captureSurroundings(REFLECTION_POINT);
+    car.visible = visible;
+    this.rain.group.visible = rain;
+    for (const x of [this.parked, this.city.cars, this.car.model]) x.setReflections(this.reflections);
+  }
+
+  showLights(model) {
+    model.setHeadlights(this.beams, this.air);
+    this.hud.setHeadlights(this.beams);
+  }
+
+  switchLights() {
+    this.beams = !this.beams;
+    this.showLights(this.car.model);
+  }
+
+  setSky(change) {
+    this.progress.setSky(change);
+    if (!('vary' in change)) this.applySky();
+    this.menu.sky(this.mode);
+  }
+
+  /** The screen for the hour and the weather, from the start screen or from the pause. */
+  goSky() {
+    if (this.mode === 'menu') this.cameraController.showcase({ ...LOBBY, yaw: 1.25, distance: 9.4, pitch: 0.12 });
+    this.menu.sky(this.mode);
+  }
+
+  leaveSky() {
+    if (this.mode === 'menu') {
+      this.menu.home();
+      this.showLobby();
+    } else this.menu.pause(this.level || this.event, this.mode === 'free', this.car.damage.health);
+  }
+
+  /** "Another one each time": called when something new begins, not when it is repeated. */
+  varySky() {
+    if (!this.progress.sky.vary) return;
+    this.progress.setSky(varySky(this.progress.sky));
+    this.applySky();
   }
 
   // ---------------------------------------------------------------- the garage
@@ -360,9 +445,11 @@ export class Game {
     const old = this.car;
     const spec = this.progress.specOf(id); // work may have been done on it while it was loading
     model.setReflections(this.reflections);
+    this.showLights(model);
     this.applyLook(model, this.lookFor(id)); // it may have changed while loading
     old.dispose();
     this.car = new Vehicle(this.physics, model, spec, old.sim.spawn);
+    this.car.sim.grip = this.air.grip;
     this.scene.add(model.root);
     this.sensors = new Sensors(this.car);
     this.marker.setCar(spec);
@@ -422,6 +509,9 @@ export class Game {
 
   startEvent(event) {
     this.leave();
+    this.varySky();
+    // on a wet road everybody is slower
+    if (this.air.rain) event = inRain(event);
     this.mode = 'race';
     this.event = event;
     this.layout = layoutOf(event);
@@ -451,7 +541,7 @@ export class Game {
     this.setScenery({ ...FREE, cones: layout.cones, barriers: layout.barriers }, this.city.parked);
     this.cones = layout.cones.map(([x, z], i) => ({ x, z, body: this.obstacles.bodies[i] }));
     this.place(layout.start);
-    this.rivals.start(event, layout);
+    this.rivals.start(event, layout, this.air.grip);
     if (event.kind === 'rush') this.city.startTraffic(this.car.spec, this.car.sim.pose());
     else this.city.cars.group.visible = this.rivals.cars.length > 0;
     this.session = new Contest(event, layout, this.car.spec);
@@ -527,6 +617,7 @@ export class Game {
 
   startFree() {
     this.leave();
+    this.varySky();
     this.mode = 'free';
     this.setScenery(FREE, this.city.parked);
     this.place(CITY_START);
@@ -575,6 +666,7 @@ export class Game {
 
   startLevel(level) {
     this.leave();
+    this.varySky();
     this.mode = 'task';
     this.level = level;
     this.prepare();
@@ -637,7 +729,8 @@ export class Game {
   menuKey(e) {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape') {
-      if (this.menu.open === 'plan' || this.menu.open === 'events') this.menu.home();
+      if (this.menu.open === 'sky') this.leaveSky();
+      else if (this.menu.open === 'plan' || this.menu.open === 'events') this.menu.home();
       else if (this.menu.open === 'map') this.togglePause();
       else if (this.menu.open === 'garage') this.goHome();
       else if (['intro', 'result', 'crash'].includes(this.menu.open)) this.event ? this.goEvents() : this.level.number ? this.goLevels() : this.goHome();
@@ -836,7 +929,7 @@ export class Game {
       else if (this.progress.settings.sensors && Math.abs(sim.speed) < 4 && session?.state !== 'crash') this.sound.sensor(this.sensors.nearest, RANGE);
     }
     this.debris.update(this.paused ? 0 : dt, this.car.bonnet(this._focus), this.mode === 'free' || this.mode === 'race' ? this.car.damage.smoke : 0, this.canvas.height);
-    this.sound.update(this.paused ? null : this.car, this.cameraController.view.id === 'cockpit');
+    this.sound.update(this.paused ? null : this.car, this.cameraController.view.id === 'cockpit', this.air.rain);
     if (session) this.marker.update(dt, session);
     this.cameraController.update(dt);
     const { show } = this.cameraController;
@@ -847,6 +940,13 @@ export class Game {
     if (!city.traffic.cars.length) city.traffic.time += dt; // the lights go on without traffic
     this.world.signals.update(city.traffic.time);
     this.parked.update(dt, this.camera.position);
+    shared.uTime.value = (shared.uTime.value + dt) % 3600;
+    this.sky.sky.material.uniforms.drift.value += dt * 0.00018;
+    this.rain.update(dt, this.camera, this.car);
+    this.car.model.wipers.update(dt, this.air.rain > 0 && this.mode !== 'menu');
+    this.car.model.wipers.drops.visible = this.air.rain > 0 && this.cameraController.view.id === 'cockpit';
+    this.world.glare.material.uniforms.pixels.value = this.canvas.height / 2;
+    this.mirror.update(this.renderer, this.scene, this.camera);
     this.car.model.mirrors.update(this.renderer, this.scene, this.car);
     this.renderer.render(this.scene, this.camera);
     this.hud.update(dt, this.car, this.input.lever, this.sensors, session);
@@ -883,6 +983,7 @@ export class Game {
       stalls: this.lot.stalls.length,
       parkedCars: this.parked.cars.length,
       car: this.car.spec.id,
+      sky: { ...this.progress.sky, lights: this.beams, grip: this.car.sim.grip },
       money: this.progress.money,
       health: this.car.damage.health,
       mode: this.mode,

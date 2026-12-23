@@ -2,7 +2,9 @@
 // wheels and drives the moving parts (wheels, steering wheel, lamps). No physics here.
 import * as THREE from 'three';
 import { GaugeCluster, centreScreenTexture } from './Instruments.js';
+import { Headlights } from './Headlights.js';
 import { Mirrors } from './Mirrors.js';
+import { Wipers } from './Wipers.js';
 import { Bodywork, wearable } from './bodywork.js';
 import { carMaterials, contactShadowTexture, dress, projectUV } from './materials.js';
 
@@ -71,7 +73,17 @@ export class CarModel {
     swap(steering);
     this.root.add(body, steering);
     this.own = [body, steering];
+    const part = (name) => {
+      let found = null;
+      body.traverse((m) => m.isMesh && m.userData.surface === name && (found ??= m));
+      return found;
+    };
+    this.wipers = new Wipers(part('trim'), part('glass'), M.trim);
+    M.glass.userData.uniforms = this.wipers.uniforms;
     this.bodywork = new Bodywork(body);
+    this.wipers.drops.geometry = part('glass').geometry; // that has just been cut finer
+    this.headlights = new Headlights(this.root, part('headlight').geometry, part('taillight').geometry, detail === 'high' ? 1024 : 0);
+    this.lit = false;
     this.mirrors = new Mirrors(mirrorFaces, ud, detail === 'low' ? 2 : 1);
 
     this.steering = steering;
@@ -147,7 +159,8 @@ export class CarModel {
     const M = { ...this.materials, wheel: this.rimMaterials.rim };
     for (const name of ['wheel', 'paint', 'glass', 'frit', 'trim', 'chrome', 'headlight', 'lamp_glass', 'tail_glass', 'rim', 'rim_dark', 'mirror', 'brake_disc']) {
       M[name].envMap = map;
-      M[name].envMapIntensity *= intensity;
+      M[name].userData.shine ??= M[name].envMapIntensity;
+      M[name].envMapIntensity = M[name].userData.shine * intensity;
     }
   }
 
@@ -178,9 +191,28 @@ export class CarModel {
   }
 
   setLights({ brake = false, reverse = false } = {}) {
-    this.materials.taillight.emissiveIntensity = brake ? 1.5 : 0.55;
+    this.materials.taillight.emissiveIntensity = brake ? 1.9 : this.lit ? 1.05 : 0.55;
     this.materials.brake_light.emissiveIntensity = brake ? 3 : 0;
     this.materials.reverse_light.emissiveIntensity = reverse ? 1.8 : 0;
+    if (this.lit) this.headlights.brake(brake);
+  }
+
+  /**
+   * @param on the driver has switched the headlights on
+   * @param a from atmosphere(): how dark it is, and how much of the glare can be seen
+   */
+  setHeadlights(on, a) {
+    this.lit = on;
+    this.wipers.dropColor.value.setScalar(a.time === 'night' ? 0.1 : a.time === 'sunset' ? 0.4 : 0.85);
+    const murk = a.time === 'day' ? 0.35 : a.time === 'sunset' ? 0.6 : 1;
+    this.headlights.set(a.dark, on, a.dark ? murk : 0.15);
+    this.materials.headlight.emissiveIntensity = on ? 3.2 : 0.12;
+    this.materials.drl.emissiveIntensity = on ? 2.6 : 1.8;
+    // the stand-ins for light that bounces around the cabin go down with the daylight
+    const inside = a.time === 'night' ? 0.1 : a.time === 'sunset' ? 0.5 : a.weather === 'clear' ? 1 : 0.75;
+    this.materials.headliner.emissiveIntensity = this.liningMaterial.emissiveIntensity = inside;
+    this.materials.gauges.emissiveIntensity = a.time === 'night' ? 0.8 : 1.25;
+    this.materials.screen.emissiveIntensity = a.time === 'night' ? 0.6 : 1.1;
   }
 
   /** @param hit the dent that is new or has grown; without it the whole car is gone over */
@@ -225,5 +257,7 @@ export class CarModel {
     for (const m of new Set([...Object.values(this.materials), ...Object.values(this.rimMaterials), this.shadow.material, this.liningMaterial])) m.dispose();
     this.gauges.texture.dispose();
     this.mirrors.dispose();
+    this.wipers.dispose();
+    this.headlights.dispose();
   }
 }

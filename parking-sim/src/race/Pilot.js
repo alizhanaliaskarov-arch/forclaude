@@ -9,10 +9,10 @@ export class Pilot {
    * @param skill 1 = everything the tyres give @param pace below 1: slower than it could, everywhere
    * @param s where on the line it starts @param room metres it may leave the line for passing
    */
-  constructor(line, spec, { skill = 0.9, pace = 1, s = 0, back = false, top = 70, grip = 8.6, room = 2.6 } = {}) {
+  constructor(line, spec, { skill = 0.9, pace = 1, s = 0, back = false, top = 70, grip = 8.6, wet = 1, room = 2.6 } = {}) {
     Object.assign(this, { line, spec, s, back, room, skill });
     const tall = spec.comHeight > 0.55 ? 0.85 : 1;
-    this.speeds = line.speeds(grip * tall * skill ** 1.5, 7.4 * skill, top).map((v) => v * pace);
+    this.speeds = line.speeds(grip * wet * tall * skill ** 1.5, 7.4 * wet * skill, top).map((v) => v * pace);
     this.gas = pace === 1 ? 1 : 0.2 + 0.7 * pace; // of the pedal
     this.ease = 1; // set from outside to let somebody catch up
     this.offset = 0; // metres beside the line, + = left

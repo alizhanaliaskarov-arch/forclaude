@@ -7,17 +7,19 @@ import { availableParallelism } from 'node:os';
 import { LEVELS, randomLevel, sceneryOf, targetOf } from '../src/game/levels.js';
 import { Session } from '../src/game/Session.js';
 import { carById } from '../src/vehicle/specs.js';
+import { WET_GRIP } from '../src/world/atmosphere.js';
 import { tune } from '../src/vehicle/tuning.js';
 
 const which = process.argv.find((a) => a.startsWith('--car='));
 const tuned = process.argv.includes('--tuned');
+const wet = process.argv.includes('--wet');
 const spec = tune(carById(which ? which.slice(6) : 'sedan'), tuned ? { engine: 3, brakes: 3, chassis: 3, weight: 3 } : {});
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (!args.length) {
   const jobs = [...LEVELS.map((l) => String(l.number)), ...Array.from({ length: 10 }, (_, i) => 'r' + (i + 1))];
   const n = Math.min(4, availableParallelism());
   const codes = await Promise.all(
-    Array.from({ length: n }, (_, k) => new Promise((done) => fork(new URL(import.meta.url), [...jobs.filter((_, i) => i % n === k), `--car=${spec.id}`, ...(tuned ? ['--tuned'] : [])]).on('exit', done))),
+    Array.from({ length: n }, (_, k) => new Promise((done) => fork(new URL(import.meta.url), [...jobs.filter((_, i) => i % n === k), `--car=${spec.id}`, ...(tuned ? ['--tuned'] : []), ...(wet ? ['--wet'] : [])]).on('exit', done))),
   );
   const bad = codes.reduce((a, c) => a + (c ?? 1), 0);
   console.log(bad ? `${spec.id}: ${bad} FAILED` : `${spec.id}: all ${jobs.length} tasks passed`);
@@ -39,6 +41,7 @@ function attempt(level, margin) {
   const physics = new PhysicsWorld(site.RAPIER, [...site.solids, ...scene.solids, ...carSolids(scene.cars, site.shapes)]);
   scene.cones.forEach(([x, z]) => physics.addCone(x, z));
   const car = new VehiclePhysics(physics, spec, level.start);
+  if (wet) car.grip = WET_GRIP;
   const target = targetOf(level);
   const session = new Session(level, target, spec);
   const tick = (input) => {

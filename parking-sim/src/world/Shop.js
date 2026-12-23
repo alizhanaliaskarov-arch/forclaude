@@ -2,6 +2,7 @@
 // with a big sign, roof equipment, and the paved forecourt with trolleys and planters.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { shine } from './ambience.js';
 import { KERB, LOT, SHOP, WALK } from './layout.js';
 import { finish, fractalNoise, makeCanvas, mulberry32 } from './textures.js';
 
@@ -191,10 +192,18 @@ export class Shop {
     };
     this.materials.print.emissiveMap = this.materials.print.map;
     this.front();
+    // what falls out through the glass and from under the canopy
+    for (let x = -28; x <= 28; x += 7) shine(x, SHOP.front + 3, { power: 0.5, h: 4, color: [1, 0.9, 0.74] });
     this.entrance();
     this.hull();
     this.roof();
     this.forecourt(paving, props);
+  }
+
+  /** @param night 0..1 */
+  setNight(night) {
+    this.materials.print.emissiveIntensity = 0.12 + 0.75 * night;
+    this.materials.lit.color.setScalar(0.74 + 0.5 * night);
   }
 
   print(cell, x, y, z, w, h, ry = 0) {

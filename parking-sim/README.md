@@ -38,6 +38,7 @@ Add `?q=low` or `?q=high` to the address to force a quality preset. By default p
 | Trials and races: back to the last gate | R | «На трассу» |
 | Pause | Esc | the pause button |
 | City: back on the wheels, back to the start | R, T | «На колёса», «На старт» |
+| Headlights | L | the lamp button |
 | City map | M | tap the small map |
 | Look around, zoom | drag, wheel | one finger, pinch |
 
@@ -62,6 +63,9 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - The garage («Гараж») has five cars. The saloon and the hatchback are yours from the start, the SUV costs 15,000 ₽,
   the minivan 25,000 ₽ and the coupé 45,000 ₽. Paint is free; four of the six rim designs and two window tints cost money
   and can be tried on first. The «Тюнинг» tab improves the chosen car. Every car keeps its own look and tuning.
+- «Погода» sets the hour (day, sunset, night) and the weather (clear, cloudy, rain, fog), from the start screen or from the pause;
+  it can also change before every drive. In the rain tyres and brakes hold 14% less, contests against the clock allow 8% more time.
+  Trips in the dark, in rain or fog pay up to 20% more.
 - Progress, the chosen car and settings are kept in the browser's localStorage under `parking-sim`.
 
 ## What is in it
@@ -73,6 +77,9 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   a park with a pond, a shopping centre, a filling station, 250 places to park. All of it comes from `src/city/plan.js`.
 - **Traffic.** 42 cars and buses (26 on phones) that keep their distance, obey lights and right of way, signal, brake for the player,
   honk, give way when they are hit and then drive on.
+- **Night and weather.** One table (`src/world/atmosphere.js`) gives light, haze and grip for all twelve combinations. Street lamps
+  are painted into one light map that all materials read, windows and signs light up, traffic drives with headlights. In the rain the
+  road mirrors the street, puddles stand on it, drops run over the windows and the wipers wipe them.
 - **Rivals.** Real cars with the same physics as the player's, driven along a computed racing line. They pass, keep off, wait
   before bends, and ease off a little when they are far ahead. For the drift the player's car is lowered and gets slippery rear tyres.
 - **Money.** A new star pays 1000 ₽, a trip pays by its length: more without faults, half with one. Repairs and the tow truck
@@ -113,7 +120,7 @@ src/ui/                       Hud (instruments), Menu (all screens), races (scre
 src/physics/PhysicsWorld.js   Rapier world built from the scenery's list of solids; fixed 60 Hz steps
 src/vehicle/                  VehiclePhysics + Drivetrain (simulation), CarModel + materials (looks),
                               Damage (what a crash does, no rendering), bodywork (shows it), Debris (bits, smoke),
-                              Instruments, Mirrors, Sensors, Vehicle (joins both), tuning (upgrades), specs (all numbers of the cars,
+                              Instruments, Mirrors, Headlights, Wipers, Sensors, Vehicle (joins both), tuning (upgrades), specs (all numbers of the cars,
                               colours, rims, tints and their prices)
 src/world/layout.js           the plan: stalls, aisles, roads, kerbs, buildings. Plain numbers, no rendering
 src/world/World.js            builds everything below from the plan
@@ -121,6 +128,9 @@ src/world/World.js            builds everything below from the plan
   Props, signs, Shop, City      lamps, signs, shelters, the supermarket, the flats
   Greenery, ParkedCars          lawn, trees, hedges; cars in the stalls (three levels of detail)
   SkyEnvironment, Lighting      sky with clouds, reflections, sun and shadows
+  atmosphere                    numbers for every hour and weather, no rendering
+  ambience, Glare               light of street lamps and windows, shared by all materials
+  WetGround, Rain               wet road with its mirror image, drops and splashes
   geometry, textures, groundMaps  shared helpers
 tools/blender/                make_cars.py: generates public/models/*.glb. car_specs (numbers), player_car, wheels, parked_cars, carlib
 tools/outline.mjs             measures a model's outline for src/vehicle/specs.js

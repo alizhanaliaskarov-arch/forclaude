@@ -1,5 +1,6 @@
 // The contests: what they are called, where they are held, what has to be done, what the medals take.
 // Plain data and the positions that follow from it; no rendering here.
+import { WET_TIME } from '../world/atmosphere.js';
 import { chainOf, closings, fenceAcross, lineOf, lineThrough, turnsOf } from './track.js';
 
 const EAST = Math.PI / 2;
@@ -182,3 +183,6 @@ export function medalOf(event, r) {
 
 /** The car as it starts: for drifting it is lowered and gets slippery tyres at the back and more steering lock. */
 export const setup = (spec, event) => (event.kind === 'drift' ? { ...spec, comHeight: Math.min(0.4, spec.comHeight), slides: { limit: 0.55, stiffness: 14, damping: 1.6 }, grip: { front: 1.05, rear: 0.8, handbrakeRear: 0.38 }, steer: { ...spec.steer, max: 0.78, lateralLimit: 16 } } : spec);
+
+/** On a wet road everybody is slower: the medals of contests against the clock allow for it. */
+export const inRain = (event) => (event.medals && event.kind !== 'drift' ? { ...event, medals: event.medals.map((s) => Math.round(s * WET_TIME * 2) / 2) } : event);

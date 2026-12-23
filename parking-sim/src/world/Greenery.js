@@ -1,5 +1,6 @@
 // Lawns, trees, bushes, hedges and grass tufts.
 import * as THREE from 'three';
+import { share } from './ambience.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bladesTexture, foliageTexture, grassTexture, mulberry32, noiseTexture } from './textures.js';
 import { ASPHALT, KERB, LOT, ROAD, STREET, WALK, builtUp } from './layout.js';
@@ -23,6 +24,7 @@ const CLUMPS = 3; // balls of leaves per tree
 function litBothSides(material) {
   material.side = THREE.DoubleSide;
   material.onBeforeCompile = (sh) => {
+    share(sh);
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
   };
   return material;
@@ -88,6 +90,7 @@ export class Greenery {
     // two scales of noise hide the repeating tile and add drier patches
     const noise = noiseTexture(128, 91);
     mat.onBeforeCompile = (sh) => {
+      share(sh);
       sh.uniforms.patchMap = { value: noise };
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform sampler2D patchMap;')
@@ -124,6 +127,7 @@ export class Greenery {
     mesh.receiveShadow = true;
     mesh.name = 'grass';
     this.group.add(mesh);
+    this.ground = [mesh];
   }
 
   buildTrees(count, planted, share) {

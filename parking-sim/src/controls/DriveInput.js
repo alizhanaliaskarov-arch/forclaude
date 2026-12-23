@@ -36,6 +36,7 @@ export class DriveInput {
         if (e.code === 'KeyR') actions.reset();
         if (e.code === 'KeyT') actions.respawn();
         if (e.code === 'KeyM') actions.map();
+        if (e.code === 'KeyL') actions.lights();
       }
     });
     window.addEventListener('keyup', (e) => this.held.delete(KEYS[e.code]));

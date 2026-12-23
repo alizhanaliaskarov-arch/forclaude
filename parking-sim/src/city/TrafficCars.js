@@ -2,8 +2,9 @@
 // and a city bus. Every kind of car takes a handful of draw calls, however many there are.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { LOOK, PAINTS, PLATES, TYPES, WHOLE, makeMaterial, pack, plateAtlas, plateCell } from '../world/ParkedCars.js';
+import { LOOK, PAINTS, PLATES, TYPES, WHOLE, beams, makeMaterial, pack, plateAtlas, plateCell } from '../world/ParkedCars.js';
 import { mulberry32 } from '../world/random.js';
+import { glowTexture } from '../world/ambience.js';
 import { contactShadowTexture } from '../vehicle/materials.js';
 
 const WHEEL = new Set(['tire', 'rim']);
@@ -20,7 +21,7 @@ function as(name, g) {
   const look = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     c.toArray(col, i * 3);
-    look.set([rough, metal, name === 'taillight' ? -1 : paint], i * 3);
+    look.set([rough, metal, name === 'taillight' ? -1 : name === 'headlight' || name === 'drl' ? -2 : paint], i * 3);
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', flat.attributes.position);
@@ -126,16 +127,25 @@ export const trafficTypes = (shapes) => [
   { length: BUS.length, halfWidth: BUS.halfWidth, weight: 0.9, bus: true },
 ];
 
-function glowTexture() {
+/** What a pair of headlights throws onto the road, seen from above; the car stands at the edge v = 1. */
+function carpetTexture() {
+  const [w, h] = [64, 128];
   const c = document.createElement('canvas');
-  c.width = c.height = 64;
+  c.width = w;
+  c.height = h;
   const g = c.getContext('2d');
-  const f = g.createRadialGradient(32, 32, 2, 32, 32, 32);
-  f.addColorStop(0, 'rgba(255,255,255,1)');
-  f.addColorStop(0.25, 'rgba(255,255,255,.75)');
-  f.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = f;
-  g.fillRect(0, 0, 64, 64);
+  const img = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const [u, v] = [(x / (w - 1)) * 2 - 1, y / (h - 1)]; // v: 0 at the car, 1 far away
+      const wide = 0.24 + 0.5 * v;
+      const a = Math.exp(-((u / wide) ** 2) * 1.6) * Math.min(1, v * 7) * (1 - v) ** 1.2 * (1 - u ** 6);
+      const i = (y * w + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+      img.data[i + 3] = 255 * Math.max(0, a);
+    }
+  }
+  g.putImageData(img, 0, 0);
   return new THREE.CanvasTexture(c);
 }
 
@@ -189,6 +199,14 @@ export class TrafficCars {
     this.contact = instanced(flat, new THREE.MeshBasicMaterial({ map: contactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.8, color: 0 }), capacity, false);
     this.contact.renderOrder = 1;
     this.blink = instanced(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xff9a1a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }), capacity * 4, false);
+    // at night: the glare of the lamps, and what the headlights throw onto the road
+    const light = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, ...o });
+    this.white = instanced(new THREE.PlaneGeometry(1, 1), light({ map: glowTexture(), color: 0xe6eeff }), capacity * 2, false);
+    this.red = instanced(new THREE.PlaneGeometry(1, 1), light({ map: glowTexture(), color: 0xff2414 }), capacity * 2, false);
+    this.beams = instanced(flat.clone().translate(0, 0, 0.5), light({ map: carpetTexture(), color: 0xfff4dc, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), capacity, false);
+    this.beams.renderOrder = 2;
+    this.white.renderOrder = this.red.renderOrder = 4;
+    this.glare = 0;
     this.rnd = mulberry32(31);
     this._m = new THREE.Matrix4();
     this._p = new THREE.Vector3();
@@ -214,6 +232,19 @@ export class TrafficCars {
     }
   }
 
+  /**
+   * @param on they drive with their lights on
+   * @param dark 0..1, how much of the light can be seen
+   * @param sight metres that one can see through the air */
+  setLights(on, dark, sight = 260) {
+    this.sight = Math.min(260, sight);
+    beams.value = on ? 1 : 0;
+    this.glare = on ? dark : 0;
+    this.white.material.color.set(0xe6eeff).multiplyScalar(1.3 * dark);
+    this.red.material.color.set(0xff2414).multiplyScalar(0.8 * dark);
+    this.beams.material.color.set(0xfff4dc).multiplyScalar(0.2 * dark);
+  }
+
   /** Paint and number plate for a car that has just been made. */
   dress(car) {
     const { rnd } = this;
@@ -230,7 +261,7 @@ export class TrafficCars {
     const { _m: m, _p: p, _q: q, _e: e, _one: one } = this;
     const on = this.clock % 0.72 < 0.4;
     const count = this.sets.map(() => ({ levels: [0, 0, 0], wheel: 0, caster: 0 }));
-    let [shades, blinks] = [0, 0];
+    let [shades, blinks, lamps, throws] = [0, 0, 0, 0];
     const wheel = new THREE.Matrix4();
     const local = new THREE.Matrix4();
     for (const c of cars) {
@@ -279,6 +310,21 @@ export class TrafficCars {
         local.makeScale(set.halfWidth * 2 + 0.75, 1, set.length + 0.7).setPosition(0, 0.021, 0).premultiply(m);
         this.contact.setMatrixAt(shades++, local);
       }
+      if (this.glare > 0 && d < this.sight) {
+        const s = 0.8 + Math.min(1.2, d * 0.012);
+        for (const side of [1, -1]) {
+          for (const [mesh, end, size] of [[this.white, 1, s * 1.15], [this.red, -1, s * (c.braking ? 0.95 : 0.6)]]) {
+            q.setFromEuler(e.set(0, (end > 0 ? 0 : Math.PI) + side * end * 0.25, 0));
+            local.compose(p.set(side * set.lamp[0], set.lamp[end > 0 ? 1 : 2], end * (set.length / 2 + 0.06)), q, new THREE.Vector3(size, size, size)).premultiply(m);
+            mesh.setMatrixAt(lamps + (side > 0 ? 0 : 1), local);
+          }
+        }
+        lamps += 2;
+        if (d < 110) {
+          local.makeScale(9, 1, 17).setPosition(0, 0.03, set.length / 2 + 0.3).premultiply(m);
+          this.beams.setMatrixAt(throws++, local);
+        }
+      }
       if (on && d < 160 && (c.left || c.right)) {
         for (const side of [1, -1]) {
           if (!(side > 0 ? c.left : c.right)) continue;
@@ -306,5 +352,8 @@ export class TrafficCars {
     });
     show(this.contact, shades);
     show(this.blink, blinks);
+    show(this.white, lamps);
+    show(this.red, lamps);
+    show(this.beams, throws);
   }
 }

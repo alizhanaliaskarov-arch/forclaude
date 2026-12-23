@@ -7,7 +7,7 @@ import { CARS } from '../src/vehicle/specs.js';
 const parts = process.argv.slice(2);
 if (!parts.length) {
   // the longest first, four at a time
-  const jobs = ['ring', 'quarters', 'across', 'rush', 'drift', 'park', 'trials', 'rules'];
+  const jobs = ['ring', 'quarters', 'across', 'rush', 'drift', 'park', 'trials', 'rules', 'wet', 'wetpark'];
   let bad = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (jobs.length) bad += await new Promise((done) => fork(new URL(import.meta.url), [jobs.shift()]).on('exit', (c) => done(c ? 1 : 0)));
@@ -31,7 +31,17 @@ const site = await loadSite();
 const told = (r) => (r.result ? `${r.result.time.toFixed(1)} s, place ${r.result.place}, ${r.log.hits} touches` : `stopped at gate ${r.gate}, lap ${r.contest.lap}`);
 
 for (const part of parts) {
-  if (part === 'trials') {
+  if (part === 'wet') {
+    for (const id of ['snake', 'stop', 'reverse', 'loop']) for (const car of ['sedan', 'van', 'coupe']) {
+      const r = race(site, eventById(id), { car, skill: 0.85, wet: true });
+      check(`${id} in the rain with the ${car}: gold is possible`, r.result?.medal === 3 && r.log.hits <= 1, `${told(r)}, cones ${r.result?.cones}`);
+    }
+  } else if (part === 'wetpark') {
+    const all = [['sedan', 0.9], ['van', 0.9], ['coupe', 0.75]].map(([car, skill]) => [car, race(site, eventById('park'), { car, skill, wet: true })]);
+    for (const [car, r] of all) check(`a race in the rain with the ${car}: arrives`, !!r.result, told(r));
+    check('a good driver wins in the rain, too', all.some(([, r]) => r.result?.place === 1));
+    check('the rivals get round', all[0][1].rivals.every((c) => c.done || c.s > 700));
+  } else if (part === 'trials') {
     for (const id of ['snake', 'stop', 'reverse', 'loop']) {
       for (const { id: car } of CARS) {
         const r = race(site, eventById(id), { car, skill: 0.9 });

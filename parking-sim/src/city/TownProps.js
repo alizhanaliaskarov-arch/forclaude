@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { BLOCK, BOX, DIR, HALF, ISLANDS, LAMPS, LAWN_Y, NODES, PLAY, POND, SPOTS, STOP_LINE } from './plan.js';
 import { lightAt } from './network.js';
+import { glowTexture } from '../world/ambience.js';
 
 const TOP = 0.13;
 const right = ([x, z]) => [-z, x];
@@ -128,6 +129,12 @@ export class Signals {
     const q = new THREE.Quaternion();
     const one = new THREE.Vector3(1, 1, 1);
     spots.forEach((s, i) => this.mesh.setMatrixAt(i, m.compose(new THREE.Vector3(s.x, s.y, s.z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.face), one)));
+    // the same again, larger and soft: the glare at night
+    const halo = new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
+    this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.7, 1.7), halo, spots.length);
+    this.halos.name = 'signal-glare';
+    this.halos.visible = false;
+    spots.forEach((s, i) => this.halos.setMatrixAt(i, m.compose(new THREE.Vector3(s.x + Math.sin(s.face) * 0.03, s.y, s.z + Math.cos(s.face) * 0.03), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.face), one)));
     this.spots = spots;
     this.shown = '';
     this.update(0);
@@ -144,7 +151,8 @@ export class Signals {
       const state = states[i - (i % 3)];
       const on = [state === 'green', state === 'yellow' || state === 'ready', state === 'red' || state === 'ready'][s.lamp];
       this.mesh.setColorAt(i, c.set(on ? [0x2bff8a, 0xffc021, 0xff3322][s.lamp] : [0x0c2417, 0x2b2208, 0x2c0c0a][s.lamp]));
+      this.halos.setColorAt(i, on ? c.multiplyScalar(0.6) : c.set(0));
     });
-    this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.instanceColor.needsUpdate = this.halos.instanceColor.needsUpdate = true;
   }
 }

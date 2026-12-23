@@ -465,6 +465,29 @@ body:not(.race-mode) .race-only { display: none; }
 .tints { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tint { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 52px; padding: 6px; border: 2px solid rgba(242, 240, 232, 0.35); border-radius: 8px; background: none; color: inherit; font: 600 17px/1.1 var(--sign-font); cursor: pointer; }
 .tint[aria-pressed='true'] { border-color: var(--accent); }
+/* the hour and the weather: the scene behind is the preview, so the panel leaves it uncovered */
+.sky.menu { overflow: hidden; }
+.sky .panel { overflow-y: auto; max-height: 100%; min-height: 0; }
+.sky .panel > :first-child { margin-top: auto; }
+.sky .panel > :last-child { margin-bottom: auto; }
+.sky h3 { margin: 16px 0 8px; font: 600 19px/1 var(--sign-font); }
+.skies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.skies.weather { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.skies .tint { min-height: 78px; }
+.skypic { width: 48px; height: 38px; }
+.skypic path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.skypic .sun { fill: var(--accent); }
+.skypic .ray { stroke: var(--accent); }
+.skies .sunset .sun { fill: #ff8a3d; clip-path: inset(0 0 45% 0); }
+.skypic .moon { fill: #dfe7f5; stroke: none; }
+.skypic .cloud { fill: #cfd5da; stroke: none; }
+.skypic .drop { stroke: #7fb6ff; }
+.skypic .mist { stroke: #cfd5da; }
+.lamp svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.touch .lamp { position: absolute; right: calc(14px + var(--safe-r)); top: calc(66px + var(--safe-t)); }
+.touch.race-mode .lamp, .touch .race-mode .lamp { right: calc(134px + var(--safe-r)); }
+.sky .acts { position: sticky; bottom: -1px; padding-top: 8px; background: var(--asphalt); }
+.lamp[aria-pressed='true'] { color: var(--accent); }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; border-bottom: 2px solid rgba(242, 240, 232, 0.35); }
 .tab { min-height: 46px; padding: 0; border: 0; border-bottom: 5px solid transparent; margin-bottom: -2px; background: none; color: #cfd2d4; font: 600 20px/1 var(--sign-font); cursor: pointer; }
 .tab[aria-pressed='true'] { border-color: var(--accent); color: var(--paint); }
@@ -546,7 +569,14 @@ body:not(.race-mode) .race-only { display: none; }
 }
 
 /* tall screens: the panel lies at the bottom, the scene stays visible above it */
+@media (min-aspect-ratio: 1/1) { .touch .task { max-width: calc(50vw - 170px); } }
 @media (max-aspect-ratio: 1/1) {
+  .skies.weather { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .skies .tint { font-size: 15px; }
+  .touch .hud-right { display: grid; grid-template-columns: auto auto; justify-items: end; }
+  .touch .hud-right > .btn:not(.lamp):not(#btnCamera) { grid-column: 1 / -1; }
+  .touch .lamp { position: static; }
+  .touch .race { top: calc(118px + var(--safe-t)); }
   .home .acts { grid-template-columns: 1fr 1fr; }
   .home .act.main { grid-column: 1 / -1; }
   .map.menu { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); padding-top: var(--safe-t); }
@@ -577,6 +607,10 @@ body:not(.race-mode) .race-only { display: none; }
   .garage .stall { height: 104px; }
   .garage .bay .car { height: 62px; }
   .menu .lead, .goals li { font-size: 14px; }
+  .skies.weather { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .skies .tint { min-height: 62px; font-size: 14px; padding: 3px 1px; }
+  .skypic { height: 30px; }
+  .sky h3 { margin: 9px 0 5px; font-size: 16px; }
   .acts { gap: 7px; margin-top: 12px; }
   .act { min-height: 44px; font-size: 18px; padding-block: 6px; }
   .goals { margin-top: 10px; gap: 5px; }

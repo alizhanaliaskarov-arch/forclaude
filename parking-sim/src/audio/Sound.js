@@ -80,14 +80,19 @@ export class Sound {
       return { f, g };
     };
     this.road = hiss('lowpass', 420, 0.4);
+    this.rain = hiss('highpass', 1700, 0.3);
+    this.patter = hiss('bandpass', 620, 0.7); // on the roof
     this.squeal = hiss('bandpass', 1500, 9);
   }
 
-  /** Every frame. @param car null while nobody drives */
-  update(car, inside) {
+  /** Every frame. @param car null while nobody drives @param rain 0..1, how hard it rains */
+  update(car, inside, rain = 0) {
     if (!this.ctx || !this.on) return;
     const t = this.ctx.currentTime;
     const to = (param, v, k = 0.05) => param.setTargetAtTime(v, t, k);
+    to(this.rain.g.gain, rain * (inside ? 0.018 : 0.07) * (car ? 1 : 0.5), 0.3);
+    to(this.rain.f.frequency, inside ? 900 : 1700, 0.3);
+    to(this.patter.g.gain, rain * (inside ? 0.16 : 0.03) * (car ? 1 : 0.4), 0.3);
     if (!car) {
       for (const g of [this.engineGain, this.road.g, this.squeal.g]) to(g.gain, 0, 0.08);
       return;
@@ -100,7 +105,7 @@ export class Sound {
     to(this.engineGain.gain, (0.05 + (rpm / car.spec.engine.redline) * 0.09 + load * 0.07) * (inside ? 0.8 : 1));
     const v = Math.abs(sim.speed);
     to(this.road.g.gain, clamp(v / 40, 0, 1) * 0.35);
-    to(this.road.f.frequency, 260 + v * 26);
+    to(this.road.f.frequency, 260 + v * (26 + 60 * rain)); // tyres hiss on a wet road
     to(this.squeal.g.gain, clamp(((sim.slip || 0) - 1.2) / 5, 0, 1) * 0.5);
   }
 

@@ -6,15 +6,27 @@ import { Batch } from './geometry.js';
 import { KERB, LOT, PLAN, ROAD, STREET, WALK, perimeterLamps } from './layout.js';
 import { ROUND, signAtlas, signCell } from './signs.js';
 import { makeCanvas } from './textures.js';
+import { share, shine } from './ambience.js';
 
 const TOP = KERB.height - 0.02; // sidewalk level
 const STEEL = 0x8f959b;
 const DARK = 0x33373b;
 
+/** Boxes in the colour of warm light (red at its maximum, nearly as much green) are lamps: they shine at night. */
+function glowing(material) {
+  material.onBeforeCompile = (sh) => {
+    share(sh);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNight;')
+      .replace('#include <emissivemap_fragment>', 'if (vColor.r > 0.99 && vColor.g > 0.8) totalEmissiveRadiance += vColor * (0.25 + 5.0 * uNight);');
+  };
+  return material;
+}
+
 /** Two shared materials; the colour comes from the vertices. */
 export function propMaterials() {
   return {
-    matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }),
+    matte: glowing(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })),
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.85 }),
   };
 }
@@ -53,6 +65,7 @@ export class Props {
     this.solids = [];
     this.signQuads = [];
     this.wires = [];
+    this.glows = []; // where the lamps are, for the glare at night
     this.signMaterial = new THREE.MeshStandardMaterial({ map: signAtlas(anisotropy), alphaTest: 0.5, roughness: 0.45 });
     this.wireMaterial = new THREE.MeshStandardMaterial({ map: wireTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.35, metalness: 0.7 });
     this.trolley = this.makeTrolley();
@@ -88,6 +101,8 @@ export class Props {
       metal.box(0x4b5056, x + dx * 1.72, y + h + 0.07, z + dz * 1.72, 0.3, 0.07, 0.86, ry, tilt);
       metal.box(0x3b4045, x + dx * 1.6, y + h + 0.135, z + dz * 1.6, 0.2, 0.05, 0.44, ry, tilt);
       matte.box(0xfff6e2, x + dx * 1.76, y + h + 0.055, z + dz * 1.76, 0.24, 0.02, 0.68, ry, tilt);
+      this.glows.push([x + dx * 1.76, y + h + 0.03, z + dz * 1.76]);
+      shine(x + dx * 2.2, z + dz * 2.2, { h });
     }
     this.solids.push({ type: 'pole', x, z, r: 0.24, h });
   }

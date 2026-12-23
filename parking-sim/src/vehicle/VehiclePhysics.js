@@ -77,6 +77,7 @@ export class VehiclePhysics {
     this.spin = [0, 0, 0, 0];
     this.time = 0;
     this.power = 1; // less than 1 with a damaged engine
+    this.grip = 1; // less than 1 on a wet road
     this.pull = 0; // steering that is bent by this angle
     this.reset();
   }
@@ -159,7 +160,7 @@ export class VehiclePhysics {
     this.load = this.braking ? 0 : throttle;
 
     // steering: the rack moves at a finite speed, and less lock is offered at speed
-    const lock = Math.min(spec.steer.max, Math.atan((spec.wheelbase * spec.steer.lateralLimit) / Math.max(1, abs * abs)) + 0.03);
+    const lock = Math.min(spec.steer.max, Math.atan((spec.wheelbase * spec.steer.lateralLimit * this.grip) / Math.max(1, abs * abs)) + 0.03);
     const goal = (clamp(input.steer, -1, 1) * lock) / spec.steer.max;
     const rate = (Math.abs(goal) < Math.abs(this.steer) ? 3.4 : 2.1) * dt;
     this.steer += clamp(goal - this.steer, -rate, rate);
@@ -183,14 +184,13 @@ export class VehiclePhysics {
     // (for example after touching a wheel stop)
     const wrongWay = this.reverse ? this.speed > 0.1 : this.speed < -0.1;
     const holding = throttle < 0.02 && (abs < 0.45 || (wrongWay && abs < 3)) ? 0.25 : 0;
-    const pedal = Math.max(brake, holding) * spec.brakes.max;
+    const pedal = Math.max(brake, holding) * spec.brakes.max * this.grip; // on a wet road the wheels would lock sooner
     const front = (pedal * spec.brakes.frontShare) / 2;
     const rear = (pedal * (1 - spec.brakes.frontShare)) / 2;
     const hb = input.handbrake ? spec.brakes.handbrake / 2 : 0;
     for (let i = 0; i < 4; i++) c.setWheelBrake(i, (i < 2 ? front : rear + hb) * dt);
     const rearGrip = input.handbrake && abs > 2 ? spec.grip.handbrakeRear : spec.grip.rear;
-    c.setWheelFrictionSlip(2, rearGrip);
-    c.setWheelFrictionSlip(3, rearGrip);
+    for (let i = 0; i < 4; i++) c.setWheelFrictionSlip(i, (i < 2 ? spec.grip.front : rearGrip) * this.grip);
 
     // air drag, rolling resistance and engine braking act on the body as a whole
     const grounded = [0, 1, 2, 3].some((i) => c.wheelIsInContact(i));

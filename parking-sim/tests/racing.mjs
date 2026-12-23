@@ -10,7 +10,8 @@ import { Contest } from '../src/race/Contest.js';
 import { Rivals } from '../src/race/Rivals.js';
 import { Pilot } from '../src/race/Pilot.js';
 import { boardsOf, boardSolids } from '../src/race/boards.js';
-import { layoutOf, setup } from '../src/race/events.js';
+import { WET_GRIP } from '../src/world/atmosphere.js';
+import { inRain, layoutOf, setup } from '../src/race/events.js';
 import { chainOf } from '../src/race/track.js';
 import { along } from '../src/city/route.js';
 import { Traffic } from '../src/city/Traffic.js';
@@ -51,10 +52,12 @@ function inLane(route, spec, traffic, top) {
 export const ALL = { engine: 3, brakes: 3, chassis: 3, weight: 3 };
 
 /**
- * @param o {car, tuning, skill, alone, limit, steer(input, contest, pose): changes what the pilot does}
+ * @param o {car, tuning, skill, alone, limit, wet, steer(input, contest, pose): changes what the pilot does}
  * @returns the contest and what happened
  */
 export function race(site, event, o = {}) {
+  const grip = o.wet ? WET_GRIP : 1;
+  if (o.wet) event = inRain(event);
   const parked = townCars(130);
   const physics = new PhysicsWorld(site.RAPIER, [...site.solids, ...carSolids(parked, site.shapes)]);
   const layout = layoutOf(event);
@@ -63,11 +66,12 @@ export function race(site, event, o = {}) {
   const cones = layout.cones.map(([x, z]) => ({ x, z, body: physics.addCone(x, z) }));
   const spec = setup(tune(carById(o.car || 'sedan'), { ...stock(), ...o.tuning }), event);
   const car = new VehiclePhysics(physics, spec, layout.start);
+  car.grip = grip;
   const rivals = new Rivals(physics);
-  if (!o.alone) rivals.start(event, layout);
+  if (!o.alone) rivals.start(event, layout, grip);
   const contest = new Contest(event, layout, spec);
   const { line } = layout;
-  const pilot = new Pilot(line, spec, { skill: o.skill ?? 0.9, s: event.route ? line.locate(layout.start.x, layout.start.z, line.from - 12, 25).s : 0, back: !!event.back, top: o.top, room: event.route ? 2.6 : 0 });
+  const pilot = new Pilot(line, spec, { skill: o.skill ?? 0.9, s: event.route ? line.locate(layout.start.x, layout.start.z, line.from - 12, 25).s : 0, back: !!event.back, top: o.top, wet: grip, room: event.route ? 2.6 : 0 });
   let lane = null;
   let step = () => {};
   if (event.kind === 'rush') {
@@ -95,7 +99,7 @@ export function race(site, event, o = {}) {
     if (running && layout.target && contest.gate >= layout.gates.length) {
       // stop in the box
       const left = Math.max(0, line.length - pilot.s);
-      const want = left < 0.4 ? 0 : Math.min(60, Math.sqrt(2 * 6.4 * (o.skill ?? 0.9) * Math.max(0, left - 0.3)) + 0.1);
+      const want = left < 0.4 ? 0 : Math.min(60, Math.sqrt(2 * 6.4 * grip * (o.skill ?? 0.9) * Math.max(0, left - 0.3)) + 0.1);
       const v = Math.abs(pose.speed);
       input = { ...input, throttle: v < want ? Math.min(1, (want - v) * 0.4) : 0, brake: v > want ? Math.min(1, (v - want) * 0.7 + 0.1) : 0 };
     }

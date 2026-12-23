@@ -7,11 +7,12 @@ export const taskPay = (stars, before = 0) => (stars > before ? (stars - before)
 /**
  * A trip in the city.
  * @param metres along the streets @param streak trips without a fault before this one
+ * @param extra share on top for darkness and bad weather
  */
-export function tripPay(metres, clean, streak) {
+export function tripPay(metres, clean, streak, extra = 0) {
   const full = 200 + metres;
   const k = clean ? 1 + 0.1 * Math.min(10, streak) : 0.5;
-  return Math.round((full * k) / 50) * 50;
+  return Math.round((full * k * (1 + extra)) / 50) * 50;
 }
 
 const SHARE = [0, 0.3, 0.6, 1]; // of the prize: nothing, bronze, silver, gold

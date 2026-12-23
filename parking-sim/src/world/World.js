@@ -13,6 +13,8 @@ import { TownBuildings, newBatches } from '../city/Buildings.js';
 import { buildTownGround } from '../city/TownGround.js';
 import { Signals, furnish, water } from '../city/TownProps.js';
 import { BLOCK } from '../city/plan.js';
+import { lightTheLamps } from './ambience.js';
+import { Glare } from './Glare.js';
 
 export class World {
   constructor(scene, quality, anisotropy) {
@@ -29,7 +31,7 @@ export class World {
     this.lot = new ParkingLot(paving, { matte });
     buildRoads(paving);
     const props = new Props(near, anisotropy);
-    const shop = new Shop(paving, near, props, anisotropy);
+    const shop = (this.shop = new Shop(paving, near, props, anisotropy));
     const city = new City(quality, anisotropy, far);
     const lawns = buildTownGround(paving);
     const town = new TownBuildings(quality, anisotropy, city.facade, (walls, house, colour, batches) => city.blockInto(batches, walls, house, colour));
@@ -41,7 +43,7 @@ export class World {
     }
     const crossings = newBatches();
     props.into(crossings, () => (this.signals = new Signals(props, crossings)));
-    this.group.add(crossings.matte.mesh(matte, 'crossings'), crossings.metal.mesh(metal, 'crossings-metal'), this.signals.mesh, town.group, water());
+    this.group.add(crossings.matte.mesh(matte, 'crossings'), crossings.metal.mesh(metal, 'crossings-metal'), this.signals.mesh, this.signals.halos, town.group, water());
     const greenery = (this.greenery = new Greenery(quality, anisotropy, {
       soil: [...this.lot.soil, ...lawns],
       bushes: [...this.lot.bushes, ...shop.bushes],
@@ -59,6 +61,11 @@ export class World {
       city.group,
       greenery.group,
     );
+
+    this.paving = paving;
+    this.glare = new Glare(props.glows);
+    this.group.add(this.glare.points);
+    lightTheLamps();
 
     this.solids = [paving, this.lot, props, shop, city, town, greenery].flatMap((p) => p.solids);
     // invisible fence before the hills

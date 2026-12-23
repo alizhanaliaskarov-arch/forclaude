@@ -1,9 +1,10 @@
 // The screens over the scene: start, list of tasks, task card, pause, crash, result.
 import { CHAPTERS, LEVELS } from '../game/levels.js';
 import { PRECISE } from '../game/Session.js';
-import { TOWING, repairCost, roubles, tripPay } from '../game/money.js';
+import { TOWING, repairCost, roubles } from '../game/money.js';
 import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, TINTS, carById, power, turningCircle } from '../vehicle/specs.js';
 import { eventCard, eventResult, eventsScreen } from './races.js';
+import { TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
 import { STEPS, UPGRADES, sprint, stopping, tune } from '../vehicle/tuning.js';
 
 const CRASH = {
@@ -51,6 +52,19 @@ function rimSvg(id) {
   }[id]();
   return `<svg class="wheel" viewBox="-20 -20 40 40" aria-hidden="true"><circle class="behind" r="19.500"/><g fill="none" stroke="currentColor">${arms}<circle r="16" stroke-width="1.300"/></g><circle r="3.600" fill="currentColor"/></svg>`;
 }
+/** Little pictures for the hours and the weather. */
+const SKIES = {
+  day: '<circle class="sun" cx="24" cy="18" r="7"/>',
+  sunset: '<circle class="sun" cx="24" cy="29" r="8"/><path class="land" d="M4 29.500h40"/>',
+  night: '<path class="moon" d="M29 9a11 11 0 1 0 6 18.500A12.500 12.500 0 0 1 29 9z"/><circle class="moon" cx="10" cy="11" r="1.200"/><circle class="moon" cx="38" cy="13" r="1.500"/>',
+  clear: '<circle class="sun" cx="24" cy="19" r="7"/><path class="ray" d="M24 4v4M24 30v4M9 19h4M35 19h4M13.500 8.500l2.800 2.800M31.700 26.700l2.800 2.800M34.500 8.500l-2.800 2.800M16.300 26.700l-2.800 2.800"/>',
+  cloudy: '<path class="cloud" d="M14 29a7 7 0 0 1 .8-13.900A10 10 0 0 1 34 14.200a7.500 7.500 0 0 1 .5 14.800z"/>',
+  rain: '<path class="cloud" d="M14 23a6.500 6.500 0 0 1 .8-12.900A10 10 0 0 1 34 9.200a7 7 0 0 1 .5 13.800z"/><path class="drop" d="M16 27l-2 6M25 27l-2 6M34 27l-2 6"/>',
+  fog: '<path class="mist" d="M9 11h22M15 18h25M7 25h27M17 32h20"/>',
+};
+const skyPic = (id) => `<svg class="skypic" viewBox="0 0 48 38" aria-hidden="true">${SKIES[id]}</svg>`;
+const nameOf = (list, id) => list.find((x) => x.id === id).name.toLowerCase();
+
 const lower = (t) => t[0].toLowerCase() + t.slice(1);
 
 const star = (on) => `<svg class="star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.300l2.950 6.200 6.750.86-4.970 4.660 1.290 6.700L12 17.430 5.980 20.720l1.290-6.700L2.300 9.360l6.750-.86z"/></svg>`;
@@ -128,8 +142,38 @@ export class Menu {
       <h1>Парковка</h1>
       <p class="lead">${first ? '30 заданий от первого заезда до полной стоянки. Заденете что-нибудь — начнёте сначала.' : `Собрано звёзд: ${p.stars} из ${LEVELS.length * 3}`}</p>
       <p class="wallet">${roubles(p.money)}</p>
-      <div class="acts">${main}${finished ? '' : button('levels', 'Все задания')}${button('random', 'Случайное место')}${button('events', 'Испытания и гонки')}${button('free', 'Кататься по городу')}${button('garage', `Гараж: ${carById(p.car).name.toLowerCase()}`)}</div>
+      <div class="acts">${main}${finished ? '' : button('levels', 'Все задания')}${button('random', 'Случайное место')}${button('events', 'Испытания и гонки')}${button('free', 'Кататься по городу')}${button('garage', `Гараж: ${carById(p.car).name.toLowerCase()}`)}${button('sky', `Погода: ${this.skyName()}`)}</div>
       ${this.switches()}<p class="notice" role="status" hidden></p></div>`);
+  }
+
+  /** "ночь, дождь" */
+  skyName() {
+    const { time, weather, vary } = this.progress.sky;
+    return vary ? 'меняется' : `${nameOf(TIMES, time)}, ${nameOf(WEATHERS, weather)}`;
+  }
+
+  /** The hour and the weather; the scene behind the panel changes at once. */
+  sky() {
+    const s = this.progress.sky;
+    const old = this.screen === 'sky' && this.root.querySelector('.panel');
+    const scroll = old ? old.scrollTop : 0;
+    const focus = old && document.activeElement?.dataset?.act;
+    const pick = (act, list, now) => `<div class="skies ${act}">${list.map((x) => `<button type="button" class="tint ${x.id}" data-act="${act}:${x.id}" aria-pressed="${x.id === now}">${skyPic(x.id)}${x.name}</button>`).join('')}</div>`;
+    const extra = Math.round(hardship(s) * 100);
+    const notes = [];
+    if (s.weather === 'rain') notes.push('Дорога мокрая: тормозной путь длиннее, а время на медали в испытаниях дано с запасом.');
+    if (s.weather === 'fog') notes.push('Видно метров на сто.');
+    if (extra) notes.push(`За поездки по городу платят на ${extra}% больше.`);
+    this.show('sky', `<div class="panel"><h1>Погода</h1>
+      <h3>Время суток</h3>${pick('time', TIMES, s.time)}
+      <h3>За окном</h3>${pick('weather', WEATHERS, s.weather)}
+      <p class="lead" role="status">${notes.join(' ') || 'Сухая дорога и хорошая видимость.'}</p>
+      <div class="switches"><button type="button" class="switch" role="switch" aria-checked="${s.vary}" data-act="vary"><i></i>Менять перед каждым заездом</button></div>
+      <div class="acts">${button('skydone', 'Готово', 'main')}</div></div>`);
+    if (old) {
+      this.root.querySelector('.panel').scrollTop = scroll;
+      if (focus) this.root.querySelector(`[data-act="${focus}"]`)?.focus({ preventScroll: true });
+    }
   }
 
   /** @param id the car on show; it is the chosen one only when it is owned @param trial {key, item} being tried on */
@@ -265,7 +309,7 @@ export class Menu {
   map(city, draw, health = 100) {
     const t = this.progress.trips;
     this.show('map', `<div class="panel"><h1>Карта города</h1>
-      <p class="where">${city.place.title}</p><p class="lead">${city.place.about} По улицам ${Math.round(city.route.length / 10) * 10} м.${city.toService || city.session.state === 'done' ? '' : ` Заплатят <b>${roubles(tripPay(city.metres, !city.faults, t.clean))}</b>${city.faults ? ', нарушение уже есть' : ', если без нарушений'}.`}</p>
+      <p class="where">${city.place.title}</p><p class="lead">${city.place.about} По улицам ${Math.round(city.route.length / 10) * 10} м.${city.toService || city.session.state === 'done' ? '' : ` Заплатят <b>${roubles(this.progress.tripPay(city.metres, !city.faults))}</b>${city.faults ? ', нарушение уже есть' : ', если без нарушений'}.`}</p>
       <div class="acts">${button('resume', 'Поехали', 'main')}${button('address', 'Другой адрес')}${health < 100 && !city.toService ? button('service', `В автосервис, ремонт ${this.bill(health)}`, 'wide') : ''}</div>
       ${this.condition(health)}<p class="lead">Нажмите на карту, чтобы выбрать место самому.</p>
       ${t.done ? `<p class="lead">Поездок: ${t.done}. Без нарушений подряд: ${t.clean}, лучший результат ${t.best}.</p>` : ''}</div>
@@ -308,7 +352,7 @@ export class Menu {
   /** @param city true while driving around the city @param health of the car, percent */
   pause(level, city, health = 100) {
     this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}${city ? this.condition(health, true) : ''}
-      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
+      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${level?.kind ? '' : button('sky', `Погода: ${this.skyName()}`)}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
     this.screen = 'pause';
   }
 }
