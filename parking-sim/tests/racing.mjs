@@ -1,0 +1,127 @@
+// A whole contest without a browser: the track, the rivals and somebody at the wheel.
+import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
+import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
+import { stock, tune } from '../src/vehicle/tuning.js';
+import { carById } from '../src/vehicle/specs.js';
+import { townCars } from '../src/city/places.js';
+import { carSolids } from '../src/world/ParkedCars.js';
+import { BARRIER } from '../src/game/levels.js';
+import { Contest } from '../src/race/Contest.js';
+import { Rivals } from '../src/race/Rivals.js';
+import { Pilot } from '../src/race/Pilot.js';
+import { boardsOf, boardSolids } from '../src/race/boards.js';
+import { layoutOf, setup } from '../src/race/events.js';
+import { chainOf } from '../src/race/track.js';
+import { along } from '../src/city/route.js';
+import { Traffic } from '../src/city/Traffic.js';
+import { TrafficBodies } from '../src/city/TrafficBodies.js';
+import { fallen } from '../src/race/cones.js';
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Drives in its lane through the traffic: overtakes nobody, stops for whoever is in front. */
+function inLane(route, spec, traffic, top) {
+  const pts = chainOf(route);
+  let d = 0;
+  return (p) => {
+    let aim;
+    for (; ; d += 0.5) {
+      const a = along({ points: pts }, d);
+      const b = along({ points: pts }, d + 1);
+      const l = Math.hypot(b.x - a.x, b.z - a.z);
+      if (!l) break;
+      aim = { x: a.x - ((b.z - a.z) / l) * 2.5, z: a.z + ((b.x - a.x) / l) * 2.5 };
+      if (Math.hypot(aim.x - p.x, aim.z - p.z) > 7 + p.speed * 0.4) break;
+    }
+    aim ??= { x: pts.at(-1)[0], z: pts.at(-1)[1] };
+    const err = wrap(Math.atan2(aim.x - p.x, aim.z - p.z) - p.yaw);
+    let want = Math.abs(err) > 0.2 ? 6 : top;
+    const next = along({ points: pts }, d + p.speed * 2);
+    if (Math.abs(wrap(Math.atan2(next.x - aim.x, next.z - aim.z) - p.yaw)) > 0.5) want = Math.min(want, 6.5);
+    for (const c of traffic.cars) {
+      const [dx, dz] = [c.x - p.x, c.z - p.z];
+      const ahead = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
+      const side = Math.abs(dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw));
+      if (ahead > 0 && ahead < 12 + c.length / 2 + p.speed * 1.6 && side < 2.3 + ahead * 0.05) want = Math.min(want, Math.max(0, (ahead - c.length / 2 - 4.5) * 0.7));
+    }
+    const steer = Math.atan((2 * spec.wheelbase * Math.sin(err)) / Math.max(4, Math.hypot(aim.x - p.x, aim.z - p.z))) / spec.steer.max;
+    return { throttle: want > p.speed ? Math.min(0.8, (want - p.speed) * 0.4) : 0, brake: want < p.speed - 0.4 ? Math.min(1, (p.speed - want) * 0.35) : 0, steer: Math.max(-1, Math.min(1, steer)), handbrake: false, autoReverse: false, reverse: false };
+  };
+}
+
+export const ALL = { engine: 3, brakes: 3, chassis: 3, weight: 3 };
+
+/**
+ * @param o {car, tuning, skill, alone, limit, steer(input, contest, pose): changes what the pilot does}
+ * @returns the contest and what happened
+ */
+export function race(site, event, o = {}) {
+  const parked = townCars(130);
+  const physics = new PhysicsWorld(site.RAPIER, [...site.solids, ...carSolids(parked, site.shapes)]);
+  const layout = layoutOf(event);
+  for (const [x, z, rot] of layout.barriers) physics.add({ type: 'box', x, z, w: BARRIER.length, d: BARRIER.width, h: BARRIER.height, rot, kind: 'barrier' });
+  for (const s of boardSolids(boardsOf(layout))) physics.add(s);
+  const cones = layout.cones.map(([x, z]) => ({ x, z, body: physics.addCone(x, z) }));
+  const spec = setup(tune(carById(o.car || 'sedan'), { ...stock(), ...o.tuning }), event);
+  const car = new VehiclePhysics(physics, spec, layout.start);
+  const rivals = new Rivals(physics);
+  if (!o.alone) rivals.start(event, layout);
+  const contest = new Contest(event, layout, spec);
+  const { line } = layout;
+  const pilot = new Pilot(line, spec, { skill: o.skill ?? 0.9, s: event.route ? line.locate(layout.start.x, layout.start.z, line.from - 12, 25).s : 0, back: !!event.back, top: o.top, room: event.route ? 2.6 : 0 });
+  let lane = null;
+  let step = () => {};
+  if (event.kind === 'rush') {
+    const half = Math.max(...spec.outline.map(([, w]) => w));
+    const bodies = new TrafficBodies(physics);
+    const types = [...site.shapes.map((s) => ({ ...s, weight: 4 })), { length: 11.6, halfWidth: 1.25, weight: 1, bus: true }];
+    const traffic = new Traffic(types, { count: 40, seed: o.seed || 1, bodies, near: [40, 260] });
+    const me = (pose) => ({ ...pose, length: spec.length, halfWidth: half });
+    traffic.start(me(layout.start));
+    step = (pose) => {
+      traffic.step(STEP, me(pose), () => true);
+      bodies.watch(traffic, me(pose));
+    };
+    lane = inLane(event.route, spec, traffic, o.top || 16);
+  }
+  const log = { events: [], hits: 0, top: 0, apart: 0 };
+  let wasHit = false;
+  let still = 0;
+  for (let t = 0; t < (o.limit || 260) && contest.state !== 'done'; t += STEP) {
+    const pose = car.pose();
+    const running = contest.state === 'drive';
+    rivals.before(STEP, pose, running, contest.s);
+    step(pose);
+    let input = running && lane ? lane(pose) : running && pilot.drive(STEP, pose, rivals.cars.map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, speed: c.v })));
+    if (running && layout.target && contest.gate >= layout.gates.length) {
+      // stop in the box
+      const left = Math.max(0, line.length - pilot.s);
+      const want = left < 0.4 ? 0 : Math.min(60, Math.sqrt(2 * 6.4 * (o.skill ?? 0.9) * Math.max(0, left - 0.3)) + 0.1);
+      const v = Math.abs(pose.speed);
+      input = { ...input, throttle: v < want ? Math.min(1, (want - v) * 0.4) : 0, brake: v > want ? Math.min(1, (v - want) * 0.7 + 0.1) : 0 };
+    }
+    if (!running) input = { throttle: 0, brake: 0, steer: 0, handbrake: true, autoReverse: false, reverse: !!event.back };
+    if (o.watch) o.watch(car, contest);
+    car.step(STEP, o.steer ? o.steer(input, contest, pose) : input);
+    physics.world.step();
+    car.afterStep();
+    const hit = car.touching();
+    if (hit && !wasHit) log.hits++, (log.what ??= []).push(`${hit}@${pose.x.toFixed(0)},${pose.z.toFixed(0)}`);
+    wasHit = !!hit;
+    rivals.after(running ? contest.time : null);
+    const e = contest.update(STEP, car.pose(), { slip: car.slip, hit, cones: fallen(cones), rivals: rivals.cars });
+    if (e && e !== 'gate') log.events.push(e);
+    // like the button in the game: past a gate, or stuck for long
+    still = running && Math.abs(pose.speed) < 1 && !layout.target ? still + STEP : 0;
+    if (event.route && (e === 'missed' || still > 6)) {
+      const { x, z, yaw } = contest.rescue;
+      car.place(x, 0.05, z, yaw);
+      pilot.s = line.locate(x, z, contest.gate ? contest.marks[contest.gate - 1] : line.from, 12).s + (contest.lap - 1) * (line.closed ? line.length : 0);
+      still = 0;
+    }
+    log.top = Math.max(log.top, pose.speed * 3.6);
+    log.apart = Math.max(log.apart, Math.abs(pilot.side || 0));
+  }
+  const cars = rivals.cars.map((c) => ({ car: c.spec.id, done: c.done, s: c.pilot.s }));
+  physics.world.free();
+  return { contest, result: contest.result, log, rivals: cars, gate: contest.gate, pose: car.pose };
+}

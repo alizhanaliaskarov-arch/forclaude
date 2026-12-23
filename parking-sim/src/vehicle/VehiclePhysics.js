@@ -209,6 +209,8 @@ export class VehiclePhysics {
     const roll = spec.mass * this.lateral * spec.comHeight * dt;
     body.applyTorqueImpulse({ x: fwd.x * roll, y: fwd.y * roll, z: fwd.z * roll }, true);
 
+    if (spec.slides && grounded && this.speed > 3) this.holdSlide(dt, v.x * fwd.z - v.z * fwd.x);
+
     c.updateVehicle(dt, this.physics.R.QueryFilterFlags.EXCLUDE_DYNAMIC); // wheels do not climb cones
 
     for (let i = 0; i < 4; i++) {
@@ -217,6 +219,20 @@ export class VehiclePhysics {
     }
     this.time += dt;
     this.before = { v: { ...body.linvel() }, w: { ...body.angvel() } };
+  }
+
+  /**
+   * Set up for drifting, the car helps to hold a slide instead of spinning round.
+   * @param left sideways speed, + = to the left
+   */
+  holdSlide(dt, left) {
+    const { limit, stiffness, damping } = this.spec.slides;
+    const angle = Math.atan2(left, this.speed);
+    const w = this.body.angvel().y;
+    const over = Math.max(0, Math.abs(angle) - limit) * Math.sign(angle);
+    const further = w * angle < 0 ? Math.min(1, Math.abs(angle) / limit) : 0; // still turning in
+    const y = this.spec.inertia.y * (stiffness * over - damping * further * w) * dt;
+    this.body.applyTorqueImpulse({ x: 0, y, z: 0 }, true);
   }
 
   /**

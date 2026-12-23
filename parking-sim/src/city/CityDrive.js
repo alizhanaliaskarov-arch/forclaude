@@ -31,11 +31,18 @@ export class CityDrive {
     this.goTo(pickSpot(this.free, pose), pose);
   }
 
+  /** Only the traffic, without a trip. */
+  startTraffic(spec, pose) {
+    this.spec = spec;
+    this.cars.group.visible = true;
+    this.traffic.start(this.me(pose));
+  }
+
   stop() {
-    if (!this.on) return;
-    this.on = false;
     this.traffic.clear();
     this.cars.group.visible = false;
+    if (!this.on) return;
+    this.on = false;
     this.session = this.route = null;
   }
 

@@ -137,8 +137,8 @@ export class CityMap {
       line(g, route.points, 7, '#1d1a10');
       line(g, route.points, 5, C.route);
     }
-    g.fillStyle = '#20252b';
     for (const c of cars) {
+      g.fillStyle = c.pilot ? '#ff5a3c' : '#20252b';
       if (Math.abs(c.x - me.x) + Math.abs(c.z - me.z) > 170) continue;
       g.save();
       g.translate(c.x, c.z);

@@ -2,6 +2,9 @@ import './styles/fonts.css';
 import './styles/main.css';
 import { Game } from './core/Game.js';
 
+// some hosts wrap the page in their own <html>; without this the font picks its Bulgarian letter shapes
+document.documentElement.lang = 'ru';
+
 function webglAvailable() {
   try {
     const c = document.createElement('canvas');

@@ -1,7 +1,8 @@
 // Stars, money, cars and settings, kept in this browser. Works without storage too, until the page closes.
 import { CARS, PAINTS, RIMS, RIM_COLORS, TINTS, firstLook } from '../vehicle/specs.js';
 import { STEPS, UPGRADES, stock, tune } from '../vehicle/tuning.js';
-import { NEW_STAR, taskPay, tripPay } from './money.js';
+import { EVENTS } from '../race/events.js';
+import { NEW_STAR, prizePay, taskPay, tripPay } from './money.js';
 
 const KEY = 'parking-sim';
 const CHOICE = { paint: PAINTS, rim: RIMS, rimColor: RIM_COLORS, tint: TINTS };
@@ -17,6 +18,7 @@ export class Progress {
     this.levels = {}; // number -> {stars, time}
     this.car = CARS[0].id;
     this.looks = Object.fromEntries(CARS.map((c) => [c.id, firstLook(c.id)]));
+    this.events = {}; // id -> {medal: 0..3, best: seconds or points}
     this.trips = { done: 0, clean: 0, best: 0 }; // drives in the city; clean = without a fault, in a row
     this.money = 0;
     this.owned = new Set(); // ids of what was bought
@@ -29,6 +31,10 @@ export class Progress {
       }
       for (const k of Object.keys(this.settings)) if (typeof saved.settings?.[k] === 'boolean') this.settings[k] = saved.settings[k];
       for (const k of Object.keys(this.trips)) if (Number.isInteger(saved.trips?.[k]) && saved.trips[k] >= 0) this.trips[k] = saved.trips[k];
+      for (const { id } of EVENTS) {
+        const r = saved.events?.[id];
+        if (r && whole(r.medal) && r.medal <= 3 && r.best > 0) this.events[id] = { medal: r.medal, best: r.best };
+      }
       if (whole(saved.money)) {
         this.money = saved.money;
         for (const { id } of GOODS) if (saved.owned?.includes(id)) this.owned.add(id);
@@ -55,7 +61,7 @@ export class Progress {
 
   save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, trips: this.trips, settings: this.settings, car: this.car, looks: this.looks, money: this.money, owned: [...this.owned], tuning: this.tuning }));
+      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, events: this.events, trips: this.trips, settings: this.settings, car: this.car, looks: this.looks, money: this.money, owned: [...this.owned], tuning: this.tuning }));
     } catch {
       // see above
     }
@@ -66,6 +72,19 @@ export class Progress {
     const old = this.levels[number];
     this.levels[number] = { stars: Math.max(stars, old?.stars || 0), time: Math.min(time, old?.time || Infinity) };
     return this.earn(taskPay(stars, old?.stars));
+  }
+
+  /** A contest: keeps the medal and the best time (or points). @returns {pay, within, record} */
+  compete(event, { medal, time, points }) {
+    const old = this.events[event.id];
+    const mark = event.kind === 'drift' ? points : time;
+    const better = !old || (event.kind === 'drift' ? mark > old.best : mark < old.best);
+    if (mark > 0) this.events[event.id] = { medal: Math.max(medal, old?.medal || 0), best: better ? mark : old.best };
+    return { ...this.earn(prizePay(event.prize, medal, old?.medal)), record: !!old && better };
+  }
+
+  get medals() {
+    return Object.values(this.events).filter((r) => r.medal).length;
   }
 
   /** A random place: nothing to remember but the pay. */

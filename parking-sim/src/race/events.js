@@ -1,0 +1,184 @@
+// The contests: what they are called, where they are held, what has to be done, what the medals take.
+// Plain data and the positions that follow from it; no rendering here.
+import { chainOf, closings, fenceAcross, lineOf, lineThrough, turnsOf } from './track.js';
+
+const EAST = Math.PI / 2;
+const WEST = -Math.PI / 2;
+const NORTH = Math.PI;
+const SOUTH = 0;
+const STREET_Z = 161; // Магазинная улица, between two junctions
+
+/** A box between cones to stop in: open where the car comes from. */
+const box = (x, z, yaw, l = 8, w = 3.4) => {
+  const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+  const at = (along, side) => [x + along * s + side * c, z + along * c - side * s];
+  const half = w / 2 + 0.25;
+  return {
+    target: { x, z, yaw, w, l },
+    cones: [...[-l / 2, 0, l / 2].flatMap((a) => [at(a, half), at(a, -half)]), at(l / 2 + 0.5, 0.75), at(l / 2 + 0.5, -0.75)],
+  };
+};
+/** Cones in a row along the street; every gate leads past one of them, on alternating sides. */
+const slalom = (xs, yaw, reach, w, first = 1) => ({
+  cones: xs.map((x) => [x, STREET_Z]),
+  gates: xs.map((x, i) => ({ x, z: STREET_Z + (i % 2 ? -1 : 1) * first * reach, yaw, w })),
+});
+const row = (from, step, n) => Array.from({ length: n }, (_, i) => from + i * step);
+const ring = (x, z, r, n) => Array.from({ length: n }, (_, i) => [x + Math.cos((i / n) * 2 * Math.PI) * r, z + Math.sin((i / n) * 2 * Math.PI) * r]);
+const SHUT = { id: 'street', start: [-150, STREET_Z], corners: [], finish: [150, STREET_Z] }; // the street that is closed for exercises
+const exits = (list) => list.map(([x, z, leg]) => ({ node: { x, z }, leg }));
+
+const snake = slalom(row(-88, 18, 9), EAST, 2.35, 4.3);
+const back = slalom(row(60, -14, 6), WEST, 2.3, 4.2);
+const [out, home] = [slalom([-84, -99, -114], WEST, 2.35, 4.3), slalom([-114, -99, -84], EAST, 2.35, 4.3, -1)];
+const [stop, park, end] = [box(62, STREET_Z, EAST), box(-40, STREET_Z, EAST), box(-38, STREET_Z, EAST)];
+const J = { x: -150, z: STREET_Z }; // the junction for turning round
+
+export const PARK = { id: 'park', start: [112, 430], corners: [[0, 430], [0, 300], [150, 300], [150, 430]] };
+const EIGHT = { id: 'quarters', start: [-30, 300], corners: [[-150, 300], [-150, 430], [150, 430], [150, 300]] };
+const ACROSS = { id: 'across', start: [-300, -110], corners: [[-300, -10], [-150, -10], [-150, 161], [150, 161], [150, 300], [0, 300], [0, 430], [300, 430]], finish: [300, 335] };
+const RING = { id: 'ring', start: [40, -180], corners: [[300, -180], [300, 430], [-300, 430], [-300, -180]] };
+const RUSH = { id: 'rush', start: [-60, -180], corners: [[-150, -180], [-150, 161], [150, 161], [150, 430], [-150, 430], [-150, 300]], finish: [-35, 300] };
+
+/**
+ * kind: 'trial' against the clock, 'drift' for points, 'race' against others, 'rush' through the traffic.
+ * medals: [gold, silver, bronze] in seconds, or points; in a race the first three places count.
+ * prize: roubles for gold.
+ */
+export const EVENTS = [
+  {
+    id: 'snake', kind: 'trial', title: 'Змейка', where: 'Магазинная улица', prize: 3000, medals: [20, 23, 29],
+    tip: 'Девять конусов подряд, объезжайте их с разных сторон. Сбитый конус — две секунды штрафа.',
+    start: { x: -118, z: STREET_Z, yaw: EAST }, ...snake, finish: { x: 78, z: STREET_Z, yaw: EAST, w: 9.6 }, shut: SHUT,
+  },
+  {
+    id: 'stop', kind: 'trial', title: 'Стоп-линия', where: 'Магазинная улица', prize: 3000, medals: [14.5, 16.5, 21],
+    tip: 'Разгонитесь как следует и остановитесь точно между конусами. Время идёт, пока машина не замрёт.',
+    start: { x: -118, z: STREET_Z, yaw: EAST }, gates: [], ...stop, shut: SHUT,
+  },
+  {
+    id: 'reverse', kind: 'trial', title: 'Задний ход', where: 'Магазинная улица', prize: 4000, medals: [24, 31, 42], back: true,
+    tip: 'Та же змейка, но задним ходом. В конце остановитесь между конусами.',
+    start: { x: 82, z: STREET_Z, yaw: EAST }, gates: back.gates, cones: [...back.cones, ...box(-40, STREET_Z, WEST).cones], target: park.target, shut: SHUT,
+  },
+  {
+    id: 'loop', kind: 'trial', title: 'Восьмёрка', where: 'Перекрёсток Парковой и Магазинной', prize: 4000, medals: [32, 38, 48],
+    tip: 'Змейка до перекрёстка, полный круг вокруг конусов, обратно и точная остановка.',
+    start: { x: -62, z: STREET_Z, yaw: WEST }, shut: SHUT,
+    cones: [...out.cones, ...ring(J.x, J.z, 2.6, 8), ...end.cones],
+    gates: [...out.gates, { x: J.x, z: J.z - 6.1, yaw: WEST, w: 6.4 }, { x: J.x - 6.1, z: J.z, yaw: SOUTH, w: 6.4 }, { x: J.x, z: J.z + 6.1, yaw: EAST, w: 6.4 }, ...home.gates], target: end.target,
+  },
+  {
+    id: 'drift', kind: 'drift', title: 'Дрифт', where: 'Круг у парка', prize: 5000, medals: [4500, 3000, 1500], limit: 75, route: PARK,
+    tip: 'Очки дают за занос: чем боком и быстрее, тем больше. Заденете что-нибудь — занос не засчитают.',
+  },
+  {
+    id: 'park', kind: 'race', title: 'Круг у парка', where: 'Центральная, Садовая, Южная и Короткая улицы', prize: 5000, route: PARK, laps: 2,
+    tip: 'Два коротких круга и четыре правых поворота. Соперники едут аккуратно.',
+    rivals: [['hatch', 0.7, {}], ['suv', 0.74, {}], ['sedan', 0.77, {}]],
+  },
+  {
+    id: 'rush', kind: 'rush', title: 'Час пик', where: 'Через весь город', prize: 6000, medals: [135, 165, 210], route: RUSH,
+    tip: 'Улицы открыты, на светофоры можно не смотреть. Каждая задетая машина — пять секунд штрафа.',
+  },
+  {
+    id: 'quarters', kind: 'race', title: 'Два квартала', where: 'Парк и торговая улица', prize: 7000, route: EIGHT, laps: 2,
+    tip: 'Длинные прямые и четыре левых поворота. Здесь важны разгон и тормоза.',
+    rivals: [['suv', 0.77, {}], ['hatch', 0.8, {}], ['sedan', 0.82, {}]],
+  },
+  {
+    id: 'across', kind: 'race', title: 'Через весь город', where: 'От Западной улицы до Восточной', prize: 9000, route: ACROSS, laps: 1,
+    tip: 'Полтора километра без кругов: восемь поворотов в обе стороны.',
+    rivals: [['hatch', 0.83, { engine: 2, chassis: 1 }], ['suv', 0.86, { engine: 2, chassis: 1 }], ['sedan', 0.88, { engine: 1 }]],
+  },
+  {
+    id: 'ring', kind: 'race', title: 'Большое кольцо', where: 'Вокруг города', prize: 12000, route: RING, laps: 1,
+    tip: 'Почти два с половиной километра по внешнему кольцу. Соперники на доработанных машинах, стандартной будет тяжело.',
+    rivals: [['suv', 0.9, { engine: 3, chassis: 2 }], ['hatch', 0.93, { engine: 3, chassis: 2 }], ['sedan', 0.95, { engine: 3, chassis: 2, brakes: 2 }]],
+  },
+];
+export const eventById = (id) => EVENTS.find((e) => e.id === id);
+export const RIVAL_NAMES = ['Марат', 'Лена', 'Тимур'];
+
+const legFree = (c) => ({ x: c.node.x, z: c.node.z });
+const direction = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
+
+/** Gates across the streets of a route, about every 70 m and never on a junction; the last is the finish. */
+function gatesOf(route) {
+  const chain = chainOf(route);
+  const gates = [];
+  for (let i = 1; i < chain.length; i++) {
+    const [a, b] = [chain[i - 1], chain[i]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const yaw = direction(a, b);
+    const n = Math.max(1, Math.round((l - 40) / 90));
+    for (let k = 0; k < n; k++) {
+      let d = l < 60 ? l / 2 : 24 + ((l - 48) * (k + (n === 1 ? 0.5 : 0))) / Math.max(1, n - 1);
+      // not across the middle of a side street: a gate stands between two kerbs
+      for (const j of closings(route)) {
+        const { x, z } = legFree(j);
+        const t = (x - a[0]) * Math.sin(yaw) + (z - a[1]) * Math.cos(yaw);
+        if (Math.abs((x - a[0]) * Math.cos(yaw) - (z - a[1]) * Math.sin(yaw)) < 1 && t > 1 && t < l - 1 && Math.abs(d - t) < 17) d = t + 17;
+      }
+      if (d < 12 && i === 1) continue;
+      if (d > l - 6) continue;
+      gates.push({ x: a[0] + Math.sin(yaw) * d, z: a[1] + Math.cos(yaw) * d, yaw, w: 11 });
+    }
+  }
+  const [a, b] = chain.slice(-2);
+  gates.push({ x: b[0], z: b[1], yaw: direction(a, b), w: 11, finish: true });
+  // two gates too close to each other are one
+  return gates.filter((g, i) => g.finish || Math.hypot(gates[i + 1].x - g.x, gates[i + 1].z - g.z) > 18);
+}
+
+/** Starting places behind the line, two by two; the player starts last. */
+function gridOf(route, count) {
+  const [a, b] = chainOf(route);
+  const yaw = direction(a, b);
+  return Array.from({ length: count }, (_, i) => {
+    const [back, side] = [3.4 + i * 4.6, i % 2 ? -2 : 2];
+    return { x: a[0] - Math.sin(yaw) * back + Math.cos(yaw) * side, z: a[1] - Math.cos(yaw) * back - Math.sin(yaw) * side, yaw };
+  });
+}
+
+/** Everything about an event that has a place on the map. */
+export function layoutOf(event) {
+  if (event.route) {
+    const { route } = event;
+    const open = event.kind === 'rush';
+    const grid = gridOf(route, 1 + (event.rivals?.length || 0));
+    return {
+      line: lineOf(route), grid, start: open ? inRightLane(route, grid.at(-1)) : grid.at(-1), gates: gatesOf(route), laps: event.laps || (event.kind === 'drift' ? Infinity : 1),
+      cones: [], barriers: open ? [] : closings(route).flatMap(fenceAcross), turns: open ? [] : turnsOf(route),
+      arch: { x: route.start[0], z: route.start[1], yaw: grid[0].yaw }, goal: route.finish ? gatesOf(route).at(-1) : null,
+    };
+  }
+  const { start, target, finish } = event;
+  const gates = [...event.gates];
+  if (finish) gates.push({ ...finish, finish: true });
+  const access = exits([[0, STREET_Z, 'n']]).map((c) => ({ ...c, node: { x: 0, z: STREET_Z - 6 } })); // the road to the supermarket
+  const travel = event.back ? start.yaw + Math.PI : start.yaw;
+  const [s, c] = [Math.sin(travel), Math.cos(travel)];
+  const stopAt = target && [target.x, target.z];
+  const lead = [start.x + s * 6, start.z + c * 6];
+  const before = target && [target.x - Math.sin(event.back ? travel : target.yaw) * 7, target.z - Math.cos(event.back ? travel : target.yaw) * 7];
+  const line = () => lineThrough([[start.x, start.z], lead, ...gates.map((g) => [g.x, g.z]), ...(target ? [before, stopAt] : [[finish.x + s * 45, finish.z]])]);
+  return { get line() { return line(); }, start, gates, target, laps: 1, cones: event.cones, barriers: [...closings(event.shut), ...access].flatMap(fenceAcross), turns: [], arch: null, goal: finish || null };
+}
+
+/** With the streets open nobody starts in front of the oncoming traffic. */
+function inRightLane({ start: [x, z] }, at) {
+  const [s, c] = [Math.sin(at.yaw), Math.cos(at.yaw)];
+  const back = (at.x - x) * s + (at.z - z) * c;
+  return { ...at, x: x + s * back - c * 2.5, z: z + c * back + s * 2.5 };
+}
+
+/** 3 = gold, 0 = nothing. @param r {time} or {points} or {place} */
+export function medalOf(event, r) {
+  if (event.kind === 'race') return Math.max(0, 4 - r.place);
+  const i = event.medals.findIndex((m) => (event.kind === 'drift' ? r.points >= m : r.time <= m + 0.005));
+  return i < 0 ? 0 : 3 - i;
+}
+
+/** The car as it starts: for drifting it is lowered and gets slippery tyres at the back and more steering lock. */
+export const setup = (spec, event) => (event.kind === 'drift' ? { ...spec, comHeight: Math.min(0.4, spec.comHeight), slides: { limit: 0.55, stiffness: 14, damping: 1.6 }, grip: { front: 1.05, rear: 0.8, handbrakeRear: 0.38 }, steer: { ...spec.steer, max: 0.78, lateralLimit: 16 } } : spec);

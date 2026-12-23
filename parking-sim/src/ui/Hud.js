@@ -3,7 +3,9 @@ import { isMobile } from '../core/Quality.js';
 import { Radar } from './Radar.js';
 import { CityMap } from './CityMap.js';
 import { streetAt } from '../city/plan.js';
+import { chainOf } from '../race/track.js';
 import { clock } from './Menu.js';
+import { lap } from './races.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -39,6 +41,9 @@ export class Hud {
     press('btnPause', actions.pause);
     press('btnRestart', actions.restart);
     press('btnMap', actions.map);
+    press('btnTrack', actions.reset);
+    this.lights = $('lights');
+    this.slideEl = $('slide');
     this.acc = 0;
     this.frames = 0;
     this.shown = {};
@@ -47,10 +52,47 @@ export class Hud {
 
   /** @param level the running task, or null for free driving */
   setMode(level) {
+    document.body.classList.remove('race-mode');
+    this.lights.hidden = this.slideEl.hidden = true;
+    this.timerEl.className = '';
     document.body.classList.toggle('task-mode', !!level);
     $('taskName').textContent = level ? (level.number ? `Задание ${level.number}` : level.title) : '';
     this.compassEl.hidden = this.statusEl.hidden = true;
     this.shown = {};
+  }
+
+  /** @param contest the running contest */
+  setContest(contest) {
+    this.setMode({ title: contest.event.title });
+    document.body.classList.add('race-mode');
+    this.course = contest.layout.arch && { points: chainOf(contest.event.route) };
+    this.crowd = contest.event.rivals?.length || 0;
+  }
+
+  /** @param cars rivals or traffic, for the small map */
+  updateContest(dt, contest, view, pose, cars) {
+    const { event, next, state } = contest;
+    const drift = event.kind === 'drift';
+    this.set('timer', this.timerEl, 'text', lap(drift ? Math.max(0, event.limit - contest.time) : contest.total));
+    const d = Math.hypot(next.x - pose.x, next.z - pose.z);
+    this.point(view, state === 'drive' && d > 7 && { dx: next.x - pose.x, dz: next.z - pose.z, d });
+    this.set('place', $('placeNow'), 'text', this.crowd ? `${contest.place} из ${this.crowd + 1}` : drift ? String(Math.round(contest.points)) : '');
+    const { laps } = contest;
+    const part = laps > 1 && laps < 99 ? `Круг ${contest.lap} из ${laps}` : drift ? 'очков' : `Ворота ${Math.min(contest.gate + 1, contest.gates.length)} из ${contest.gates.length}`;
+    this.set('lap', $('lapNow'), 'text', this.crowd && laps === 1 ? `${Math.max(0, Math.round((contest.layout.line.to - (contest.s ?? 0)) / 10) * 10)} м до финиша` : contest.gates.length ? part : '');
+    this.set('race', $('race'), 'hidden', !this.crowd && !drift && !contest.gates.length);
+    this.set('street', this.streetEl, 'text', this.course ? streetAt(pose.x, pose.z) || '' : '');
+    this.map.draw(dt, pose, this.course, null, cars);
+    // three red lamps go on one by one; all off means go
+    const lit = state === 'ready' ? Math.min(3, Math.ceil(3 - contest.wait + 0.001)) : contest.time < 0.9 ? 4 : 0;
+    this.set('lights', this.lights, 'hidden', !lit);
+    if (lit) this.set('lit', this.lights, 'class', `lights n${lit}`);
+    this.set('slide', this.slideEl, 'hidden', !contest.pending);
+    if (contest.pending) {
+      this.set('slidePoints', $('slidePoints'), 'text', `+${Math.round(contest.pending / 10) * 10}`);
+      this.set('slideAngle', $('slideAngle'), 'text', contest.angle ? `${Math.round(contest.angle)}°` : '');
+    }
+    this.showFit(contest);
   }
 
   /** Where the current trip in the city goes. */
@@ -61,7 +103,7 @@ export class Hud {
 
   /** How to drive; shown until the player has got it. */
   controlsHint(level) {
-    const last = level ? '<b>R</b> — заново' : '<b>R</b> — поставить на колёса · <b>M</b> — карта';
+    const last = level?.kind ? '<b>R</b> — вернуться на трассу' : level ? '<b>R</b> — заново' : '<b>R</b> — поставить на колёса · <b>M</b> — карта';
     this.toast(
       isMobile
         ? '<b>Руль</b> слева, <b>педали</b> справа · <b>D / R</b> — вперёд или назад · <b>P</b> — ручник'
@@ -135,11 +177,11 @@ export class Hud {
     const { fit } = session;
     let text = '';
     let kind = '';
-    if (session.state === 'done') {
+    if (session.state === 'done' && !session.event) {
       text = 'Приехали';
       kind = ' good';
     } else if (fit?.wrongWay) {
-      text = session.level.mode === 'tail' ? 'Здесь нужно встать задним ходом' : 'Здесь нужно встать передом';
+      text = session.level?.mode === 'tail' ? 'Здесь нужно встать задним ходом' : 'Здесь нужно встать передом';
       kind = ' bad';
     } else if (fit?.ok) {
       text = session.hold > 0 ? 'Стойте на месте' : 'Вы на месте, остановитесь';

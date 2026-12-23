@@ -24,13 +24,17 @@
             <button id="btnCamera" class="chip btn" type="button" title="Сменить камеру (C)">Камера</button>
             <button id="btnReset" class="chip btn free-only" type="button" title="Поставить на колёса здесь же (R)">На колёса</button>
             <button id="btnRespawn" class="chip btn free-only" type="button" title="Вернуть машину на старт (T)">На старт</button>
-            <button id="btnRestart" class="chip btn task-only" type="button" title="Начать задание заново (R)">Заново</button>
+            <button id="btnTrack" class="chip btn race-only" type="button" title="Вернуться к последним воротам (R)">На трассу</button>
+            <button id="btnRestart" class="chip btn task-only" type="button" title="Начать заново">Заново</button>
           </div>
         </div>
         <button id="btnMap" class="minimap free-only" type="button" title="Карта города (M)" aria-label="Открыть карту города"><canvas id="minimap"></canvas><span id="street"></span></button>
         <div id="compass" class="compass" hidden>
           <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4L40 40 24 32 8 40z" /></svg><b id="distance"></b>
         </div>
+        <div id="race" class="race race-only"><b id="placeNow"></b><span id="lapNow"></span></div>
+        <div id="slide" class="slide" hidden><b id="slidePoints"></b><span id="slideAngle"></span></div>
+        <div id="lights" class="lights" role="status" hidden><i></i><i></i><i></i></div>
         <div id="status" class="status" hidden><div id="hold"></div><span id="statusText"></span></div>
         <div id="hint" class="hint"></div>
         <canvas id="radar" class="radar" role="img" aria-label="Парктроник: вид сверху"></canvas>

@@ -4,8 +4,8 @@
 Done so far: stage 1 (the scene), stage 2 (a car with real physics, in a detailed car park),
 stage 3 (30 parking tasks, crashes, stars, parking sensors, sound, menus), stage 4 (a garage with five cars),
 stage 5 (a city with traffic, trips from address to address and a map)
-stage 6 (damage: dents, scuffs, broken lamps, a weaker engine, and a workshop)
-and stage 7 (money and tuning).
+stage 6 (damage: dents, scuffs, broken lamps, a weaker engine, and a workshop),
+stage 7 (money and tuning) and stage 8 (driving trials and races).
 
 ## Run
 
@@ -14,9 +14,10 @@ npm install
 npm run dev      # dev server at http://localhost:5173 (also on your local network, for a phone)
 npm run build    # production build into dist/
 npm run preview  # serve the build at http://localhost:4173
-npm test         # physics, rules, damage, tuning, traffic, the city, and an autopilot that parks in every task; no browser needed
+npm test         # physics, rules, damage, tuning, traffic, the city, trials and races, and an autopilot that parks in every task; no browser needed
 npm run test:levels -- 7 12 --car=van   # only these tasks, with another car
 npm run test:city   # only the traffic and the city
+npm run test:race   # only the trials and races
 npm run test:cars   # all tasks with the four other cars, several minutes
 npm run model    # rebuild all car models (needs Blender 4); "npm run model -- coupe wheels" for some
 npm run pack     # build plus a copy in preview/ for hosts that do not serve .glb files
@@ -34,6 +35,7 @@ Add `?q=low` or `?q=high` to the address to force a quality preset. By default p
 | Handbrake | Space | P |
 | Next camera | C | «Камера» |
 | Start the task again | R | «Заново» |
+| Trials and races: back to the last gate | R | «На трассу» |
 | Pause | Esc | the pause button |
 | City: back on the wheels, back to the start | R, T | «На колёса», «На старт» |
 | City map | M | tap the small map |
@@ -54,6 +56,9 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - Crashes dent the car where it was hit. In the city the damage stays: a hard frontal crash weakens the engine, a hit at a
   front wheel makes the car pull to one side. The workshop next to the filling station repairs it: drive there and stop, or
   call the tow truck from the pause screen. Tasks always start with a whole car.
+- «Испытания и гонки»: ten contests on closed streets. Four trials against the clock (slalom, stop box, reversing, figure of eight),
+  a drift for points, four races against three rivals, and a drive through open traffic. Gold, silver and bronze pay a prize once,
+  a better medal pays the difference. A cone costs 2 s, a touched car 5 s. Afterwards the car is repaired for free.
 - The garage («Гараж») has five cars. The saloon and the hatchback are yours from the start, the SUV costs 15,000 ₽,
   the minivan 25,000 ₽ and the coupé 45,000 ₽. Paint is free; four of the six rim designs and two window tints cost money
   and can be tried on first. The «Тюнинг» tab improves the chosen car. Every car keeps its own look and tuning.
@@ -68,6 +73,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   a park with a pond, a shopping centre, a filling station, 250 places to park. All of it comes from `src/city/plan.js`.
 - **Traffic.** 42 cars and buses (26 on phones) that keep their distance, obey lights and right of way, signal, brake for the player,
   honk, give way when they are hit and then drive on.
+- **Rivals.** Real cars with the same physics as the player's, driven along a computed racing line. They pass, keep off, wait
+  before bends, and ease off a little when they are far ahead. For the drift the player's car is lowered and gets slippery rear tyres.
 - **Money.** A new star pays 1000 ₽, a trip pays by its length: more without faults, half with one. Repairs and the tow truck
   cost money, but never more than there is. It buys cars, rims, tints and tuning.
 - **Tuning.** Engine, brakes, suspension with tyres, and weight, three steps each. It changes the numbers of the physics;
@@ -99,8 +106,10 @@ src/game/                     Session (rules), Progress (saved results, wallet, 
 src/city/plan.js              the city as plain numbers: streets, blocks, buildings, places to park, trees, lamps
 src/city/                     network (lanes, lights), Traffic (who drives how), TrafficBodies (physics), TrafficCars (looks),
                               CityDrive (trips and faults), places, route, TownGround, Buildings, TownProps
+src/race/events.js            the ten contests: courses, medals, prizes, rivals. Add one here
+src/race/                     track (racing line), Pilot (drives along it), Rivals, Contest (rules), Course, boards, cones
 src/audio/Sound.js            engine, tyres, sensors, crash; all synthesised
-src/ui/                       Hud (instruments), Menu (all screens), Radar (parking sensors picture), CityMap
+src/ui/                       Hud (instruments), Menu (all screens), races (screens of the contests), Radar (parking sensors picture), CityMap
 src/physics/PhysicsWorld.js   Rapier world built from the scenery's list of solids; fixed 60 Hz steps
 src/vehicle/                  VehiclePhysics + Drivetrain (simulation), CarModel + materials (looks),
                               Damage (what a crash does, no rendering), bodywork (shows it), Debris (bits, smoke),
@@ -121,6 +130,7 @@ tests/physics.test.mjs        acceleration, braking, cornering, crashes, kerbs, 
 tests/rules.test.mjs          what counts as parked and as a crash, stars, opening of tasks and cars, models against specs
 tests/traffic.test.mjs        ten minutes of traffic: no touch, no red light, no endless waiting
 tests/city.test.mjs           free lanes and places, routes, drives through the traffic, accidents, trips
+tests/race.test.mjs           every contest is driven with several cars; rules, medals, prizes
 tests/tuning.test.mjs         each step of tuning is felt, the garage's figures are true, no car tips over
 tests/damage.test.mjs         crashes: where the dents are, how bad, what gets worse, repairs
 tests/levels.test.mjs         finds a way for every task (autopilot.mjs) and drives it with the real physics

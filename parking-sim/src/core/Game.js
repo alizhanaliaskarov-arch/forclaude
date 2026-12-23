@@ -24,6 +24,12 @@ import { Obstacles } from '../game/Obstacles.js';
 import { Sound } from '../audio/Sound.js';
 import { CityDrive, CITY_START } from '../city/CityDrive.js';
 import { SERVICE } from '../city/plan.js';
+import { Contest } from '../race/Contest.js';
+import { Course } from '../race/Course.js';
+import { Rivals } from '../race/Rivals.js';
+import { fallen } from '../race/cones.js';
+import { eventById, layoutOf, setup } from '../race/events.js';
+import { standingsOf } from '../ui/races.js';
 import { Hud } from '../ui/Hud.js';
 import { Menu } from '../ui/Menu.js';
 
@@ -42,12 +48,12 @@ export class Game {
     this.quality = pickQuality();
     this.progress = new Progress(LEVELS.length);
     this.sound = new Sound(this.progress.settings.sound);
-    this.mode = 'menu'; // 'menu', 'task' or 'free' (around the city)
+    this.mode = 'menu'; // 'menu', 'task', 'race' (any contest) or 'free' (around the city)
     this.paused = true;
     const driving = (fn) => () => !this.paused && fn();
     const actions = {
       camera: driving(() => this.nextCamera()),
-      reset: driving(() => (this.mode === 'task' ? this.restart() : this.resetCar(true))),
+      reset: driving(() => (this.mode === 'task' ? this.restart() : this.mode === 'race' ? this.rescue() : this.resetCar(true))),
       respawn: driving(() => {
         if (this.mode !== 'free') return;
         this.resetCar(false);
@@ -69,6 +75,8 @@ export class Game {
       levels: () => this.goLevels(),
       level: (n) => this.withCar(() => this.startLevel(LEVELS[n - 1])),
       random: () => this.withCar(() => this.startLevel(randomLevel(1 + Math.floor(Math.random() * 1e6)))),
+      events: () => this.goEvents(),
+      event: (id) => this.withCar(() => this.startEvent(eventById(id))),
       free: () => this.withCar(() => this.startFree()),
       map: () => this.openMap(),
       place: (x, y) => this.choosePlace(x, y),
@@ -168,7 +176,9 @@ export class Game {
     this.marker = new Marker();
     this.debris = new Debris();
     this.city = new CityDrive(this.physics, others.scene, this.parked.shapes, this.quality);
-    this.scene.add(this.parked.group, this.obstacles.group, this.city.cars.group);
+    this.course = new Course(this.physics);
+    this.rivals = new Rivals(this.physics);
+    this.scene.add(this.parked.group, this.obstacles.group, this.city.cars.group, this.course.group);
     this.setScenery(FREE);
     this.parked.sort(new THREE.Vector3(REFLECTION_POINT.x, REFLECTION_POINT.y, REFLECTION_POINT.z));
     // paint, glass and chrome mirror the real car park, not just the sky
@@ -392,9 +402,127 @@ export class Game {
     this.session = this.level = null;
     this.marker.hide();
     this.city.stop();
+    this.course.clear();
+    this.rivals.clear();
+    this.event = null;
+    this.cameraController.behind = 0;
+    if (this.usualView) this.cameraController.setView(this.usualView);
+    this.usualView = null;
+    if (this.changedSetup) this.car.retune(this.progress.specOf(this.car.spec.id));
+    this.changedSetup = false;
     this.lighting.setShadowRadius(48);
     this.hud.setMode(null);
     document.body.classList.remove('driving');
+  }
+
+  goEvents() {
+    if (this.mode !== 'menu') this.goHome();
+    this.menu.events();
+  }
+
+  startEvent(event) {
+    this.leave();
+    this.mode = 'race';
+    this.event = event;
+    this.layout = layoutOf(event);
+    if (event.kind === 'drift') {
+      this.car.retune(setup(this.car.spec, event));
+      this.changedSetup = true;
+    }
+    this.course.set(this.layout, event.back);
+    if (event.back) {
+      // who drives backwards wants to see what is behind the car
+      this.usualView = this.cameraController.view.id;
+      this.cameraController.setView('top');
+      this.cameraController.behind = 7;
+    }
+    this.lighting.setShadowRadius(this.quality.name === 'high' ? 70 : 52);
+    this.prepareEvent();
+    const { x, z, yaw } = this.layout.start;
+    const { arch } = this.layout;
+    this.cameraController.showcase(arch ? { x: (x + arch.x) / 2, z: (z + arch.z) / 2, yaw: yaw + Math.PI - 0.5, distance: 17, pitch: 0.27 } : { x, z, yaw: yaw + 2.5, distance: 13, pitch: 0.4 });
+    this.menu.event(event);
+  }
+
+  /** The contest from its beginning: everybody on the grid, cones upright, the clock at zero. */
+  prepareEvent() {
+    const { event, layout } = this;
+    this.rivals.clear();
+    this.setScenery({ ...FREE, cones: layout.cones, barriers: layout.barriers }, this.city.parked);
+    this.cones = layout.cones.map(([x, z], i) => ({ x, z, body: this.obstacles.bodies[i] }));
+    this.place(layout.start);
+    this.rivals.start(event, layout);
+    if (event.kind === 'rush') this.city.startTraffic(this.car.spec, this.car.sim.pose());
+    else this.city.cars.group.visible = this.rivals.cars.length > 0;
+    this.session = new Contest(event, layout, this.car.spec);
+    this.marker.setCourse(this.session.target);
+    this.hud.setContest(this.session);
+    this.count = 4;
+    this.input.lever = !!event.back;
+    this.wasHit = false;
+  }
+
+  /** Back to the last gate, on its wheels. */
+  rescue() {
+    const contest = this.session;
+    if (contest.state !== 'drive') return;
+    const { x, z, yaw } = contest.rescue;
+    // not on top of somebody else
+    let back = 0;
+    const free = () => [...this.rivals.cars, ...this.city.traffic.cars].every((c) => Math.hypot(c.x - x + Math.sin(yaw) * back, c.z - z + Math.cos(yaw) * back) > 5.5);
+    while (!free() && back < 24) back += 3;
+    this.car.sim.place(x - Math.sin(yaw) * back, 0.05, z - Math.cos(yaw) * back, yaw);
+    contest.along = undefined;
+    this.input.lever = !!this.event.back;
+    this.car.sync(1);
+    this.cameraController.snap();
+  }
+
+  /** The rules of a contest, once per physics step. */
+  judgeEvent(h, hit) {
+    const contest = this.session;
+    const { sim } = this.car;
+    if (contest.state === 'ready' && Math.ceil(contest.wait) < this.count) {
+      this.count = Math.ceil(contest.wait);
+      this.sound.signal(false);
+    }
+    this.rivals.after(contest.state === 'drive' ? contest.time : null);
+    if (hit && !this.wasHit && this.speedBefore > 0.6) this.bang(hit === 'cone' ? 0.2 : this.speedBefore);
+    this.wasHit = !!hit;
+    const event = contest.update(h, sim.pose(), { slip: sim.slip, hit, cones: fallen(this.cones), rivals: this.rivals.cars });
+    const say = {
+      go: () => this.sound.signal(true),
+      gate: () => this.sound.gate(),
+      lap: () => {
+        this.sound.gate();
+        if (contest.laps < 99) this.hud.toast(contest.lap === contest.laps ? '<b>Последний круг</b>' : `<b>Круг ${contest.lap}</b>`, 2200);
+      },
+      missed: () => {
+        this.sound.fault();
+        this.hud.toast('Вы проехали мимо ворот. Вернитесь, или нажмите <b>«На трассу»</b>', 3200);
+      },
+      cone: () => {
+        this.sound.fault();
+        this.hud.toast('Конус сбит: <b>+2 с</b>');
+      },
+      touch: () => {
+        this.sound.fault();
+        this.hud.toast('Задели машину: <b>+5 с</b>');
+      },
+      lost: () => this.hud.toast('Касание, занос не засчитан'),
+      banked: () => {
+        this.sound.gate();
+        this.hud.toast(`Занос: <b>+${contest.last}</b>`);
+      },
+      done: () => {
+        const { result } = contest;
+        const pay = this.progress.compete(this.event, result);
+        this.sound.success(result.medal);
+        const standings = standingsOf(contest, this.rivals);
+        this.finish(() => this.menu.eventResult(this.event, result, standings, pay));
+      },
+    };
+    say[event]?.();
   }
 
   startFree() {
@@ -477,7 +605,7 @@ export class Game {
     this.cameraController.showcase(null);
     this.paused = false;
     document.body.classList.add('driving');
-    if (this.mode === 'free' || !this.taught) this.hud.controlsHint(this.level);
+    if (this.mode !== 'task' || !this.taught) this.hud.controlsHint(this.level || this.event);
     this.taught = true;
   }
 
@@ -488,8 +616,9 @@ export class Game {
   }
 
   restart() {
-    if (this.mode !== 'task') return;
-    this.prepare();
+    if (this.mode !== 'task' && this.mode !== 'race') return;
+    if (this.mode === 'race') this.prepareEvent();
+    else this.prepare();
     this.go();
   }
 
@@ -501,17 +630,17 @@ export class Game {
     } else if (this.session?.state !== 'crash') {
       this.paused = true;
       this.input.releaseAll();
-      this.menu.pause(this.level, this.mode === 'free', this.car.damage.health);
+      this.menu.pause(this.level || this.event, this.mode === 'free', this.car.damage.health);
     }
   }
 
   menuKey(e) {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape') {
-      if (this.menu.open === 'plan') this.menu.home();
+      if (this.menu.open === 'plan' || this.menu.open === 'events') this.menu.home();
       else if (this.menu.open === 'map') this.togglePause();
       else if (this.menu.open === 'garage') this.goHome();
-      else if (['intro', 'result', 'crash'].includes(this.menu.open)) this.level.number ? this.goLevels() : this.goHome();
+      else if (['intro', 'result', 'crash'].includes(this.menu.open)) this.event ? this.goEvents() : this.level.number ? this.goLevels() : this.goHome();
       else this.togglePause();
     } else if (e.code === 'KeyR' && ['crash', 'result', 'pause'].includes(this.menu.open)) {
       this.sound.unlock();
@@ -557,7 +686,8 @@ export class Game {
         this.newTrip();
         this.hud.toast(`Новый адрес: <b>${this.city.place.title}</b>`, 4000);
       }
-    } else {
+    } else if (this.mode === 'race') this.judgeEvent(h, hit);
+    else {
       const event = this.session.update(h, sim.pose(), hit);
       if (event === 'gate') this.sound.gate();
       if (event === 'crash') this.bang(this.speedBefore);
@@ -574,7 +704,8 @@ export class Game {
   /** Everything a hit does besides the car itself: the other car, bits on the road, the noise of glass. */
   crumple({ v, other, world }) {
     const parked = this.standing.get(other);
-    const moving = this.city.traffic.cars.find((c) => c.body && c.body.numColliders() && c.body.collider(0).handle === other);
+    const has = (c) => c.body && Array.from({ length: c.body.numColliders() }, (_, i) => c.body.collider(i).handle).includes(other);
+    const moving = [...this.rivals.cars, ...this.city.traffic.cars].find(has);
     const theirs = parked || (moving && !moving.bus ? moving : null);
     if (theirs) dent(theirs, world, dentDepth(v));
     if (parked) this.parked.timer = 0;
@@ -685,8 +816,10 @@ export class Game {
       const alpha = this.physics.advance(
         dt,
         (h) => {
-          if (city.on) city.before(h, sim.pose(), this.hiding);
-          sim.step(h, session?.state === 'crash' ? WRECKED : this.input.read(h, sim.reverse));
+          if (city.on || city.traffic.cars.length) city.before(h, sim.pose(), this.hiding);
+          if (this.event) this.rivals.before(h, sim.pose(), session.state === 'drive', session.s);
+          const input = this.input.read(h, sim.reverse);
+          sim.step(h, session?.state === 'crash' ? WRECKED : session?.state === 'ready' ? { ...PARKED, steer: input.steer } : input);
         },
         (h) => {
           sim.afterStep();
@@ -702,15 +835,16 @@ export class Game {
       if (session?.state === 'crash' && (this.crashTimer += dt) > CRASH_PAUSE) this.finish(() => this.menu.crash(this.level, session.hit));
       else if (this.progress.settings.sensors && Math.abs(sim.speed) < 4 && session?.state !== 'crash') this.sound.sensor(this.sensors.nearest, RANGE);
     }
-    this.debris.update(this.paused ? 0 : dt, this.car.bonnet(this._focus), this.mode === 'free' ? this.car.damage.smoke : 0, this.canvas.height);
+    this.debris.update(this.paused ? 0 : dt, this.car.bonnet(this._focus), this.mode === 'free' || this.mode === 'race' ? this.car.damage.smoke : 0, this.canvas.height);
     this.sound.update(this.paused ? null : this.car, this.cameraController.view.id === 'cockpit');
     if (session) this.marker.update(dt, session);
     this.cameraController.update(dt);
     const { show } = this.cameraController;
     this.lighting.followShadow(show ? this._focus.set(show.x, 0, show.z) : this.car.position);
     this.world.greenery.update(this.camera.position);
-    if (city.on) city.cars.update(this.paused ? 0 : dt, city.traffic.cars, this.alpha ?? 1, this.camera.position);
-    else city.traffic.time += dt; // the lights go on without traffic
+    const moving = this.rivals.cars.length ? this.rivals.cars : city.traffic.cars;
+    if (moving.length) city.cars.update(this.paused ? 0 : dt, moving, this.alpha ?? 1, this.camera.position);
+    if (!city.traffic.cars.length) city.traffic.time += dt; // the lights go on without traffic
     this.world.signals.update(city.traffic.time);
     this.parked.update(dt, this.camera.position);
     this.car.model.mirrors.update(this.renderer, this.scene, this.car);
@@ -720,7 +854,8 @@ export class Game {
       const cam = this.cameraController;
       this.camera.getWorldDirection(this._look);
       const view = { yaw: cam.view.id === 'top' ? cam.heading + cam.yaw : Math.atan2(this._look.x, this._look.z) };
-      if (city.on) {
+      if (this.event) this.hud.updateContest(dt, session, view, sim.pose(), moving);
+      else if (city.on) {
         const pose = sim.pose();
         this.hud.updateTrip(dt, session, view, pose, city.guide(pose), city);
       } else this.hud.updateTask(session, view, this.car.position);
@@ -752,7 +887,8 @@ export class Game {
       health: this.car.damage.health,
       mode: this.mode,
       trip: this.city.on ? { to: this.city.place.title, left: this.city.guide(this.car.sim.pose()).d, faults: this.city.faults, cars: this.city.traffic.cars.length } : null,
-      task: this.session && { number: this.level.number, state: this.session.state, gate: this.session.gate, time: this.session.time },
+      contest: this.event && { id: this.event.id, state: this.session.state, wait: this.session.wait, gate: this.session.gate, lap: this.session.lap, time: this.session.total, place: this.session.place, points: this.session.points, rivals: this.rivals.cars.map((c) => [c.x, c.z, c.v]) },
+      task: this.level && this.session && { number: this.level.number, state: this.session.state, gate: this.session.gate, time: this.session.time },
     };
   }
 }

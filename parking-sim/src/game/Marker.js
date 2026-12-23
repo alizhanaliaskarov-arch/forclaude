@@ -89,6 +89,7 @@ export class Marker {
   /** @param target {x, z, yaw, w, l} @param tail the car has to stand with its tail to the closed end */
   setPlace(target, tail) {
     this.target = target;
+    this.place.visible = true;
     for (const m of this.place.children) m.geometry.dispose();
     this.place.clear();
     const { w, l } = target;
@@ -112,6 +113,14 @@ export class Marker {
     this.group.visible = true;
   }
 
+  /** Gates of a contest: the same, but across a whole street they are taller. @param target to stop in, or a line */
+  setCourse(target) {
+    this.place.visible = !target.line;
+    if (target.line) this.place.clear();
+    else this.setPlace(target, true);
+    this.group.visible = true;
+  }
+
   hide() {
     this.group.visible = false;
   }
@@ -126,7 +135,11 @@ export class Marker {
     if (gate) {
       this.gate.position.set(next.x, 0, next.z);
       this.gate.rotation.y = next.yaw;
-      this.posts.forEach((p, i) => p.position.set(((i ? 1 : -1) * next.w) / 2, 0.75, 0));
+      this.posts.forEach((p, i) => p.position.set(((i ? 1 : -1) * next.w) / 2, next.w > 8 ? 1.5 : 0.75, 0));
+      const wide = next.w > 8;
+      for (const p of this.posts) p.scale.set(wide ? 2 : 1, wide ? 2 : 1, wide ? 2 : 1);
+      for (const c of this.chevrons) c.scale.setScalar(wide ? 1.7 : 1);
+      this.chevrons.forEach((c, i) => (c.position.z = (i - 1) * (wide ? 3 : 1.7)));
     }
     const { fit } = session;
     const color = fit?.wrongWay ? RED : fit?.ok ? GREEN : YELLOW;
@@ -135,7 +148,7 @@ export class Marker {
     const wait = gate ? 0.35 : 1; // the place stays dim until all gates are passed
     this.walls.opacity = wait * (0.55 + 0.45 * pulse);
     this.car.opacity = wait * (fit && fit.distance < 2.6 ? 0.25 : 0.62);
-    this.pointer.position.set(next.x, (gate ? 2.5 : 3.1) + 0.22 * pulse, next.z);
+    this.pointer.position.set(next.x, (gate ? (next.w > 8 ? 3.8 : 2.5) : 3.1) + 0.22 * pulse, next.z);
     this.pointer.rotation.y = this.time * 1.4;
     this.pointer.visible = !(fit && fit.distance < 3.2);
   }

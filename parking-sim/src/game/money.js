@@ -14,6 +14,13 @@ export function tripPay(metres, clean, streak) {
   return Math.round((full * k) / 50) * 50;
 }
 
+const SHARE = [0, 0.3, 0.6, 1]; // of the prize: nothing, bronze, silver, gold
+/** A contest pays for a better medal than before; repeating it brings a tenth. */
+export function prizePay(prize, medal, before = 0) {
+  const pay = medal > before ? prize * (SHARE[medal] - SHARE[before]) : prize * SHARE[medal] * 0.1;
+  return Math.round(pay / 50) * 50;
+}
+
 export const TOWING = 500;
 export const repairCost = (health) => Math.round((100 - health) * 20);
 

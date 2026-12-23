@@ -193,6 +193,7 @@ export class TrafficCars {
     this._m = new THREE.Matrix4();
     this._p = new THREE.Vector3();
     this._q = new THREE.Quaternion();
+    this._r = new THREE.Quaternion();
     this._e = new THREE.Euler(0, 0, 0, 'YXZ');
     this._one = new THREE.Vector3(1, 1, 1);
     this.clock = 0;
@@ -217,7 +218,7 @@ export class TrafficCars {
   dress(car) {
     const { rnd } = this;
     const list = car.bus ? BUS_PAINTS : PAINTS;
-    car.color = new THREE.Color(list[Math.floor(rnd() * list.length)]);
+    car.color = new THREE.Color(car.paint ?? list[Math.floor(rnd() * list.length)]);
     car.cell = plateCell(Math.floor(rnd() * PLATES));
     car.steer = 0;
     car.nod = 0;
@@ -245,8 +246,11 @@ export class TrafficCars {
       const soft = Math.min(1, dt * 5);
       const loose = c.state === 'hit';
       c.nod += ((loose ? 0 : c.a || 0) * -0.006 - c.nod) * soft; // it leans forward when it brakes
-      c.steer += ((loose ? 0 : (c.path.curve || 0) * (set.axles[0] - set.axles[1])) - c.steer) * soft;
-      m.compose(p.set(x, 0, z), q.setFromEuler(e.set(-c.nod, yaw, 0)), one);
+      c.steer += ((loose ? 0 : (c.turn ?? (c.path.curve || 0) * (set.axles[0] - set.axles[1]))) - c.steer) * soft;
+      // a rival in a race has real springs: it is drawn just as its body stands
+      if (c.q) q.copy(c.prev.q).slerp(this._r.copy(c.q), alpha);
+      else q.setFromEuler(e.set(-c.nod, yaw, 0));
+      m.compose(p.set(x, c.q ? mix(c.prev.y, c.y) : 0, z), q, one);
       const level = d < this.reach[0] ? 0 : d < this.reach[1] ? 1 : 2;
       const mesh = set.levels[level];
       const i = n.levels[level]++;

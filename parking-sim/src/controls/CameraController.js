@@ -22,6 +22,7 @@ export class CameraController {
     this.zoom = 1;
     this.idle = 0;
     this.follow = car.position.clone();
+    this.behind = 0; // metres of street behind the car to show in the view from above
     this.shake = 0; // metres, after a crash
     this.show = null; // {x, z, yaw, distance, pitch}: a slow turn around a place instead of driving views
     this.heading = 0;
@@ -230,9 +231,13 @@ export class CameraController {
     const pitch = view.pitch + this.pitch;
     const yaw = this.heading + this.yaw;
     const portrait = camera.aspect < 0.8 ? 1.25 : 1;
-    const dist = view.distance * this.zoom * portrait * (1 + Math.min(car.kmh, 160) * 0.0012);
+    const dist = (view.distance + (view.id === 'top' ? this.behind : 0)) * this.zoom * portrait * (1 + Math.min(car.kmh, 160) * 0.0012);
     const flat = Math.cos(pitch) * dist;
     const target = new THREE.Vector3(this.follow.x, this.follow.y + view.aim, this.follow.z);
+    if (view.id === 'top' && this.behind) {
+      target.x -= Math.sin(this.heading) * this.behind;
+      target.z -= Math.cos(this.heading) * this.behind;
+    }
     camera.position.set(
       target.x - Math.sin(yaw) * flat,
       Math.max(0.5, target.y + Math.sin(pitch) * dist),

@@ -144,6 +144,16 @@ export class Sound {
     if (this.ready) [880, 1320].forEach((f, i) => this.note(f, this.ctx.currentTime + i * 0.08, 0.16, 0.14));
   }
 
+  /** The signal before a start: short ones, then a long high one. */
+  signal(go) {
+    if (this.ready) this.note(go ? 1175 : 587, this.ctx.currentTime, go ? 0.55 : 0.18, 0.2, 'triangle');
+  }
+
+  /** A penalty. */
+  fault() {
+    if (this.ready) [330, 247].forEach((f, i) => this.note(f, this.ctx.currentTime + i * 0.1, 0.16, 0.16, 'square'));
+  }
+
   success(stars) {
     if (this.ready) [523, 659, 784, 1047].slice(0, stars + 1).forEach((f, i) => this.note(f, this.ctx.currentTime + i * 0.13, 0.42, 0.17, 'triangle'));
   }

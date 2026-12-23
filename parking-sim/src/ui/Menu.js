@@ -3,6 +3,7 @@ import { CHAPTERS, LEVELS } from '../game/levels.js';
 import { PRECISE } from '../game/Session.js';
 import { TOWING, repairCost, roubles, tripPay } from '../game/money.js';
 import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, TINTS, carById, power, turningCircle } from '../vehicle/specs.js';
+import { eventCard, eventResult, eventsScreen } from './races.js';
 import { STEPS, UPGRADES, sprint, stopping, tune } from '../vehicle/tuning.js';
 
 const CRASH = {
@@ -127,7 +128,7 @@ export class Menu {
       <h1>Парковка</h1>
       <p class="lead">${first ? '30 заданий от первого заезда до полной стоянки. Заденете что-нибудь — начнёте сначала.' : `Собрано звёзд: ${p.stars} из ${LEVELS.length * 3}`}</p>
       <p class="wallet">${roubles(p.money)}</p>
-      <div class="acts">${main}${finished ? '' : button('levels', 'Все задания')}${button('random', 'Случайное место')}${button('free', 'Кататься по городу')}${button('garage', `Гараж: ${carById(p.car).name.toLowerCase()}`)}</div>
+      <div class="acts">${main}${finished ? '' : button('levels', 'Все задания')}${button('random', 'Случайное место')}${button('events', 'Испытания и гонки')}${button('free', 'Кататься по городу')}${button('garage', `Гараж: ${carById(p.car).name.toLowerCase()}`)}</div>
       ${this.switches()}<p class="notice" role="status" hidden></p></div>`);
   }
 
@@ -163,7 +164,7 @@ export class Menu {
   offer(price, act, verb) {
     const p = this.progress;
     if (p.money >= price) return `<div class="acts">${button(act, `${verb} за ${roubles(price)}`, 'main')}</div>`;
-    return `<p class="short">Стоит ${roubles(price)}, не хватает ${roubles(price - p.money)}. Деньги платят за задания и поездки по городу.</p>
+    return `<p class="short">Стоит ${roubles(price)}, не хватает ${roubles(price - p.money)}. Деньги платят за задания, гонки и поездки по городу.</p>
       <div class="acts">${p.levels[LEVELS.length] ? button('levels', 'К заданиям', 'main') : button(`level:${p.next}`, `К заданию ${p.next}`, 'main')}</div>`;
   }
 
@@ -234,6 +235,22 @@ export class Menu {
     if (this.progress.next > 6) this.root.querySelector('.stall.next')?.scrollIntoView({ block: 'center' });
   }
 
+  // ---------------------------------------------------------------- contests
+  events() {
+    this.show('plan contests-screen', eventsScreen(this.progress));
+    this.screen = 'events';
+  }
+
+  event(event) {
+    this.show('card intro', eventCard(event, this.progress, carById(this.progress.car)));
+    this.screen = 'intro';
+  }
+
+  eventResult(event, result, standings, pay) {
+    this.show('card result', eventResult(event, result, standings, pay, this.progress));
+    this.screen = 'result';
+  }
+
   /** What a repair takes from the wallet. */
   bill(health, extra = 0) {
     return roubles(Math.min(this.progress.money, repairCost(health) + extra));
@@ -291,7 +308,7 @@ export class Menu {
   /** @param city true while driving around the city @param health of the car, percent */
   pause(level, city, health = 100) {
     this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}${city ? this.condition(health, true) : ''}
-      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + button('levels', 'Все задания') : ''}${city ? button('map', 'Карта города') : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
+      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
     this.screen = 'pause';
   }
 }
