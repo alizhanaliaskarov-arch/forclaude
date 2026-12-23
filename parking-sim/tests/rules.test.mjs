@@ -110,7 +110,7 @@ check('progress from before the garage is kept', older.stars === 3 && older.car 
 const twenty = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, { stars: 3, time: 9 }]));
 store['parking-sim'] = JSON.stringify({ levels: twenty, car: 'coupe', trips: { done: 2, clean: 2, best: 2 }, looks: { coupe: { rim: 'mesh' } } });
 const veteran = new Progress(LEVELS.length);
-check('cars and rims opened with stars stay, the stars turn into money', veteran.car === 'coupe' && CARS.every((c) => veteran.has(c)) && veteran.looks.coupe.rim === 'mesh' && veteran.money === 61400, veteran.money);
+check('cars and rims opened with stars stay, the stars turn into money', veteran.car === 'coupe' && ['sedan', 'hatch', 'suv', 'van', 'coupe'].every((id) => veteran.has(CARS.find((c) => c.id === id))) && veteran.looks.coupe.rim === 'mesh' && veteran.money === 61400, veteran.money);
 veteran.buy(TINTS[1]);
 check('that happens once', new Progress(LEVELS.length).money === 60400 && new Progress(LEVELS.length).has(mesh));
 check('five chapters of six', CHAPTERS.length === 5 && CHAPTERS.every((c) => c.levels.length === 6));

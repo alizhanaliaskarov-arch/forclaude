@@ -485,8 +485,8 @@ body:not(.race-mode) .race-only { display: none; }
 .garage h3 { margin: 18px 0 8px; font: 600 19px/1 var(--sign-font); }
 .garage .lead { margin-top: 6px; font-size: 15px; }
 .garage .row { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 16px; }
-.garage .stall { grid-template-rows: 14px minmax(0, 1fr) 22px; height: 128px; cursor: pointer; }
-.garage .bay .car { height: 84px; }
+.garage .stall { grid-template-rows: 14px minmax(0, 1fr) 22px; height: 112px; cursor: pointer; }
+.garage .bay .car { height: 70px; }
 .garage .stall.locked .car { opacity: 0.55; }
 .need { display: inline-flex; align-items: center; gap: 3px; font: 800 17px/1 var(--sign-font); }
 .facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px 16px; margin: 14px 0 0; }
@@ -496,7 +496,7 @@ body:not(.race-mode) .race-only { display: none; }
 .dot { width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
 .dot::before { content: ''; width: 32px; height: 32px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(242, 240, 232, 0.4); }
 .dot[aria-pressed='true']::before { box-shadow: 0 0 0 3px var(--asphalt), 0 0 0 6px var(--accent); }
-.rims { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.rims { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
 .rims .need { font-size: 16px; white-space: nowrap; }
 .rims + .acts, .short + .acts { margin-bottom: 12px; }
 .rimpick { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 4px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }

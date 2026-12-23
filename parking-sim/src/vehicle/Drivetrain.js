@@ -98,6 +98,7 @@ export class Drivetrain {
     this.rpm += (target - this.rpm) * Math.min(1, dt * 12);
 
     if (this.shiftTimer > 0 || throttle <= 0 || this.gear === 0) return 0;
+    if (this.manual && coupled > engine.redline) return 0; // the limiter
     const revs = Math.max(coupled, slip);
     // closing the throttle a little must not feel like an on/off switch: soften the pedal
     const pedal = throttle * (0.55 + 0.45 * throttle);

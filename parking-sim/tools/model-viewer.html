@@ -12,13 +12,14 @@
       // Dev tool: open /tools/model-viewer.html?view=34 while `npm run dev` runs.
       // Views: 34 (front three-quarter), r34 (rear three-quarter), side, front, back, top, wheel.
       // Any other angle: ?cam=x,y,z,targetX,targetY,targetZ[,fov]
-      // ?car=hatch|suv|coupe|van &rim=NAME &paint=0x... &rimColor=0x...
+      // ?car=hatch|suv|coupe|van|u70|u01|u09|u44 &rim=NAME &paint=0x... &rimColor=0x...
       // ?parked shows the car park models in rows: fine, middle, light.
       import * as THREE from 'three';
       import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
       import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
       import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
       import { CarModel } from '../src/vehicle/CarModel.js';
+      import { TINTS } from '../src/vehicle/specs.js';
       import { ParkedCars } from '../src/world/ParkedCars.js';
 
       const query = new URLSearchParams(location.search);
@@ -62,7 +63,7 @@
         parked.sort(new THREE.Vector3(0, 0, 97));
         scene.add(parked.group);
       } else {
-        const car = await CarModel.load(new GLTFLoader(), `./../models/${query.get('car') || 'sedan'}.glb`, { paint: Number(query.get('paint') || 0xb01822), rim: query.get('rim') || 'twin', rimColor: Number(query.get('rimColor') || 0xc9cdd2) });
+        const car = await CarModel.load(new GLTFLoader(), `./../models/${query.get('car') || 'sedan'}.glb`, { paint: Number(query.get('paint') || 0xb01822), rim: query.get('rim') || 'twin', rimColor: Number(query.get('rimColor') || 0xc9cdd2), tint: TINTS[0] });
         window.__car = car;
         if (query.has('inside')) { // from the driver's seat; ?inside=turn in degrees, + = left
           const a = (Number(query.get('inside')) * Math.PI) / 180;

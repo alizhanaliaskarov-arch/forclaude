@@ -6,7 +6,8 @@ stage 3 (30 parking tasks, crashes, stars, parking sensors, sound, menus), stage
 stage 5 (a city with traffic, trips from address to address and a map),
 stage 6 (damage: dents, scuffs, broken lamps, a weaker engine, and a workshop),
 stage 7 (money and tuning), stage 8 (driving trials and races), stage 9 (night and weather),
-stage 10 (petrol, a car wash, doors, bonnet and boot that open) and stage 11 (gears by hand).
+stage 10 (petrol, a car wash, doors, bonnet and boot that open) stage 11 (gears by hand)
+and stage 12 (four plain domestic cars).
 
 ## Run
 
@@ -19,7 +20,7 @@ npm test         # physics, rules, damage, tuning, traffic, the city, trials and
 npm run test:levels -- 7 12 --car=van   # only these tasks, with another car
 npm run test:city   # only the traffic and the city
 npm run test:race   # only the trials and races
-npm run test:cars   # all tasks with the four other cars, several minutes
+npm run test:cars   # all tasks with the eight other cars, several minutes
 npm run model    # rebuild all car models (needs Blender 4); "npm run model -- coupe wheels" for some
 npm run pack     # build plus a copy in preview/ for hosts that do not serve .glb files
 ```
@@ -64,8 +65,9 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - «Испытания и гонки»: ten contests on closed streets. Four trials against the clock (slalom, stop box, reversing, figure of eight),
   a drift for points, four races against three rivals, and a drive through open traffic. Gold, silver and bronze pay a prize once,
   a better medal pays the difference. A cone costs 2 s, a touched car 5 s. Afterwards the car is repaired for free.
-- The garage («Гараж») has five cars. The saloon and the hatchback are yours from the start, the SUV costs 15,000 ₽,
-  the minivan 25,000 ₽ and the coupé 45,000 ₽. Paint is free; four of the six rim designs and two window tints cost money
+- The garage («Гараж») has nine cars. The saloon, the hatchback and the Ugra 70 are yours from the start. The Ugra 01 costs 4,000 ₽,
+  the Ugra 09 6,000 ₽, the Ugra 4×4 10,000 ₽, the SUV 15,000 ₽,
+  the minivan 25,000 ₽ and the coupé 45,000 ₽. Paint is free; five of the eight rim designs and two window tints cost money
   and can be tried on first. The «Тюнинг» tab improves the chosen car. Every car keeps its own look and tuning.
 - «Погода» sets the hour (day, sunset, night) and the weather (clear, cloudy, rain, fog), from the start screen or from the pause;
   it can also change before every drive. In the rain tyres and brakes hold 14% less, contests against the clock allow 8% more time.
@@ -81,7 +83,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 
 ## What is in it
 
-- **Cars.** Saloon, hatchback, SUV, minivan and coupe of an invented brand, each with its own body, lamps, size, weight, engine
+- **Cars.** Saloon, hatchback, SUV, minivan and coupe of an invented brand, and four simple cars of another one (a small saloon, a
+  classic saloon, an angular hatchback and a short off-roader), each with its own body, lamps, size, weight, engine
   and drive (front, rear or all wheels). Lamps with inner modules, tyres with tread and lettering, brakes, badges.
   The cabin has live gauges, a turning steering wheel and three working mirrors.
 - **City.** 600 x 610 m around the supermarket: ten streets, 22 junctions (five with lights), shops, offices, family houses,

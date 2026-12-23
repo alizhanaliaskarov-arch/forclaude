@@ -33,12 +33,22 @@ def between(top, bottom, f0, f1, u0=None, u1=None):
     return res
 
 
-def emblem(radius):
-    """A round badge facing +Z: dark disc, bright ring and a chevron."""
+def emblem(radius, style="chevron"):
+    """A round badge facing +Z: dark disc, bright ring and a chevron, or three waves for the other brand."""
     r = radius
     disc = lathe("disc", [(0.0, r * 0.9), (0.003, r * 0.9), (0.004, 0.0)], "trim", 36, TO_Z)
     ring = lathe("ring", [(-0.004, r), (0.006, r), (0.008, r * 0.94), (0.006, r * 0.86), (-0.004, r * 0.86)], "chrome", 48, TO_Z)
     arms = []
+    if style == "waves":
+        for k in (-1, 0, 1):
+            w = r * (0.62 if k == 0 else 0.46)
+            rows = []
+            for i in range(25):
+                x = -w + 2 * w * i / 24
+                y = k * r * 0.36 + math.sin(math.pi * 2 * x / (r * 0.92)) * r * 0.13
+                rows.append([(x, y - r * 0.075, 0.001), (x, y + r * 0.075, 0.001), (x, y + r * 0.055, 0.0075), (x, y - r * 0.055, 0.0075)])
+            arms.append(slab("wave", rows, "chrome", 0.0004))
+        return join([disc, ring] + arms, "emblem")
     for sgn in (1, -1):
         a = box("arm", -r * 0.10, r * 0.10, -r * 0.62, r * 0.42, 0.001, 0.008, "chrome")
         a.data.transform(Matrix.Translation((sgn * r * 0.30, 0, 0)) @ Matrix.Rotation(sgn * math.radians(28), 4, "Z"))
@@ -98,8 +108,16 @@ def plate_area(sp):
 def cut_recesses(sh):
     sp = sh.spec
     for m in (False, True):
-        sh.recess(*sp["head"], "front", 0.055, nu=30, mirror=m)
-        sh.recess(*sp["curtain"], "front", 0.05, nu=8, nv=10, mirror=m)
+        if sp.get("round_head"):
+            x, z, r = sp["round_head"]
+            sh.round_recess(-x if m else x, z, r, 0.055)
+        else:
+            sh.recess(*sp["head"], "front", 0.055, nu=30, mirror=m)
+        if sp.get("fogs"):
+            x, z, r = sp["fogs"]
+            sh.round_recess(-x if m else x, z, r, 0.045)
+        if sp["curtain"]:
+            sh.recess(*sp["curtain"], "front", 0.05, nu=8, nv=10, mirror=m)
         sh.recess(*sp["tail"], "back", 0.038, nu=30, mirror=m)
         for s in sp["handles"]:
             n = 14
@@ -113,10 +131,45 @@ def cut_recesses(sh):
     sh.recess(*plate_area(sp), "back", 0.012, "paint", nu=14, nv=3)
 
 
+def round_lamp(sh, x, z, r, sunk, mat="headlight"):
+    """A lamp as cars used to have them: chrome ring, deep reflector, domed glass with flutes."""
+    p, _ = sh.front(x, z)
+    at = Matrix.Translation(p + Vector((0, sunk, 0))) @ TO_FRONT
+    sh.add(lathe("bezel", [(-0.03, r * 0.99), (0.012, r * 1.06), (0.019, r * 1.03), (0.020, r * 0.97), (0.010, r * 0.92), (-0.01, r * 0.91)], "chrome", 56, at))
+    sh.add(lathe("bowl", [(0.004, r * 0.92), (-0.012, r * 0.80), (-0.028, r * 0.50), (-0.034, 0.0)], mat, 48, at, outwards=True))
+    sh.add(lathe("bulb", [(-0.034, r * 0.16), (-0.012, r * 0.15), (-0.008, r * 0.08), (-0.008, 0.0)], "chrome", 24, at))
+    sh.add(lathe("cover", [(0.010, r * 0.93), (0.017, r * 0.70), (0.021, r * 0.35), (0.022, 0.0)], "lamp_glass", 48, at, outwards=True))
+
+
 def head_lamps(sh):
     sp = sh.spec
+    for m in (False, True):
+        k = -1 if m else 1
+        if sp.get("fogs"):
+            x, z, r = sp["fogs"]
+            round_lamp(sh, k * x, z, r, 0.012, "chrome")
+        if sp.get("blinkers"):
+            sh.patch("blinker", *sp["blinkers"], plane="front", mat="amber", offset=0.008, nu=10, nv=4, mirror=m)
+            sh.frame(*sp["blinkers"], "front", 0.004, "trim", offset=0.005, mirror=m, nu=10)
+        if sp.get("round_head"):
+            x, z, r = sp["round_head"]
+            round_lamp(sh, k * x, z, r, 0.004)
+        elif sp.get("fluted_head"):  # one wide reflector behind ribbed glass
+            head = sp["head"]
+            (a, _), (b, _) = head[0][0], head[0][-1]
+            c, d = head[1][0][0], head[1][-1][0]
+            sh.patch("matrix", *head, plane="front", mat="headlight", inset=0.034, nu=24, nv=4, mirror=m)
+            for i in range(1, 13):
+                f = i / 13
+                u, v = a + (b - a) * f, c + (d - c) * f
+                zt, zb = interp(head[0], f)[1] - 0.004, interp(head[1], f)[1] + 0.004
+                sh.patch("rib", [(u - 0.0012, zt), (u + 0.0012, zt)], [(v - 0.0012, zb), (v + 0.0012, zb)], "front", "rim", inset=0.006, nu=1, nv=3, mirror=m)
+            sh.patch("cover", *head, plane="front", mat="lamp_glass", offset=0.0006, nu=30, nv=6, mirror=m)
+            sh.frame(*head, "front", 0.006, "trim", offset=0.003, mirror=m)
+    if sp.get("round_head") or sp.get("fluted_head"):
+        return
     head = sp["head"]
-    (x0, _), (x1, _) = head[0]
+    (x0, _), (x1, _) = head[0][0], head[0][-1]
     b0 = head[1][0][0]
     w = x1 - x0
     X = lambda f: x0 + w * f
@@ -175,10 +228,11 @@ def tail_lamps(sh):
             part("blinker", 0.44, 0.64, 0.10, 0.70, "amber", 0.024, 8, 6)
             part("reverse", 0.68, 0.86, 0.10, 0.70, "reverse_light", 0.024, 8, 6)
         sh.patch("cover", *tail, mat="tail_glass", offset=0.0006, nu=30, nv=6 if sp["tail_style"] == "wide" else 24, **K)
-        sh.patch("reflector", [(rx0, rz + 0.011), (rx1, rz + 0.017)], [(rx0, rz - 0.011), (rx1, rz - 0.007)], mat="reflector", offset=0.004, nu=20, nv=2, **K)
+        if rz:
+            sh.patch("reflector", [(rx0, rz + 0.011), (rx1, rz + 0.017)], [(rx0, rz - 0.011), (rx1, rz - 0.007)], mat="reflector", offset=0.004, nu=20, nv=2, **K)
     if sp["lightbar"]:
         sh.patch("lightbar", *sp["lightbar"], plane="back", mat="taillight", inset=0.006, nu=40, nv=1)
-    if not sp.get("spoiler"):
+    if not sp.get("spoiler") and not sp.get("old"):
         s = station(sh, "rear_glass")[0] + 0.050
         sh.strip("stop3", [sh.top(x, s) for x, _ in line((-0.15, 0), (0.15, 0), 12)], 0.014, 0.003, "brake_light")
 
@@ -215,46 +269,51 @@ def front_and_rear(sh):
     # grille with its frame and badge, lower intake, air curtains, sensors
     g0, g1 = sp["grille"]
     sh.patch("mesh", *sp["grille"], plane="front", mat="grille", inset=0.040, nu=24, nv=6)
-    sh.frame(*sp["grille"], "front", 0.011, "trim" if sp["drl"] in ("low", "ring") else "chrome")
+    sh.frame(*sp["grille"], "front", 0.011, sp.get("grille_frame") or ("trim" if sp["drl"] in ("low", "ring") else "chrome"))
     for z in sp["slats"]:
         f = (g0[0][1] - z) / (g0[0][1] - g1[0][1])
         w = g0[1][0] + (g1[1][0] - g0[1][0]) * f - 0.004
-        sh.patch("slat", [(-w, z + 0.005), (w, z + 0.005)], [(-w + 0.002, z - 0.005), (w - 0.002, z - 0.005)], "front", "chrome", inset=0.028, nu=24, nv=1)
-    sh.stick(emblem(0.050), sh.front(0, sp["emblem_z"]), lift=-sp["emblem_sunk"] or 0.001)
+        sh.patch("slat", [(-w, z + 0.005), (w, z + 0.005)], [(-w + 0.002, z - 0.005), (w - 0.002, z - 0.005)], "front", sp.get("slat_mat", "chrome"), inset=sp.get("slat_in", 0.028), nu=24, nv=1)
+    sh.stick(emblem(sp.get("emblem_r", 0.050), sp.get("emblem", "chevron")), sh.front(0, sp["emblem_z"]), lift=-sp["emblem_sunk"] or 0.001)
     if sp["intake"]:
         sh.patch("mesh", *sp["intake"], plane="front", mat="grille", inset=0.045, nu=30, nv=3)
-    (ax, az), _ = sp["curtain"][0]
-    (bx, bz), _ = sp["curtain"][1]
-    for m in (False, True):
+    for m in (False, True) if sp["curtain"] else ():
+        (ax, az), _ = sp["curtain"][0]
+        (bx, bz), _ = sp["curtain"][1]
         sh.patch("curtain_edge", [(ax - 0.015, az), (ax - 0.003, az + 0.003)], [(bx - 0.015, bz), (bx - 0.003, bz)], "front", "chrome", 0.004, nu=2, nv=12, mirror=m)
     sensor = lambda: lathe("sensor", [(0.0, 0.011), (0.002, 0.0105), (0.003, 0.0)], "trim", 18, TO_Z)
     for k in (1, -1):
         for x, z in sp["front_sensors"]:
             sh.stick(sensor(), sh.front(k * x, z))
-        for x in (0.27, 0.66):
+        for x in (0.27, 0.66) if sp["rear_sensors"] else ():
             sh.stick(sensor(), sh.back(k * x, sp["rear_sensors"]))
     # number plates
     z0, z1 = sp["plate_f"]
     y = min(sh.front(x, z)[0].y for x in (0, 0.2) for z in (z0, (z0 + z1) / 2, z1))
+    if sp.get("bumpers") and sp["bumpers"].get("plate"):
+        y = -sh.L / 2 - sp["bumpers"]["out"] - 0.006
     sh.add(beveled(box("holder", -0.272, 0.272, y - 0.022, y + 0.055, z0 - 0.006, z1 + 0.006, "trim"), 0.004, 2))
     sh.add(box("plate_f", -0.26, 0.26, y - 0.0235, y - 0.021, z0, z1, "plate"))
     z0, z1 = sp["plate_r"]
     sh.patch("plate_r", [(-0.26, z1), (0.26, z1)], [(-0.26, z0), (0.26, z0)], "back", "plate", inset=0.007, nu=14, nv=3)
+    if sp.get("lid_bar"):  # bright bar over the number plate
+        w, z, h = sp["lid_bar"]
+        sh.patch("lid_bar", [(-w, z + h), (w, z + h)], [(-w - 0.01, z), (w + 0.01, z)], "back", "chrome", 0.007, nu=30, nv=2)
     # brand on the lid, engine badge
-    for i, ch in enumerate(BRAND):
-        sh.stick(lettering(ch, ch, 0.062, 0.0022, "chrome"), sh.back(0.19 - 0.095 * i, sp["brand_z"]), lift=0.001)
+    brand = sp.get("brand", BRAND)
+    size, step, x0 = sp.get("brand_at", (0.062, 0.095, 0.19))
+    for i, ch in enumerate(brand):
+        sh.stick(lettering("letter", ch, size, 0.0022, "chrome"), sh.back(x0 - step * i, sp["brand_z"]), lift=0.001)
     text, bx, bz = sp["badge"]
     sh.stick(lettering("badge", text, 0.040, 0.0018, "chrome"), sh.back(-bx, bz), lift=0.001)
     # rear diffuser with fins and the exhausts
-    wt, zt, wb, zb = sp["diffuser"]
-    sh.patch("diffuser", [(-wt, zt), (wt, zt)], [(-wb, zb), (wb, zb)], "back", "trim", 0.004, nu=60, nv=10)
-    sh.patch("diffuser_edge", [(-wt, zt + 0.009), (wt, zt + 0.009)], [(-wt - 0.005, zt), (wt + 0.005, zt)], "back", "chrome", 0.005, nu=60, nv=2)
-    for x in (0.10, -0.10, 0.27, -0.27):
-        y = sh.back(x, zb + 0.045)[0].y
-        sh.add(beveled(box("fin", x - 0.005, x + 0.005, y - 0.05, y + 0.022, zb - 0.017, zt - 0.023, "trim"), 0.002, 2))
+    if sp["diffuser"]:
+        diffuser(sh, *sp["diffuser"])
+    if sp.get("bumpers"):
+        bumper_bars(sh)
     for x, w, z in sp["exhausts"]:
-        for k in (x, -x):
-            y = sh.back(k, z)[0].y
+        for k in (x, -x) if not sp.get("one_pipe") else (x,):
+            y = sh.back(k, max(z, sp["stations"][-1][1] + 0.05))[0].y
             if w > 0.06:
                 sh.add(beveled(box("exhaust", k - w, k + w, y - 0.09, y + 0.020, z - 0.028, z + 0.028, "chrome"), 0.014, 4))
                 sh.add(beveled(box("exhaust_in", k - w + 0.009, k + w - 0.009, y - 0.05, y + 0.0205, z - 0.020, z + 0.020, "wheelwell"), 0.010, 3))
@@ -264,18 +323,61 @@ def front_and_rear(sh):
                 sh.add(lathe("exhaust_in", [(-0.008, w * 0.87), (-0.008, 0.0)], "wheelwell", 32, back))
 
 
+def bumper_bars(sh):
+    """Bumpers of their own, front and rear: a bright bar around the corners with a rubber strip."""
+    b = sh.spec["bumpers"]
+    out, h, wrap = b["out"], b["height"] / 2, b.get("wrap", 0.30)
+    hw = max(x[4] for x in sh.spec["stations"]) + 0.012
+    r = 0.13
+    plan = [(hw, wrap), (hw, r - out)]  # half of it from the side to the middle: x, distance behind the body's end
+    plan += [(hw - r + r * math.cos(a), r - out - r * math.sin(a)) for a in (math.radians(15 * i) for i in range(1, 6))]
+    plan += [(hw - r - (hw - r) * i / 8, -out + 0.018 * (1 - i / 8) ** 2) for i in range(9)]
+    plan = plan + [(-x, s) for x, s in reversed(plan[:-1])]
+    for sgn, z in ((-1, b["front"]), (1, b["rear"])):
+        rows, strip = [], []
+        for i, (x, s) in enumerate(plan):
+            (xa, sa), (xb, sb) = plan[max(0, i - 1)], plan[min(len(plan) - 1, i + 1)]
+            tx, ts = xb - xa, sb - sa
+            n = Vector((-ts, tx)).normalized()  # outwards: x, s
+            if n.y > 0 or (abs(n.y) < 1e-6 and n.x * x < 0):
+                n = -n
+            at = lambda d, dz: Vector((x + n.x * d, sgn * (sh.L / 2 - s - n.y * d), z + dz))
+            rows.append([at(-0.030, -h), at(-0.006, -h), at(0, -h * 0.62), at(0, h * 0.62), at(-0.006, h), at(-0.030, h)])
+            strip.append((at(0, 0), Vector((n.x, -sgn * n.y, 0))))
+        sh.add(slab("bumper", rows, b.get("mat", "chrome"), 0.003))
+        sh.strip("bumper_strip", strip[1:-1], b.get("strip", 0.026), 0.005, "trim", lift=0.0)
+        if b.get("caps"):  # black ends
+            for part in (rows[:4], rows[-4:]):
+                sh.add(slab("bumper_cap", [[p + (p - sum(row, Vector()) / 6).normalized() * 0.006 for p in row] for row in part], "trim", 0.002))
+        for x in (b["guards"], -b["guards"]) if b.get("guards") else ():
+            y = sgn * (sh.L / 2 + out)
+            sh.add(beveled(box("guard", x - 0.022, x + 0.022, *sorted((y - sgn * 0.03, y + sgn * 0.020)), z - h * 1.35, z + h * 1.35, b.get("mat", "chrome")), 0.010, 4))
+
+
+def diffuser(sh, wt, zt, wb, zb):
+    sh.patch("diffuser", [(-wt, zt), (wt, zt)], [(-wb, zb), (wb, zb)], "back", "trim", 0.004, nu=60, nv=10)
+    sh.patch("diffuser_edge", [(-wt, zt + 0.009), (wt, zt + 0.009)], [(-wt - 0.005, zt), (wt + 0.005, zt)], "back", "chrome", 0.005, nu=60, nv=2)
+    for x in (0.10, -0.10, 0.27, -0.27):
+        y = sh.back(x, zb + 0.045)[0].y
+        sh.add(beveled(box("fin", x - 0.005, x + 0.005, y - 0.05, y + 0.022, zb - 0.017, zt - 0.023, "trim"), 0.002, 2))
+
+
 def sides_and_roof(sh):
     sp = sh.spec
     ws, fw, rg = (station(sh, t) for t in ("windshield", "front_window", "rear_glass"))
     lower, upper = window_lines(sh, ws[0] + 0.04, rg[0] - 0.015)
     for sgn in (1, -1):
         for edge, w in ((lower, 0.012), (upper, 0.008)):
-            sh.strip("window_line", [sh.side(s, z, sgn) for s, z in edge], w, 0.003, "trim" if sp.get("black_arches") else "chrome", lift=0.0005)
+            sh.strip("window_line", [sh.side(s, z, sgn) for s, z in edge], w, 0.003, sp.get("window_mat") or ("trim" if sp.get("black_arches") else "chrome"), lift=0.0005)
+        if sp.get("molding"):  # rubbing strip along the doors
+            z, w, mat = sp["molding"]
+            a, b = panels.door_marks(sp)[0][0], panels.door_marks(sp)[-1][1]
+            sh.strip("molding", [sh.side(s, z, sgn) for s, _ in path([(a + 0.012, 0), (b - 0.012, 0)])], w, 0.008, mat, lift=0.0)
         zh = sp["handle_z"]
         for s in sp["handles"]:
             x = abs(sh.side(s, zh)[0].x)
             at = lambda a, b: tuple(sorted((sgn * (x + a), sgn * (x + b))))
-            sh.add(beveled(box("handle", *at(0.012, 0.026), sh.Y(s) - 0.115, sh.Y(s) + 0.085, zh - 0.010, zh + 0.011, "chrome"), 0.006, 3))
+            sh.add(beveled(box("handle", *at(0.012, 0.026), sh.Y(s) - 0.115, sh.Y(s) + 0.085, zh - 0.010, zh + 0.011, sp.get("handle_mat", "chrome")), 0.006, 3))
             for ds in (-0.100, 0.070):
                 sh.add(box("post", *at(-0.012, 0.016), sh.Y(s) + ds - 0.010, sh.Y(s) + ds + 0.010, zh - 0.007, zh + 0.008, "trim"))
         # lips around the wheel arches; wide black ones on the off-roader
@@ -307,18 +409,8 @@ def sides_and_roof(sh):
         s = rg[0] + 0.135 * k0 + 0.045 * k0 * i
         w = 0.72 * rg[5] + 0.07 * i / 9
         sh.strip("heater", [sh.top(x, s) for x, _ in line((-w, 0), (w, 0), 12)], 0.0035, 0.0006, "defroster", lift=0.0008)
-    fs = rg[0] - (0.30 if sp.get("spoiler") else 0.09)
-    zr = sh.top(0, fs)[0].z
-    bm = bmesh.new()
-    pts = [(fs - 0.09, 0.0), (fs + 0.07, 0.0), (fs + 0.06, 0.042), (fs + 0.02, 0.05)]
-    sides = [[bm.verts.new((k * (0.017 if z == 0 else 0.007), sh.Y(s), zr + z - 0.005)) for s, z in pts] for k in (1, -1)]
-    bm.faces.new(sides[0])
-    bm.faces.new(list(reversed(sides[1])))
-    for i in range(4):
-        j = (i + 1) % 4
-        bm.faces.new((sides[0][i], sides[1][i], sides[1][j], sides[0][j]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    sh.add(beveled(new_object("fin", bm, ["paint"]), 0.004, 3))
+    if not sp.get("old"):
+        shark_fin(sh, rg)
     if sp.get("spoiler"):
         spoiler(sh, rg, sp["spoiler"])
     if sp.get("ducktail"):
@@ -332,6 +424,22 @@ def sides_and_roof(sh):
             for s in (a + 0.02, (a + b) / 2, b - 0.02):
                 z = sh.top(x, s)[0].z
                 sh.add(beveled(box("rail_foot", x - 0.013, x + 0.013, sh.Y(s) - 0.05, sh.Y(s) + 0.05, z - 0.012, z + 0.040, "trim"), 0.008, 2))
+
+
+def shark_fin(sh, rg):
+    sp = sh.spec
+    fs = rg[0] - (0.30 if sp.get("spoiler") else 0.09)
+    zr = sh.top(0, fs)[0].z
+    bm = bmesh.new()
+    pts = [(fs - 0.09, 0.0), (fs + 0.07, 0.0), (fs + 0.06, 0.042), (fs + 0.02, 0.05)]
+    sides = [[bm.verts.new((k * (0.017 if z == 0 else 0.007), sh.Y(s), zr + z - 0.005)) for s, z in pts] for k in (1, -1)]
+    bm.faces.new(sides[0])
+    bm.faces.new(list(reversed(sides[1])))
+    for i in range(4):
+        j = (i + 1) % 4
+        bm.faces.new((sides[0][i], sides[1][i], sides[1][j], sides[0][j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    sh.add(beveled(new_object("fin", bm, ["paint"]), 0.004, 3))
 
 
 def slab(name, rows, mat, bevel):
@@ -391,7 +499,10 @@ def door_mirror(sh, sgn):
         if all(v.co.y > y0 + 0.05 for v in e.verts):
             e[crease] = 0.75  # keeps the opening around the glass crisp
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    shell = new_object("mirror", bm, ["paint", "trim"])
+    size = sh.spec.get("mirror_k", 1)
+    for v in bm.verts:  # older cars have smaller ones, on the same foot
+        v.co = Vector((sgn * (xa + 0.035 + (abs(v.co.x) - xa - 0.035) * size), y0 + (v.co.y - y0) * size, z + (v.co.z - z) * size))
+    shell = new_object("mirror", bm, [sh.spec.get("mirror_mat", "paint"), "trim"])
     sub = shell.modifiers.new("subsurf", "SUBSURF")
     sub.levels = sub.render_levels = 3
     apply_modifiers(shell)
@@ -419,7 +530,7 @@ def door_mirror(sh, sgn):
         ok, loc, nrm, _ = shell.ray_cast(Vector((x, y0 - 1, z + 0.004)), Vector((0, 1, 0)))
         if ok:
             tree_pts.append((loc, nrm))
-    if len(tree_pts) > 2:
+    if len(tree_pts) > 2 and not sh.spec.get("old"):
         sh.strip("blinker", tree_pts, 0.007, 0.002, "amber", lift=0.0)
 
 
@@ -497,8 +608,17 @@ def cabin(body):
         for k in range(4):
             rounded("slat", x - 0.076, x + 0.076, 2.085, 2.0985, 0.8655 + k * 0.0095, 0.8685 + k * 0.0095, "trim", 0.001)
         rounded("tab", x - 0.006, x + 0.006, 2.09, 2.102, 0.872, 0.890, "rim", 0.002)
-    # switches and two knobs under the screen
-    for k in range(6):
+    # switches and two knobs under the screen; a radio and a clock in older cars
+    if sp.get("old"):
+        rounded("radio", -0.095, 0.095, 2.040, 2.082, 0.795, 0.850, "trim", 0.004)
+        rounded("radio_scale", -0.058, 0.058, 2.070, 2.0840, 0.818, 0.838, "headliner", 0.001)
+        for k in range(5):
+            rounded("radio_key", -0.055 + k * 0.023, -0.037 + k * 0.023, 2.070, 2.088, 0.802, 0.812, "chrome", 0.002)
+        for x in (0.077, -0.077):
+            knob = lathe("knob", [(0.0, 0.014), (0.016, 0.0125), (0.018, 0.010), (0.018, 0.0)], "chrome", 24, Matrix.Rotation(math.radians(90), 4, "Z"))
+            knob.data.transform(Matrix.Translation((x, Y(2.082), 0.822)))
+            sh.add(knob)
+    for k in range(0 if sp.get("old") else 6):
         rounded("switch", -0.105 + k * 0.036, -0.077 + k * 0.036, 2.080, 2.094, 0.806, 0.826, "trim", 0.003)
     for x in (0.115, -0.150):
         knob = lathe("knob", [(0.0, 0.021), (0.016, 0.0195), (0.018, 0.017), (0.018, 0.0)], "rim", 28, Matrix.Rotation(math.radians(90), 4, "Z"))
@@ -514,8 +634,9 @@ def cabin(body):
         hood.append([(x, Y(s), z + dz) for s, dz in ((1.95, -0.03), (2.05, 0), (2.145, 0.004), (2.150, -0.004), (2.10, -0.014))])
     sh.add(loft("binnacle", hood, "interior"))
     panel("gauges", GAUGES_[0], GAUGES_[1], 2.078, 2.098, GAUGES_[2], GAUGES_[3], "gauges")
-    rounded("screen_back", SCREEN_[0] - 0.008, SCREEN_[1] + 0.008, 2.040, 2.0685, SCREEN_[2] - 0.008, SCREEN_[3] + 0.008, "trim", 0.006)
-    panel("screen", SCREEN_[0], SCREEN_[1], 2.0700, 2.0700, SCREEN_[2], SCREEN_[3], "screen")
+    if not sp.get("old"):
+        rounded("screen_back", SCREEN_[0] - 0.008, SCREEN_[1] + 0.008, 2.040, 2.0685, SCREEN_[2] - 0.008, SCREEN_[3] + 0.008, "trim", 0.006)
+        panel("screen", SCREEN_[0], SCREEN_[1], 2.0700, 2.0700, SCREEN_[2], SCREEN_[3], "screen")
     # floor, pedals, centre console with gear selector and cup holders
     rear0 = min(3.30, sp["front_axle"] + sp["wheelbase"] - sp["wheel_r"] - 0.10 - C["ds"])
     rounded("floor", -0.85 * kx, 0.85 * kx, 1.60, rear0, floor, floor + 0.06, "interior", 0.01)
@@ -551,7 +672,7 @@ def cabin(body):
         q = C["rear"] - C["ds"]
         rounded("rear_base", -0.645 * kx, 0.645 * kx, 3.40 + q, 3.86 + q, 0.38, 0.52, "seat_insert", 0.06)
         rounded("rear_back", -0.645 * kx, 0.645 * kx, 3.80 + q, 3.92 + q, 0.50, 1.02, "seat_insert", 0.05, tilt=-22 if sp["lid"] == "boot" else -14, pivot=(3.9 + q, 0.5))
-        for x in (0.40, 0, -0.40):
+        for x in (0.40, 0, -0.40) if not sp.get("old") else ():
             if sp["lid"] == "boot":
                 rounded("rear_headrest", x - 0.11, x + 0.11, 3.975 + q, 4.030 + q, 0.985, 1.085, "seat", 0.03, tilt=-22, pivot=(4.0 + q, 1.0))
             else:
@@ -593,15 +714,22 @@ def cabin(body):
             door = ("door_fl", "door_fr", "door_rl", "door_rr")[i * 2 + (sgn < 0)]
             part = lambda *args: tag(rounded(*args), door)
             a, b = a - C["ds"] + (0.05 if i == 0 else 0.035), b - C["ds"] - 0.035
+            if i == 0 and a > 1.66:
+                a -= 0.05  # nothing hides the front edge here
+            low = min(floor + 0.075, sp["side_lines"][0][-1 if len(marks) > 1 else 4][1] + 0.010 - C["dz"])
             if i:
                 b = min(b, rear0 - 0.03)
             m = (a + b) / 2
-            part("door_card", *X(0.805 * kx, 0.850 * kx), a, b, floor + 0.075, 0.905, "interior", 0.02)
+            part("door_card", *X(0.805 * kx, 0.850 * kx), a, b, low, 0.905, "interior", 0.02)
             part("door_insert", *X(0.792 * kx, 0.81 * kx), a + 0.14, b - 0.04, 0.68, 0.80, "seat", 0.012)
             part("armrest", *X(0.725 * kx, 0.82 * kx), max(m - 0.05, b - 0.56), b - 0.05, 0.615, 0.665, "seat", 0.018)
             h = a + 0.55 if i == 0 else a + 0.16
             part("inner_handle", *X(0.776 * kx, 0.796 * kx), h, h + 0.12, 0.745, 0.765, "chrome", 0.005)
-            for k in range(4 if sgn > 0 and i == 0 else 1):
+            if sp.get("old"):  # a crank for the window
+                c = max(m - 0.05, b - 0.56) + 0.02
+                part("winder", *X(0.772 * kx, 0.790 * kx), c, c + 0.115, 0.700, 0.718, "chrome", 0.005)
+                part("winder_knob", *X(0.742 * kx, 0.785 * kx), c + 0.092, c + 0.118, 0.696, 0.722, "trim", 0.009)
+            for k in range(0 if sp.get("old") else 4 if sgn > 0 and i == 0 else 1):
                 w = max(m - 0.05, b - 0.56) + 0.06 + 0.034 * k
                 part("window_switch", *X(0.748 * kx, 0.772 * kx), w, w + 0.026, 0.660, 0.671, "trim", 0.003)
             spk = lathe("speaker", [(0.0, 0.0), (0.004, 0.066), (0.006, 0.070), (0.0, 0.075)], "trim", 32)
@@ -623,11 +751,15 @@ def cabin(body):
     # rear-view mirror, sun visors, roof console: they hang from the top of the windscreen
     sh = Frame(body, fw[0] - 2.24, body.top(0, fw[0])[0].z - 1.46)
     zm = 1.295 if sh.dz < 0.2 else 1.255
+    if sp.get("old"):  # behind an upright windscreen everything hangs further back
+        at = next(s for s in (2.0 + 0.01 * i for i in range(80)) if sh.top_z(0, s) - 0.045 > zm + 0.033)
+        sh = Frame(body, sh.ds + at - 2.0, sh.dz)
     rounded("mirror_shell", -0.125, 0.125, 2.035, 2.062, zm - 0.033, zm + 0.033, "trim", 0.012)
     panel("mirror_face", -0.117, 0.117, 2.0630, 2.0630, zm - 0.026, zm + 0.026, "mirror_c")
     rounded("mirror_stem", -0.014, 0.014, 2.00, 2.04, zm + 0.005, sh.top_z(0, 2.00) - 0.004, "trim", 0.004)
     zc = sh.top_z(0, 2.19)
-    rounded("roof_console", -0.10, 0.10, 2.17, 2.31, zc - 0.045, zc - 0.012, "interior", 0.012)
+    if not sp.get("old"):
+        rounded("roof_console", -0.10, 0.10, 2.17, 2.31, zc - 0.045, zc - 0.012, "interior", 0.012)
     for x in (DRV, -DRV):
         zv = min(sh.top_z(x + dx, 2.27) for dx in (-0.17, 0.17))  # its lowest corner decides
         rounded("visor", x - 0.17, x + 0.17, 2.27, 2.405, zv - 0.036, zv - 0.020, "headliner", 0.008)
@@ -647,9 +779,11 @@ def steering_wheel(sh):
         sh.add(st)
 
     # modelled flat, facing +Z; local -Y is twelve o'clock once the wheel is tilted
-    rim = lathe("rim", [(0.0165 * math.sin(a), 0.180 + 0.0165 * math.cos(a)) for a in (2 * math.pi * i / 16 for i in range(17))], "seat", 72, TO_Z, angle=80)
+    old = sh.spec.get("old")
+    thick = 0.0115 if old else 0.0165
+    rim = lathe("rim", [(thick * math.sin(a), 0.180 + thick * math.cos(a)) for a in (2 * math.pi * i / 16 for i in range(17))], "trim" if old else "seat", 72, TO_Z, angle=80)
     parts = [rim]
-    for ang, w in ((90, 0.022), (-90, 0.022), (0, 0.018)):
+    for ang, w in ((72, 0.013), (-72, 0.013)) if old else ((90, 0.022), (-90, 0.022), (0, 0.018)):
         rot = Matrix.Rotation(math.radians(ang), 4, "Z")
         sp = beveled(box("spoke", -w, w, 0.03, 0.176, -0.010, 0.004, "interior"), 0.005)
         ins = beveled(box("insert", -w * 0.92, -w * 0.62, 0.060, 0.165, 0.000, 0.0060, "rim"), 0.0015, 2)
@@ -662,11 +796,15 @@ def steering_wheel(sh):
                 b = beveled(box("switch", -0.010, 0.010, 0.078 + 0.024 * k, 0.096 + 0.024 * k, 0.002, 0.0075, "trim"), 0.003, 2)
                 b.data.transform(rot)
                 parts.append(b)
-    parts.append(beveled(box("pad", -0.066, 0.066, -0.052, 0.060, -0.030, 0.016, "interior"), 0.022, 4))
-    e = emblem(0.021)
+    if old:
+        parts.append(lathe("pad", [(-0.03, 0.050), (0.006, 0.052), (0.015, 0.044), (0.016, 0.0)], "interior", 48, TO_Z))
+    else:
+        parts.append(beveled(box("pad", -0.066, 0.066, -0.052, 0.060, -0.030, 0.016, "interior"), 0.022, 4))
+    e = emblem(0.021, sh.spec.get("emblem", "chevron"))
     e.data.transform(Matrix.Translation((0, 0.004, 0.0155)) @ Matrix.Rotation(math.pi, 4, "Z"))
     parts.append(e)
-    parts.append(beveled(box("mark", -0.011, 0.011, -0.1978, -0.1625, -0.0172, 0.0172, "caliper"), 0.006, 2))
+    if not old:
+        parts.append(beveled(box("mark", -0.011, 0.011, -0.1978, -0.1625, -0.0172, 0.0172, "caliper"), 0.006, 2))
     sw = join(parts, "steering_wheel")
     sw.rotation_euler = (math.radians(-62), 0, 0)
     sw.location = at
@@ -702,6 +840,10 @@ def build(spec):
     body = join([sh.body] + sh.parts, "body")
     for key, name in (("wheelbase", "wheelbase"), ("front_axle", "front_axle"), ("length", "length"), ("track_half", "track"), ("wheel_radius", "wheel_r")):
         body[key] = spec[name]
+    out = spec["bumpers"]["out"] if spec.get("bumpers") else 0  # bars that stand off at both ends make the car longer
+    body["length"] = spec["length"] + 2 * out
+    body["front_axle"] = spec["front_axle"] + out
+    body["tyre_width"] = spec.get("tyre_width", 1.0)
     body["panels"] = hinges
     body["gauges"] = list(gauges(sh))
     body["screen"] = list(screen(sh))

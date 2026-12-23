@@ -46,6 +46,8 @@ function rimSvg(id) {
   const arms = {
     twin: () => ring(5, straight, 1.9, -8) + ring(5, straight, 1.9, 8),
     star: () => ring(5, straight, 4.6),
+    eight: () => ring(8, straight, 2.6),
+    steel: () => '<circle r="15.500" fill="currentColor" stroke="none"/>' + ring(16, 'M0-10.500V-13.500', 1.7).replaceAll('<path', '<path class="gap"') + '<circle class="gap" r="6.500" stroke-width=".8"/>',
     aero: () => '<circle r="16" fill="currentColor" stroke="none"/>' + ring(10, 'M0-7V-14.500', 1.1).replaceAll('<path', '<path class="gap"'),
     multi: () => ring(15, straight, 1.2),
     turbine: () => ring(10, 'M0-3Q0-9 5.500-15', 2.4),

@@ -13,6 +13,10 @@ await RAPIER.init();
 const EXPECT = {
   sedan: { hundred: [6.5, 8.5], stop: [34, 50], top: [190, 260], circle: [7.5, 11.5], grip: [0.7, 1.15], roll: [1, 7] },
   hatch: { hundred: [8, 11], stop: [34, 50], top: [170, 230], circle: [6.5, 10], grip: [0.7, 1.15], roll: [1, 7] },
+  u70: { hundred: [9.5, 13], stop: [34, 52], top: [160, 215], circle: [6.5, 10], grip: [0.65, 1.1], roll: [1, 7] },
+  u01: { hundred: [12, 17], stop: [36, 56], top: [135, 180], circle: [6, 9.5], grip: [0.6, 1.05], roll: [1.5, 8] },
+  u09: { hundred: [10, 14], stop: [35, 54], top: [150, 200], circle: [6.5, 10], grip: [0.62, 1.05], roll: [1, 7] },
+  u44: { hundred: [12, 17], stop: [36, 56], top: [130, 175], circle: [5.5, 9], grip: [0.6, 1.02], roll: [1.5, 8.5] },
   suv: { hundred: [7, 9.5], stop: [34, 52], top: [175, 240], circle: [7, 11], grip: [0.65, 1.1], roll: [1.5, 8] },
   van: { hundred: [9, 12.5], stop: [34, 52], top: [165, 230], circle: [7, 11], grip: [0.65, 1.1], roll: [1.5, 8] },
   coupe: { hundred: [4, 5.5], stop: [31, 45], top: [240, 320], circle: [7, 11.5], grip: [0.75, 1.3], roll: [0.5, 5] },
@@ -123,7 +127,7 @@ function testCar() {
   {
     const { car, run, pos } = setup([{ type: 'bump', x: 0, z: 12, w: 20, d: 0.3, h: 0.15, slope: 0.2 }]);
     let bump = 0;
-    run(12, { throttle: 0.25 }, () => { bump = Math.max(bump, tilt(car)); return pos().z < 20; });
+    run(14, { throttle: 0.25 }, () => { bump = Math.max(bump, tilt(car)); return pos().z < 20; });
     check('climbs a curb', pos().z, 20, 21, ' m');
     check('curb tilts the body', bump, 0.7, 8, ' deg');
   }

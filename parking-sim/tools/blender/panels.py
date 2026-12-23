@@ -30,7 +30,7 @@ def door_marks(sp):
     """Where the doors begin and end along the car: [(s0, s1), ...] from front to back."""
     lines = sp["side_lines"]
     s0 = lines[0][0][0]
-    if len(lines[1]) == 2 and lines[1][0][0] == lines[1][1][0]:
+    if len(lines) > 1 and len(lines[1]) == 2 and lines[1][0][0] == lines[1][1][0]:
         b = lines[1][0][0]
         return [(s0, b), (b, lines[2][0][0])]
     return [(s0, lines[0][-1][0])]
@@ -74,9 +74,10 @@ def lid_half(sh):
     z0 = sp["rear_line"]
     if sp["lid"] == "boot":
         rg, tail = station(sh, "rear_glass")[0], station(sh, "trunk")
+        x0 = sp.get("lid_x", 0.60)
         top, k, e, g = tail[2] - 0.07, tail[4] / 0.92, sh.L - 0.23, tail[0] + 0.055
-        lid = [sh.back(0.60, z) for z, _ in path([(z0, 0), (top, 0)], 0.03)]
-        lid += [sh.aim(0.60 + 0.09 * i / 8, e, tail[2] - 0.065, (0, -math.cos(a), -math.sin(a))) for i, a in enumerate(math.radians(11 * k) for k in range(1, 9))]
+        lid = [sh.back(x0, z) for z, _ in path([(z0, 0), (top, 0)], 0.03)]
+        lid += [sh.aim(x0 + min(0.09, 0.69 * k - x0) * i / 8, e, tail[2] - 0.065, (0, -math.cos(a), -math.sin(a))) for i, a in enumerate(math.radians(11 * j) for j in range(1, 9))]
         return lid + [sh.top(x * k, s) for x, s in path([(0.695, e - 0.02), (0.70, g + 0.065), (0.66, g), (0.60, g - 0.010)])]
     rg = station(sh, "rear_glass")
     x1 = lamp_cut(sp)
@@ -93,7 +94,7 @@ def lid_half(sh):
 def lamp_cut(sp):
     """The lid runs through the rear lamps here."""
     if sp["lid"] == "boot":
-        return 0.60
+        return sp.get("lid_x", 0.60)
     (x0, _), (x1, _) = sp["tail"][0]
     return (x0 + x1) / 2 if sp["tail_style"] == "wide" else x0 - 0.035
 
@@ -143,10 +144,10 @@ def prism(sh, outline, sgn):
     return new_object("cutter", bm, ["cut"])
 
 
-def boolean(ob, cutter, operation, tolerant=False):
+def boolean(ob, cutter, operation, tolerant=False, careful=False):
     m = ob.modifiers.new("cut", "BOOLEAN")
     m.operation, m.solver, m.object, m.material_mode = operation, "EXACT", cutter, "TRANSFER"
-    m.use_hole_tolerant = tolerant
+    m.use_hole_tolerant, m.use_self = tolerant, careful
     dg = bpy.context.evaluated_depsgraph_get()
     me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
     ob.modifiers.clear()
@@ -260,7 +261,7 @@ def engine_bay(sh):
         x = -0.235 + k * 0.026
         block("cover_rib", x, x + 0.010, 0.28, 0.68, z + 0.005, "rim_dark", 0.002, z0=z - 0.01)
     mid = sh.Y(S(0.46))
-    word = lettering("word", "KORVA", 0.075, 0.0025, "chrome")
+    word = lettering("word", sp.get("brand", "KORVA"), 0.075, 0.0025, "chrome")
     word.data.transform(Matrix.Translation((0.05, mid, z + 0.002)))  # read from in front of the car
     word.data.transform(Matrix.Translation((0.05, mid, 0)) @ Matrix.Rotation(0, 4, "Z") @ Matrix.Translation((-0.05, -mid, 0)))
     sh.add(word)
@@ -412,9 +413,9 @@ def split(sh, exterior, upper):
     cutters.append(("boot", ribbon(lid, 0.15, 0.052)))
     for name, cutter in reversed(cutters):
         # exact cuts now and then trip over the many shut lines: the result tells
-        for tolerant in (False, True):
+        for tolerant, careful in ((False, False), (True, False), (False, True), (True, True)):
             whole = len(sh.body.data.polygons)
-            a, b = (boolean(sh.body, cutter, op, tolerant) for op in ("INTERSECT", "DIFFERENCE"))
+            a, b = (boolean(sh.body, cutter, op, tolerant, careful) for op in ("INTERSECT", "DIFFERENCE"))
             if len(a.polygons) > 400 and len(b.polygons) < whole + 300:
                 break
             print("RETRY", name, whole, len(a.polygons), len(b.polygons))
@@ -448,18 +449,18 @@ def split(sh, exterior, upper):
             return p - d * k
         return f
 
-    def door_edge(sgn, x):
+    def door_edge(sgn, x, drop=0.0):
         def f(p, mat):
             if mat in clear:
                 return None
             if p.z > belt + 0.02:
-                return p - Vector((sgn * 0.022, 0, 0))
+                return p - Vector((sgn * 0.022, 0, drop))
             return Vector((sgn * x, p.y, p.z))
         return f
 
     for name, ob in sheets.items():
         if name.startswith("door"):
-            rim(ob, door_edge(1 if name[-1] == "l" else -1, 0.846 * kx))
+            rim(ob, door_edge(1 if name[-1] == "l" else -1, 0.846 * kx, 0.005))
         elif name == "hood":
             rim(ob, lambda p, m: p - up * 0.022)
         else:
@@ -511,7 +512,7 @@ def split(sh, exterior, upper):
         name = ob.name.split(".")[0]
         me = ob.data
         rear = name in ("led", "stop", "blinker", "reverse", "cover") and me.vertices[0].co.y > sh.L / 2 - 0.6
-        side = name == "window_line"
+        side = name in ("window_line", "molding")
         if not rear and not side:
             c = sum((v.co for v in me.vertices), Vector()) / len(me.vertices)
             where = panel_at(c)

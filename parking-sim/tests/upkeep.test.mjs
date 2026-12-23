@@ -101,7 +101,7 @@ for (const spec of CARS) {
   const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
   const list = JSON.parse(json.nodes.find((n) => n.extras?.panels).extras.panels);
   const panels = new Panels(list);
-  const want = spec.id === 'coupe' ? 4 : 6;
+  const want = ['coupe', 'u44'].includes(spec.id) ? 4 : 6;
   check(`${spec.id}: ${want} parts open`, panels.names.length === want, panels.names.join(' '));
   const open = run([], spec);
   check(`${spec.id}: all the way in the open`, panels.items.every((p) => roomFor(p, spec, open.sim) === 1), panels.items.map((p) => roomFor(p, spec, open.sim).toFixed(1)).join(' '));

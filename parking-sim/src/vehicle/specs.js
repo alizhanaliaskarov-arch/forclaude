@@ -181,7 +181,123 @@ export const VAN = car({
   drag: 0.68,
 });
 
-export const CARS = [SEDAN, HATCH, SUV, VAN, COUPE]; // in the order of the garage
+// Four plain domestic cars of an invented make. Light, on narrow tyres, with modest engines.
+export const U70 = car({
+  id: 'u70',
+  tank: 43, // litres
+  range: 14, // kilometres with a full tank, scaled to a small town
+  flap: [3.9, 0.8], // fuel door on the right: metres behind the front bumper, height
+  name: 'Угра 70',
+  about: 'Простой городской седан: лёгкий, недорогой, с большим багажником.',
+  price: 0,
+  zeroToHundred: 10.2,
+  mass: 1090,
+  comHeight: 0.5,
+  comForward: 0.12,
+  wheelbase: 2.492,
+  trackHalf: 0.705,
+  wheelRadius: 0.298,
+  length: 4.35,
+  outline: [[2.197, 0.26], [2.16, 0.647], [2.126, 0.717], [2.074, 0.764], [2.035, 0.782], [1.923, 0.808], [1.76, 0.823], [1.311, 0.843], [-0.844, 0.852], [-1.663, 0.817], [-1.973, 0.782], [-2.052, 0.758], [-2.119, 0.714], [-2.142, 0.678], [-2.155, 0.632], [-2.171, 0.255]],
+  levels: [0.25, 0.35, 0.87, 0.98],
+  roof: { y: 1.12, z: -0.33, half: [0.52, 0.2, 0.75] },
+  glass: [0.92, 0.3, -0.97, -1.48],
+  drive: 'front',
+  suspension: { stiffness: 32 },
+  grip: { front: 0.96, rear: 1.01, handbrakeRear: 0.58 },
+  steer: { max: 36 * deg, lateralLimit: 9.8 },
+  engine: { redline: 6200, torque: torque(134), braking: 32, voice: 1.1 },
+  gearbox: { final: 3.75 },
+  drag: 0.42,
+});
+
+export const U01 = car({
+  id: 'u01',
+  tank: 39, // litres
+  range: 12, // kilometres with a full tank, scaled to a small town
+  flap: [3.56, 0.76], // fuel door on the right: metres behind the front bumper, height
+  name: 'Угра 01',
+  about: 'Классика с круглыми фарами и хромом. Задний привод и узкие шины: в поворотах её легко занести.',
+  price: 4000,
+  zeroToHundred: 12.8,
+  mass: 955,
+  comHeight: 0.46,
+  comForward: 0.04,
+  wheelbase: 2.424,
+  trackHalf: 0.672,
+  wheelRadius: 0.285,
+  length: 4.07,
+  outline: [[2.036, 0.721], [2.022, 0.754], [1.973, 0.804], [1.94, 0.817], [-1.905, 0.822], [-1.973, 0.804], [-2.022, 0.754], [-2.036, 0.721]],
+  levels: [0.25, 0.35, 0.8, 0.92],
+  roof: { y: 1.11, z: -0.28, half: [0.54, 0.19, 0.6] },
+  glass: [0.8, 0.36, -0.96, -1.24],
+  suspension: { stiffness: 30, compression: 1.8, relaxation: 2.7 },
+  grip: { front: 0.92, rear: 0.92, handbrakeRear: 0.55 },
+  steer: { max: 37 * deg, wheelTurns: 1.45, lateralLimit: 9.2 },
+  engine: { redline: 6000, torque: torque(93), braking: 28, voice: 0.95 },
+  gearbox: { final: 4.3 },
+  drag: 0.5,
+});
+
+export const U09 = car({
+  id: 'u09',
+  tank: 43, // litres
+  range: 14, // kilometres with a full tank, scaled to a small town
+  flap: [3.6, 0.74], // fuel door on the right: metres behind the front bumper, height
+  name: 'Угра 09',
+  about: 'Угловатый хэтчбек с длинным носом. Самая лёгкая машина в гараже, поэтому бодрая.',
+  price: 6000,
+  zeroToHundred: 10.8,
+  mass: 925,
+  comHeight: 0.49,
+  comForward: 0.14,
+  wheelbase: 2.46,
+  trackHalf: 0.69,
+  wheelRadius: 0.288,
+  length: 4.006,
+  outline: [[2.024, 0.26], [1.99, 0.714], [1.97, 0.769], [1.915, 0.799], [1.412, 0.83], [-0.008, 0.847], [-0.926, 0.845], [-1.837, 0.799], [-1.958, 0.773], [-1.976, 0.753], [-1.991, 0.682], [-2, 0.277]],
+  levels: [0.25, 0.35, 0.8, 0.92],
+  roof: { y: 1.07, z: -0.52, half: [0.52, 0.2, 0.74] },
+  glass: [0.86, 0.24, -1.42, -1.8],
+  drive: 'front',
+  suspension: { stiffness: 32 },
+  grip: { front: 0.94, rear: 0.99, handbrakeRear: 0.55 },
+  steer: { max: 36 * deg, wheelTurns: 1.35, lateralLimit: 9.6 },
+  engine: { redline: 6100, torque: torque(108), braking: 28, voice: 1.16 },
+  gearbox: { final: 3.8 },
+  drag: 0.43,
+});
+
+export const U44 = car({
+  id: 'u44',
+  tank: 42, // litres
+  range: 10, // kilometres with a full tank, scaled to a small town
+  flap: [3.255, 0.86], // fuel door on the right: metres behind the front bumper, height
+  name: 'Угра 4×4',
+  about: 'Маленький вездеход: самый короткий в гараже, полный привод, бордюры ему нипочём.',
+  price: 10000,
+  zeroToHundred: 12.7,
+  mass: 1210,
+  comHeight: 0.51,
+  comForward: 0.08,
+  wheelbase: 2.2,
+  trackHalf: 0.715,
+  wheelRadius: 0.343,
+  length: 3.74,
+  outline: [[1.9, 0.26], [1.871, 0.751], [1.857, 0.785], [1.808, 0.834], [1.775, 0.847], [-0.284, 0.859], [-1.775, 0.847], [-1.808, 0.834], [-1.857, 0.785], [-1.871, 0.751]],
+  levels: [0.38, 0.48, 0.93, 1.05],
+  roof: { y: 1.28, z: -0.5, half: [0.56, 0.22, 0.76] },
+  glass: [0.73, 0.3, -1.41, -1.64],
+  drive: 'all',
+  suspension: { rest: 0.35, travel: 0.21, stiffness: 27 },
+  grip: { front: 0.92, rear: 0.96, handbrakeRear: 0.58 },
+  steer: { max: 36 * deg, wheelTurns: 1.4, lateralLimit: 8.8 },
+  engine: { redline: 6000, torque: torque(126), braking: 40, voice: 0.88 },
+  gearbox: { final: 4.4 },
+  drag: 0.66,
+});
+
+export const CARS = [SEDAN, HATCH, U70, U01, U09, U44, SUV, VAN, COUPE]; // in the order of the garage
 export const carById = (id) => CARS.find((c) => c.id === id);
 export const modelOf = (spec) => `./models/${spec.id}.glb`;
 
@@ -207,7 +323,9 @@ export const PAINTS = [
 export const RIMS = [
   ['twin', 'Двойные спицы', 0],
   ['star', 'Пять лучей', 0],
+  ['steel', 'Штампованные', 0],
   ['aero', 'Обтекаемые', 2000],
+  ['eight', 'Восемь спиц', 2500],
   ['multi', 'Тонкие спицы', 3500],
   ['turbine', 'Турбина', 5000],
   ['mesh', 'Сетка', 7000],
@@ -230,6 +348,10 @@ export const RIM_COLORS = [
 const FIRST_LOOK = {
   sedan: { paint: 'cherry', rim: 'twin', rimColor: 'silver' },
   hatch: { paint: 'yellow', rim: 'star', rimColor: 'graphite' },
+  u70: { paint: 'silver', rim: 'star', rimColor: 'silver' },
+  u01: { paint: 'white', rim: 'steel', rimColor: 'silver' },
+  u09: { paint: 'cherry', rim: 'steel', rimColor: 'silver' },
+  u44: { paint: 'green', rim: 'steel', rimColor: 'white' },
   suv: { paint: 'green', rim: 'star', rimColor: 'silver' },
   coupe: { paint: 'orange', rim: 'twin', rimColor: 'black' },
   van: { paint: 'navy', rim: 'twin', rimColor: 'silver' },

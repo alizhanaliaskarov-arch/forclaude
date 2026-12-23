@@ -14,6 +14,7 @@ from mathutils.bvhtree import BVHTree
 
 MATS = {}
 UP = Vector((0, 0, 1))
+CYRILLIC = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"  # comes with nearly every Linux
 
 
 # ---------------------------------------------------------------- scene, objects, modifiers
@@ -150,10 +151,10 @@ def cylinder_x(name, cx, cy, cz, radius, x0, x1, mat, segments=72):
     return new_object(name, bm, [mat])
 
 
-def lathe(name, profile, mat, segments=64, turn=None, u_repeat=1.0, angle=45):
+def lathe(name, profile, mat, segments=64, turn=None, u_repeat=1.0, angle=45, outwards=False):
     """Spins (offset along the axis, radius) points around X (or around `turn` applied to X).
 
-    Writes uvs: u runs around, v along the profile."""
+    Writes uvs: u runs around, v along the profile. `outwards`: an open dish, seen from +X."""
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     rows = []
@@ -173,6 +174,8 @@ def lathe(name, profile, mat, segments=64, turn=None, u_repeat=1.0, angle=45):
                 loop[uv].uv = ((i + du) / segments * u_repeat, lens[jj] / lens[-1])
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if outwards and sum(f.normal.x * f.calc_area() for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
     ob = new_object(name, bm, [mat])
     if turn is not None:
         ob.data.transform(turn)
@@ -198,6 +201,8 @@ def lettering(name, body, size, extrude, mat):
     cu.body = body
     cu.size = size
     cu.extrude = extrude
+    if any("А" <= c <= "я" for c in body):  # Blender's own font has no Cyrillic
+        cu.font = bpy.data.fonts.load(CYRILLIC, check_existing=True)
     cu.resolution_u = 2
     cu.align_x = "CENTER"
     cu.align_y = "CENTER"
@@ -255,19 +260,21 @@ class Shell:
         s, zb, zs, zt, hw, hwt, cr, tag = st
         h = zs - zb
         g = zt - zs
-        edge = min(0.05, g * 0.3)
-        rail = 1 - (edge + min(0.055, g * 0.3)) / g  # height share where the painted roof rail starts
+        boxy = self.spec.get("boxy")
+        edge = min(0.038 if boxy else 0.05, g * 0.3)
+        a1, a2, a3, a4, a5, belt = (0.975, 0.992, 0.984, 1, 0.996, 0.972) if boxy else (0.965, 0.986, 0.953, 1, 0.984, 0.955)
+        rail = 1 - (edge + min(0.030 if boxy else 0.055, g * 0.3)) / g  # height share where the painted roof rail starts
         hood = tag in ("nose", "hood")
         half = [
             (0.0, zb),
             (hw * 0.88, zb),
-            (hw * 0.965, zb + 0.075),  # sill
-            (hw * 0.986, zb + h * 0.23),  # light catcher along the bottom of the doors
-            (hw * 0.953, zb + h * 0.45),  # hollow above it
-            (hw, zb + h * 0.75),  # character line, the widest point
-            (hw * 0.984, zb + h * 0.90),
-            (hw * 0.955, zs),  # belt
-            (hw * 0.955 + (hwt - hw * 0.955) * (rail - 0.03), zs + g * rail),
+            (hw * a1, zb + 0.075),  # sill
+            (hw * a2, zb + h * 0.23),  # light catcher along the bottom of the doors
+            (hw * a3, zb + h * 0.45),  # hollow above it
+            (hw * a4, zb + h * 0.75),  # character line, the widest point
+            (hw * a5, zb + h * 0.90),
+            (hw * belt, zs),  # belt
+            (hw * belt + (hwt - hw * belt) * (rail - 0.03), zs + g * rail),
             (hwt, zt - edge),
             (hwt * 0.67, zt + cr * 0.55),
             (hwt * 0.62, zt + cr * 0.96) if hood else (hwt * 0.36, zt + cr * 0.87),  # pressed line on the bonnet
@@ -309,7 +316,10 @@ class Shell:
         bm.edges.ensure_lookup_table()
         for j in range(1, len(rings) - 2):
             hood = st[j][7] == "hood"
-            for idx, val in ((2, 0.55), (3, 0.5), (5, 0.8), (7, 0.7), (9, 0.45), (10, 0.5 if hood else 0.0), (11, 0.85 if hood else 0.0)):
+            creases = ((2, 0.55), (3, 0.5), (5, 0.8), (7, 0.7), (9, 0.45), (10, 0.5 if hood else 0.0), (11, 0.85 if hood else 0.0))
+            if self.spec.get("boxy"):  # crisp folds instead of soft swellings
+                creases = ((2, 0.55), (5, 0.9), (7, 0.85), (9, 0.75 if hood else 0.6), (11, 0.6 if hood else 0.0))
+            for idx, val in creases:
                 for i in (idx, n - idx):
                     e = bm.edges.get((rings[j][i], rings[j + 1][i]))
                     if e:
@@ -334,6 +344,12 @@ class Shell:
         cut = lambda co, no: bmesh.ops.bisect_plane(
             bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=co, plane_no=no)
         cut((0, 0, z0), (0, 0, 1))
+        ends = self.spec.get("black_ends")  # plastic bumpers: (reach of the front one, its top, reach of the rear one, its top)
+        if ends:
+            for z in {ends[1], ends[3]}:
+                cut((0, 0, z), (0, 0, 1))
+            for s in (ends[0], self.L - ends[2]):
+                cut((0, self.Y(s), 0), (0, 1, 0))
         for a, b in bands:
             cut((0, self.Y(a), 0), (0, 1, 0))
             cut((0, self.Y(b), 0), (0, 1, 0))
@@ -345,6 +361,10 @@ class Shell:
                 f.material_index = paint  # the rounded edge up to the bumper is not the floor
             if f.material_index == paint and c.z < z0:
                 f.material_index = trim
+            if ends and f.material_index == paint:
+                s = c.y + self.L / 2
+                if (s < ends[0] and c.z < ends[1]) or (s > self.L - ends[2] and c.z < ends[3]):
+                    f.material_index = trim
             if f.material_index == glass and f.normal.z > 0.3:
                 s = c.y + self.L / 2
                 if any(a < s < b for a, b in bands):
@@ -390,14 +410,24 @@ class Shell:
 
     # ---- cuts
     def cut(self, cutter):
-        m = self.body.modifiers.new("cut", "BOOLEAN")
-        m.operation = "DIFFERENCE"
-        m.solver = "EXACT"
-        m.object = cutter
-        if hasattr(m, "material_mode"):
-            m.material_mode = "TRANSFER"
-        before = len(self.body.data.polygons)
-        apply_modifiers(self.body)
+        """Exact cuts now and then trip and leave next to nothing: then the cutter is nudged a little."""
+        whole = self.body.data.copy()
+        before = len(whole.polygons)
+        for nudge, careful in ((0, False), (0.00013, False), (0, True), (-0.00017, True)):
+            cutter.data.transform(Matrix.Translation((nudge, nudge * 0.7, nudge * 0.9)))
+            m = self.body.modifiers.new("cut", "BOOLEAN")
+            m.operation = "DIFFERENCE"
+            m.solver = "EXACT"
+            m.object = cutter
+            m.use_self = careful
+            if hasattr(m, "material_mode"):
+                m.material_mode = "TRANSFER"
+            apply_modifiers(self.body)
+            if len(self.body.data.polygons) > before * 0.8:
+                break
+            self.body.data = whole.copy()
+        else:
+            raise RuntimeError("cutter %s breaks the body" % cutter.name)
         if len(self.body.data.polygons) == before:
             print("WARNING: cutter", cutter.name, "removed nothing")
         bpy.data.objects.remove(cutter, do_unlink=True)
@@ -461,6 +491,13 @@ class Shell:
             bm.faces.new((outer[a][b], outer[c][d], inner[c][d], inner[a][b]))
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         self.cut(new_object("recess", bm, [mat]))
+
+    def round_recess(self, x, z, radius, depth, mat="trim", plane="front"):
+        """A round pocket for a lamp, cut straight into the front or the rear."""
+        d = 1 if plane == "front" else -1
+        p, _ = (self.front if plane == "front" else self.back)(x, z)
+        self.cut(lathe("pocket", [(-0.15, 0.0), (-0.15, radius), (depth, radius), (depth, 0.0)], mat, 48,  # no split edges: a cutter has to be closed
+                       Matrix.Translation(p) @ Matrix.Rotation(math.radians(-90 * d), 4, "Z"), angle=181))
 
     def wheel_arches(self, seg=72):
         sp = self.spec

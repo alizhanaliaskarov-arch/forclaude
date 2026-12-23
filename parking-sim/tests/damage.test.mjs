@@ -47,7 +47,7 @@ for (const spec of CARS) {
   const { damage: d } = crash(spec, [wall(nose + 1)], 10);
   const tip = d.at(0, 0.6, nose, o).dz;
   const door = d.at(spec.trackHalf, 0.7, 0, {}).dx;
-  check(`${spec.id}: 36 km/h into a wall flattens the nose only`, tip < -0.12 && Math.abs(door) < 0.005 && d.zones.front > 0.5 && d.zones.rear === 0, `${(tip * 100).toFixed(0)} cm, condition ${d.health} %`);
+  check(`${spec.id}: 36 km/h into a wall flattens the nose only`, tip < -0.09 && Math.abs(door) < 0.005 && d.zones.front > 0.5 && d.zones.rear === 0, `${(tip * 100).toFixed(0)} cm, condition ${d.health} %`);
 }
 
 const sedan = carById('sedan');

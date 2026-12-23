@@ -121,11 +121,11 @@ export class CarModel {
       if (right) hub.rotation.y = Math.PI; // turned around, so the tyre lettering stays readable
       const k = wheelRadius / MODEL_RADIUS;
       const spin = new THREE.Group();
-      hub.scale.set(1, k, k);
+      hub.scale.set(ud.tyre_width ?? 1, k, k); // narrow tyres on small cars
       spin.add(tyreSrc.clone());
       hub.add(spin);
       const cal = caliperSrc.clone();
-      cal.scale.set(right ? -1 : 1, k, k); // mirrored, so it stays behind the axle
+      cal.scale.set((right ? -1 : 1) * (ud.tyre_width ?? 1), k, k); // mirrored, so it stays behind the axle
       pivot.add(hub, cal);
       this.root.add(pivot);
       this.wheels.push({ pivot, spin, turn: right ? -1 : 1 });

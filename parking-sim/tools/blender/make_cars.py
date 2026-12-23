@@ -7,7 +7,7 @@ or only some of the files:  npm run model -- coupe wheels
 Everything comes from numbers (car_specs.py), so the models can be rebuilt or tweaked without
 any binary source files. The brand is invented.
 
-sedan, hatch, suv, coupe, van: the player's cars. The game looks their nodes up by name:
+sedan, hatch, suv, coupe, van, u70, u01, u09, u44: the player's cars. The game looks their nodes up by name:
     body            all fixed parts, several materials; custom properties hold its measures
     steering_wheel  turns around its column (custom property "axis")
 wheels: "tyre", "caliper" and one "rim_NAME" for every design, shared by all cars.

@@ -120,7 +120,29 @@ def aero():
     return parts
 
 
-RIMS = (twin, star, multi, mesh, turbine, aero)
+def eight():
+    """Eight straight arms, a common cast wheel."""
+    return centre() + [arm(i * TURN / 8, wide=1.25) for i in range(8)]
+
+
+def steel():
+    """Pressed steel: a ring of slots around a raised crown, a small bright cap."""
+    dish = [(0.093, 0.224), (0.070, 0.214), (0.052, 0.196), (0.050, 0.178), (0.064, 0.140), (0.072, 0.118), (0.070, 0.092), (0.058, 0.074), (0.058, 0.0)]
+    parts = [lathe("lip", LIP, "rim", 72), lathe("dish", dish, "rim", 72, angle=60, outwards=True)]
+    for i in range(16):
+        slot = beveled(box("slot", 0.0, 0.0016, -0.0095, 0.0095, -0.0155, 0.0155, "wheelwell"), 0.0007, 1)
+        slot.data.transform(Matrix.Rotation(i * TURN / 16, 4, "X") @ Matrix.Translation((0.0585, 0, 0.158)) @ Matrix.Rotation(-0.353, 4, "Y"))
+        parts.append(slot)
+    for i in range(4):
+        a = i * TURN / 4 + 0.4
+        nut = lathe("nut", [(0.066, 0.011), (0.081, 0.010), (0.083, 0.007), (0.083, 0.0)], "chrome", 6)
+        nut.data.transform(Matrix.Translation((0, math.sin(a) * 0.082, math.cos(a) * 0.082)))
+        parts.append(nut)
+    parts.append(lathe("cap", [(0.056, 0.056), (0.078, 0.053), (0.088, 0.038), (0.092, 0.0)], "chrome", 48, angle=70))
+    return parts
+
+
+RIMS = (twin, star, multi, mesh, turbine, aero, eight, steel)
 
 
 def caliper():
