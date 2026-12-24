@@ -436,8 +436,25 @@ export class TownBuildings {
         const at2 = (y) => [p[0] + dir[0] * c * cw, y, p[1] + dir[1] * c * cw];
         const open = face === 'front';
         const door = open && Math.abs(c - (cols - 1) / 2) < 2;
-        this.fronts.panel(at2(0), dir, cw, 4, n, open ? FRONT[door ? 3 : c % 3] : PLASTER, open ? 0xffffff : 0xcfd3d5);
-        this.fronts.panel(at2(4), dir, cw, H - 4, n, open && c % 5 ? GLASS[c % 4] : PLASTER, 0xe4e7e8);
+        if (open) {
+          this.fronts.panel(at2(0), dir, cw, 4, n, FRONT[door ? 3 : c % 3], 0xffffff);
+          this.fronts.panel(at2(4), dir, cw, H - 4, n, c % 5 ? GLASS[c % 4] : PLASTER, 0xe4e7e8);
+          continue;
+        }
+        // the other sides: a stone foot, metal cladding in bays, a strip of windows, gates for the lorries
+        const gate = face === 'back' && c % 9 === 4;
+        const bay = Math.floor(c / 3) % 2;
+        const tone = bay ? 0x7d878f : 0xd3d8da;
+        this.fronts.panel(at2(0), dir, cw, 1.1, n, gate ? GATE : BANK, gate ? 0x8d969c : 0x8f8a82);
+        this.fronts.panel(at2(1.1), dir, cw, 3.1, n, gate || bay ? GATE : PLASTER, gate ? 0x8d969c : tone);
+        this.fronts.panel(at2(4.2), dir, cw, 2.9, n, bay ? GATE : PLASTER, tone);
+        this.fronts.panel(at2(7.1), dir, cw, 1.4, n, GLASS[c % 4], 0xc8d2d8);
+        this.fronts.panel(at2(8.5), dir, cw, H - 8.5, n, PLASTER, tone);
+        const mid = [p[0] + dir[0] * (c + 0.5) * cw, p[1] + dir[1] * (c + 0.5) * cw];
+        const [bx, bz] = dir[0] ? [cw, 0.12] : [0.12, cw];
+        this.b.matte.box(0x173a5e, mid[0] + n[0] * 0.06, 4.1, mid[1] + n[1] * 0.06, bx, 0.22, bz);
+        if (gate) this.b.matte.box(0x3a4046, mid[0] + n[0] * 0.8, 4.3, mid[1] + n[1] * 0.8, dir[0] ? cw + 0.4 : 1.6, 0.2, dir[0] ? 1.6 : cw + 0.4);
+        if (c % 3 === 0) this.b.metal.box(0x59626a, at2(0)[0] + n[0] * 0.08, 0, at2(0)[2] + n[1] * 0.08, 0.16, H, 0.16);
       }
     });
     box('matte', 0x5b6166, 0, H - 0.05, 0, w, 0.08, d);

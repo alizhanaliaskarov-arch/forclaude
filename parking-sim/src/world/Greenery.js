@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { share } from './ambience.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { bladesTexture, foliageTexture, grassTexture, mulberry32, noiseTexture } from './textures.js';
+import { barkTextures, bladesTexture, foliageTexture, grassTextures, mulberry32, noiseTexture } from './textures.js';
 import { ASPHALT, KERB, LOT, ROAD, STREET, WALK, builtUp } from './layout.js';
-import { BLOCK, BOX, HALF, LAWN_Y, NODES, SITE, TOWN, TREES } from '../city/plan.js';
+import { BLOCK, BOX, HALF, LAWN_Y, NODES, POND, SITE, TOWN, TREES } from '../city/plan.js';
 import { GRASS_Y } from '../physics/PhysicsWorld.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -18,14 +18,25 @@ const PAVED = (() => {
     ...NODES.filter((n) => Math.abs(n.x) === 150 && (n.z === -180 || n.z === 161)).map((n) => [n.x - BOX, n.z - BOX, n.x + BOX, n.z + BOX]),
   ];
 })();
-const CLUMPS = 3; // balls of leaves per tree
+const CLUMPS = 5; // balls of leaves per tree
+/** Drier and lusher patches of the lawn; `at` = metres / 10. The blades of grass read the same. */
+const PATCHES = `
+float big = texture2D(patchMap, at * 0.043).r;
+float mid = texture2D(patchMap, at * 0.31 + 0.37).r;
+diffuseColor.rgb *= 0.74 + 0.34 * big + 0.22 * mid;
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.3, 1.08, 0.8), smoothstep(0.45, 0.9, mid * 0.6 + big * 0.5));`;
 
 /** Leaves are thin: their back is lit like the front. (three.js would flip the normal there.) */
 function litBothSides(material) {
   material.side = THREE.DoubleSide;
   material.onBeforeCompile = (sh) => {
     share(sh);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
+      // against the sun the leaves glow: light comes through them
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+          reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.0, 1.05, 0.45) * pow(max(0.0, dot(-geometryViewDir, directLight.direction)), 3.0) * 0.3;
+        #endif`);
   };
   return material;
 }
@@ -44,7 +55,7 @@ function crownGeometry(tufts, seed, low = 1.75) {
     const r = Math.sqrt(Math.max(0, 1 - y * y));
     const a = i * 2.39996;
     n.set(Math.cos(a) * r, y, Math.sin(a) * r);
-    const g = new THREE.PlaneGeometry(1.25, 1.25);
+    const g = new THREE.PlaneGeometry(1.3, 1.3);
     // tilted at random, otherwise tufts at the outline would be seen edge-on
     const tilt = n.clone().add(new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(2.2)).normalize();
     q.setFromUnitVectors(Z, tilt);
@@ -57,7 +68,7 @@ function crownGeometry(tufts, seed, low = 1.75) {
     for (let k = 0; k < p.count; k++) {
       v.fromBufferAttribute(p, k);
       // less light gets inside the crown and under it
-      const open = Math.min(1, 0.36 + 0.38 * v.length() + 0.22 * (v.y + 0.6));
+      const open = Math.min(1, 0.2 + 0.5 * v.length() + 0.24 * (v.y + 0.5));
       shade.fill(open, k * 3, k * 3 + 3);
       v.y += 0.25;
       v.normalize();
@@ -76,29 +87,29 @@ export class Greenery {
     this.group.name = 'greenery';
     this.solids = [];
     this.rnd = mulberry32(2024);
-    this.leaves = litBothSides(new THREE.MeshStandardMaterial({ map: foliageTexture(256), alphaTest: 0.5, vertexColors: true, roughness: 0.85 }));
+    this.leaves = litBothSides(new THREE.MeshStandardMaterial({ map: foliageTexture(quality.textureSize / 2), alphaTest: 0.5, vertexColors: true, roughness: 0.85 }));
 
     this.buildLawn(quality, anisotropy, planted.soil);
     this.fineTrees = quality.name === 'high' ? 45 : 18;
-    this.buildTrees(quality.trees, planted.trees, quality.townTrees ?? 1);
+    this.buildTrees(quality, planted.trees, quality.townTrees ?? 1);
     this.buildBushes([...planted.bushes, ...this.hedges()]);
     this.buildTufts(quality.tufts);
   }
 
   buildLawn(quality, anisotropy, soil) {
-    const mat = new THREE.MeshStandardMaterial({ map: grassTexture(quality.textureSize / 2, anisotropy), roughness: 1, color: 0xe2dcc4 });
+    const mat = new THREE.MeshStandardMaterial({ ...grassTextures(quality.textureSize, anisotropy), roughness: 1, color: 0xf2e8d2 });
+    mat.map.repeat.setScalar(2.5);
+    mat.normalMap.repeat.setScalar(2.5);
     // two scales of noise hide the repeating tile and add drier patches
-    const noise = noiseTexture(128, 91);
+    const noise = (this.patches = noiseTexture(128, 91));
     mat.onBeforeCompile = (sh) => {
       share(sh);
       sh.uniforms.patchMap = { value: noise };
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform sampler2D patchMap;')
         .replace('#include <map_fragment>', `#include <map_fragment>
-          float big = texture2D(patchMap, vMapUv * 0.043).r;
-          float mid = texture2D(patchMap, vMapUv * 0.31 + 0.37).r;
-          diffuseColor.rgb *= 0.74 + 0.34 * big + 0.22 * mid;
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.32, 1.1, 0.78), smoothstep(0.5, 0.9, mid * 0.6 + big * 0.5));`);
+          vec2 at = vMapUv * 0.4;
+          ${PATCHES}`);
     };
     // One 5 km quad under the asphalt looks fine from most angles, but depth is interpolated
     // so coarsely across it that the grass can win over the road. So the lawn is tiled, with
@@ -130,17 +141,18 @@ export class Greenery {
     this.ground = [mesh];
   }
 
-  buildTrees(count, planted, share) {
+  buildTrees(quality, planted, share) {
+    let count = quality.trees;
     const rnd = this.rnd;
-    const crowns = [crownGeometry(26, 5), crownGeometry(9, 6)]; // near, far
-    const parts = [new THREE.CylinderGeometry(0.1, 0.2, 1, 7)];
-    parts[0].translate(0, 0.5, 0);
-    for (let i = 0; i < 3; i++) {
-      const g = new THREE.CylinderGeometry(0.03, 0.07, 0.42, 5);
-      g.translate(0, 0.2, 0);
-      g.rotateZ(0.75);
-      g.rotateY(i * 2.1);
-      g.translate(0, 0.78 + i * 0.05, 0);
+    const crowns = [crownGeometry(19, 5), crownGeometry(7, 6)]; // near, far
+    const parts = [new THREE.LatheGeometry([[0.34, 0], [0.23, 0.05], [0.185, 0.2], [0.16, 0.6], [0.11, 1.05]].map(([r, y]) => new THREE.Vector2(r, y)), 9)];
+    for (let i = 0; i < parts[0].attributes.uv.count; i++) parts[0].attributes.uv.setXY(i, parts[0].attributes.uv.getX(i) * 2, parts[0].attributes.position.getY(i) * 2);
+    for (let i = 0; i < 4; i++) {
+      const g = new THREE.CylinderGeometry(0.03, 0.075, 0.5, 5);
+      g.translate(0, 0.24, 0);
+      g.rotateZ(0.7);
+      g.rotateY(i * 1.7);
+      g.translate(0, 0.72 + i * 0.05, 0);
       parts.push(g);
     }
     const trunk = mergeGeometries(parts);
@@ -172,7 +184,7 @@ export class Greenery {
 
     // a group per city block and one for the rest: what is out of sight is not drawn, and what is
     // far away gets lighter crowns
-    const bark = new THREE.MeshStandardMaterial({ color: 0x55493c, roughness: 0.95 });
+    const bark = new THREE.MeshStandardMaterial({ ...barkTextures(quality.textureSize / 4), roughness: 0.95 });
     this.groves = [];
     const town = TREES.filter((_, i) => (i * 0.618) % 1 < share).map((t) => ({ ...t, y: LAWN_Y - 0.02 }));
     const inside = (b) => (t) => t.x > b.x0 && t.x < b.x1 && t.z > b.z0 && t.z < b.z1;
@@ -199,21 +211,21 @@ export class Greenery {
       m.compose(p.set(t.x, y, t.z), q.setFromAxisAngle(UP, rnd() * 6.28), s.set(thick, t.h * 1.12, thick));
       trunks.setMatrixAt(i, m);
       this.solids.push({ type: 'pole', x: t.x, z: t.z, r: 0.17 * thick, h: t.h });
-      const hue = 0.2 + rnd() * 0.075;
-      const [sat, light] = [0.26 + rnd() * 0.14, (t.tall ? 0.24 : 0.3) + rnd() * 0.09];
+      const hue = 0.19 + rnd() * 0.07;
+      const [sat, light] = [0.16 + rnd() * 0.14, (t.tall ? 0.28 : 0.35) + rnd() * 0.1];
       const turn = rnd() * 6.28;
       for (let k = 0; k < CLUMPS; k++) {
         const cr = t.crown;
         q.setFromAxisAngle(UP, rnd() * 6.28);
         if (t.tall) {
-          const sc = cr * [1, 0.86, 0.55][k];
-          m.compose(p.set(t.x, y + t.h + cr * [0.6, 2.1, 3.7][k], t.z), q, s.set(sc, sc * 1.7, sc));
+          const sc = cr * [0.9, 1, 0.88, 0.68, 0.42][k];
+          m.compose(p.set(t.x, y + t.h + cr * [0.1, 1.15, 2.2, 3.2, 4.1][k], t.z), q, s.set(sc, sc * 1.35, sc));
         } else {
-          // a wide one below, two smaller ones leaning out to either side above it
-          const out = k ? cr * (0.34 + rnd() * 0.22) : 0;
-          const a = turn + k * 2.7;
-          const sc = cr * [0.95, 0.78, 0.66][k] * (0.92 + rnd() * 0.16);
-          m.compose(p.set(t.x + Math.cos(a) * out, y + t.h + cr * [0.35, 0.95, 1.2][k], t.z + Math.sin(a) * out), q, s.set(sc, sc * 0.86, sc));
+          // three boughs around the trunk at different heights, one ball in the middle, one on top
+          const out = cr * (k < 3 ? 0.52 + rnd() * 0.2 : k === 3 ? 0.1 : 0.16);
+          const a = turn + k * 2.1 + rnd() * 0.5;
+          const sc = cr * [0.66, 0.62, 0.58, 0.8, 0.6][k] * (0.9 + rnd() * 0.22);
+          m.compose(p.set(t.x + Math.cos(a) * out, y + t.h + cr * ([0.1, 0.42, 0.66, 0.6, 1.25][k] + rnd() * 0.12), t.z + Math.sin(a) * out), q, s.set(sc, sc * 0.84, sc));
         }
         crowns.setMatrixAt(i * CLUMPS + k, m);
         col.setHSL(hue + rnd() * 0.015, sat, light + rnd() * 0.05);
@@ -271,9 +283,9 @@ export class Greenery {
       const sx = b.size * (b.hedge ? 1 : 0.9 + rnd() * 0.3);
       m.compose(new THREE.Vector3(b.x, b.y + b.size * (b.hedge ? 0.42 : 0.3), b.z), q.setFromAxisAngle(UP, rnd() * 6.28), new THREE.Vector3(sx, b.size * 0.92, sx));
       mesh.setMatrixAt(i, m);
-      if (b.hedge) col.setHSL(0.27, 0.32, 0.2 + rnd() * 0.05);
+      if (b.hedge) col.setHSL(0.25, 0.24, 0.25 + rnd() * 0.05);
       else if (rnd() < 0.22) col.setHSL(0.09 + rnd() * 0.05, 0.5, 0.36); // a few shrubs with warm leaves
-      else col.setHSL(0.24 + rnd() * 0.07, 0.3 + rnd() * 0.15, 0.25 + rnd() * 0.1);
+      else col.setHSL(0.22 + rnd() * 0.06, 0.2 + rnd() * 0.14, 0.3 + rnd() * 0.1);
       mesh.setColorAt(i, col);
     });
     mesh.castShadow = mesh.receiveShadow = true;
@@ -318,7 +330,7 @@ export class Greenery {
       const w = 0.3 + rnd() * 0.35;
       m.compose(new THREE.Vector3(x, GRASS_Y - 0.01, z), q.setFromAxisAngle(UP, rnd() * 3), new THREE.Vector3(w, 0.14 + rnd() * 0.2, w));
       mesh.setMatrixAt(n, m);
-      col.setHSL(0.2 + rnd() * 0.07, 0.3 + rnd() * 0.15, 0.32 + rnd() * 0.12);
+      col.setHSL(0.17 + rnd() * 0.06, 0.2 + rnd() * 0.14, 0.34 + rnd() * 0.12);
       mesh.setColorAt(n, col);
       n++;
     }
@@ -326,5 +338,101 @@ export class Greenery {
     mesh.receiveShadow = true;
     mesh.name = 'grass-tufts';
     this.group.add(mesh);
+  }
+
+  /**
+   * Blades of grass on every lawn around the camera. There is one square full of tufts; each tuft shows up
+   * at the copy of its place that is nearest to the camera, and only where the map of the town says lawn.
+   * @param covers meshes that lie on the ground: no grass grows through them @param solids what stands on it
+   */
+  sow({ grass: { count, span, map } }, covers, solids) {
+    const area = { x0: -335, z0: -215, w: 680, d: 680 };
+    const c = document.createElement('canvas');
+    c.width = c.height = map;
+    const g = c.getContext('2d', { willReadFrequently: false });
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, map, map);
+    g.setTransform(map / area.w, 0, 0, map / area.d, (-area.x0 * map) / area.w, (-area.z0 * map) / area.d);
+    const triangles = (geo, color, grow) => {
+      const p = geo.attributes.position;
+      const n = geo.attributes.normal;
+      const idx = geo.index;
+      const total = idx ? idx.count : p.count;
+      g.lineWidth = grow;
+      for (let i = 0; i < total; i += 3) {
+        const [a, b, d] = idx ? [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)] : [i, i + 1, i + 2];
+        if (n.getY(a) < 0.7) continue;
+        const xs = [p.getX(a), p.getX(b), p.getX(d)];
+        const zs = [p.getZ(a), p.getZ(b), p.getZ(d)];
+        if (Math.max(...xs) < area.x0 || Math.min(...xs) > area.x0 + area.w || Math.max(...zs) < area.z0 || Math.min(...zs) > area.z0 + area.d) continue;
+        g.fillStyle = g.strokeStyle = color(p.getY(a));
+        g.beginPath();
+        g.moveTo(xs[0], zs[0]);
+        g.lineTo(xs[1], zs[1]);
+        g.lineTo(xs[2], zs[2]);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
+    };
+    // green: lawn, red: how high it lies
+    triangles(this.ground[0].geometry, (y) => `rgb(${Math.round(((y + 0.1) / 0.4) * 255)},255,0)`, 0.35);
+    for (const m of covers) if (['slabs', 'asphalt', 'kerbs'].includes(m.name)) triangles(m.geometry, () => '#000', 0.5);
+    g.fillStyle = '#000';
+    for (const s of solids) {
+      if (s.type !== 'box' || s.h < 0.3 || s.y < 0) continue;
+      g.save();
+      g.translate(s.x, s.z);
+      g.rotate(-(s.rot || 0));
+      g.fillRect(-s.w / 2 - 0.2, -s.d / 2 - 0.2, s.w + 0.4, s.d + 0.4);
+      g.restore();
+    }
+    g.beginPath();
+    g.ellipse(POND.x, POND.z, POND.a + 1, POND.b + 1, 0, 0, 7);
+    g.fill();
+    const land = new THREE.CanvasTexture(c);
+    land.generateMipmaps = false;
+    land.minFilter = THREE.LinearFilter;
+    land.flipY = false;
+
+    const { rnd } = this;
+    const tuft = mergeGeometries([0.3, 1.9].map((a) => new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(a)));
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.index = tuft.index;
+    for (const k of ['position', 'uv']) geo.setAttribute(k, tuft.attributes[k]);
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(tuft.attributes.position.count * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    const spots = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) spots.set([rnd() * span, rnd() * span, rnd() * 6.28, 0.75 + rnd() * 0.6], i * 4);
+    geo.setAttribute('aSpot', new THREE.InstancedBufferAttribute(spots, 4));
+    geo.instanceCount = count;
+    const mat = new THREE.MeshStandardMaterial({ map: bladesTexture(128), alphaTest: 0.4, roughness: 1, side: THREE.DoubleSide, color: 0xa09c70 });
+    mat.onBeforeCompile = (sh) => {
+      share(sh);
+      Object.assign(sh.uniforms, { land: { value: land }, landArea: { value: new THREE.Vector4(area.x0, area.z0, 1 / area.w, 1 / area.d) }, patchMap: { value: this.patches } });
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec4 aSpot;\nuniform sampler2D land;\nuniform vec4 landArea;\nuniform float uTime;\nvarying vec2 vField;')
+        .replace('#include <begin_vertex>', `
+          const float SPAN = ${span.toFixed(1)};
+          vec2 spot = mod(aSpot.xy - cameraPosition.xz + SPAN * 0.5, SPAN) - SPAN * 0.5 + cameraPosition.xz;
+          vec4 lawn = texture2D(land, (spot - landArea.xy) * landArea.zw);
+          float grown = aSpot.w * step(0.97, lawn.g) * smoothstep(0.5, 0.36, length(spot - cameraPosition.xz) / SPAN);
+          vec2 turn = vec2(cos(aSpot.z), sin(aSpot.z));
+          vec3 transformed = position * vec3(0.62, 0.15, 0.62) * grown;
+          transformed.xz = mat2(turn, -turn.y, turn.x) * transformed.xz;
+          transformed.xz += spot + position.y * grown * 0.022 * sin(uTime * 1.9 + spot.x * 0.6 + spot.y * 0.4);
+          transformed.y += lawn.r * 0.4 - 0.105;
+          vField = spot;`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D patchMap;\nvarying vec2 vField;')
+        .replace('#include <map_fragment>', `#include <map_fragment>\nvec2 at = vField * 0.1;\n${PATCHES}`)
+        .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
+    };
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false; // its place is decided in the shader
+    mesh.receiveShadow = true;
+    mesh.name = 'grass-blades';
+    this.group.add(mesh);
+    this.blades = mesh;
+    tuft.dispose();
   }
 }

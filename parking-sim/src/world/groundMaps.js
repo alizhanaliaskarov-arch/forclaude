@@ -111,22 +111,6 @@ export function wearMap(size, anisotropy) {
       }
       soft(0.5, 0.07, '10,10,12', (c) => { c.moveTo(s.x - 0.95, s.stopZ); c.lineTo(s.x + 0.95, s.stopZ); });
     }
-    // sealed cracks wander over the surface
-    for (let i = 0; i < 26; i++) {
-      let [x, z] = [(rnd() - 0.5) * 98, (rnd() - 0.5) * 70];
-      let a = rnd() * 6.28;
-      g.strokeStyle = 'rgba(8,8,10,0.6)';
-      g.lineWidth = 0.05;
-      g.beginPath();
-      g.moveTo(x, z);
-      for (let j = 0; j < 12 + rnd() * 16; j++) {
-        a += (rnd() - 0.5) * 1.1;
-        x += Math.cos(a) * 0.45;
-        z += Math.sin(a) * 0.45;
-        g.lineTo(x, z);
-      }
-      g.stroke();
-    }
     // soft shade and dirt along the kerbs and around the islands
     const edge = (draw) => {
       for (const [w, a] of [[1.5, 0.07], [0.9, 0.09], [0.4, 0.14]]) {
@@ -160,15 +144,6 @@ export function wearMap(size, anisotropy) {
       const z = lanes[i % 2] - 1.4 + rnd() * 0.6;
       g.fillStyle = `rgba(36,36,40,${0.12 + rnd() * 0.12})`;
       g.fillRect(x, z, w, 1.2 + rnd() * 1.4);
-    }
-    for (let i = 0; i < 14; i++) {
-      let [x, z] = [rnd() * TILE, (rnd() - 0.5) * 2 * half];
-      g.strokeStyle = 'rgba(8,8,10,0.6)';
-      g.lineWidth = 0.06;
-      g.beginPath();
-      g.moveTo(x, z);
-      for (let j = 0; j < 9; j++) g.lineTo((x += (rnd() - 0.4) * 0.9), (z += (rnd() - 0.5) * 0.9));
-      g.stroke();
     }
     for (const side of [-1, 1]) {
       for (const [w, a] of [[1.4, 0.08], [0.8, 0.1], [0.4, 0.15]]) {
@@ -253,6 +228,76 @@ export function wornPaintTexture(size, anisotropy) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = anisotropy;
+  return t;
+}
+
+/** What years do to asphalt, four kinds in a square: two cracks sealed with tar, a repaired patch, crazed asphalt. */
+export function decayAtlas(size, anisotropy) {
+  const c = makeCanvas(size);
+  const g = c.getContext('2d');
+  const rnd = mulberry32(1987);
+  const S = size / 2;
+  g.lineCap = g.lineJoin = 'round';
+  const crack = (x, y, a, length, width, style, fork = 0) => {
+    const pts = [[x, y]];
+    const step = S * 0.018;
+    let turn = 0;
+    for (let l = 0; l < length; l += step) {
+      turn = turn * 0.6 + (rnd() - 0.5) * 0.9;
+      const [px, py] = [pts[pts.length - 1][0] + Math.cos(a + turn) * step, pts[pts.length - 1][1] + Math.sin(a + turn) * step];
+      if (px < 0.05 * S || px > 0.95 * S || py < 0.05 * S || py > 0.95 * S) break;
+      pts.push([px, py]);
+      if (fork > 0 && rnd() < 0.05) crack(px, py, a + (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.6), length * 0.35, width * 0.8, style, fork - 1);
+    }
+    g.strokeStyle = style;
+    g.lineWidth = width;
+    g.beginPath();
+    pts.forEach(([px, py], i) => g[i ? 'lineTo' : 'moveTo'](px, py));
+    g.stroke();
+  };
+  const cell = (i, fn) => {
+    g.save();
+    g.translate((i % 2) * S, (i >> 1) * S);
+    fn();
+    g.restore();
+  };
+  cell(0, () => crack(0.07 * S, 0.5 * S, 0, S, S * 0.009, 'rgba(34,34,37,0.6)', 0));
+  cell(1, () => {
+    crack(0.2 * S, 0.08 * S, 1.1, S, S * 0.008, 'rgba(34,34,37,0.55)', 1);
+    crack(0.75 * S, 0.1 * S, 1.8, S * 0.6, S * 0.004, 'rgba(22,22,24,0.6)', 0);
+  });
+  cell(2, () => {
+    g.fillStyle = 'rgba(48,47,46,0.5)';
+    g.fillRect(0.08 * S, 0.2 * S, 0.84 * S, 0.6 * S);
+    for (let i = 0; i < 5000; i++) {
+      const v = 34 + rnd() * 60;
+      g.fillStyle = `rgba(${v + 2},${v + 1},${v},0.32)`;
+      g.fillRect((0.08 + rnd() * 0.84) * S, (0.2 + rnd() * 0.6) * S, S / 180, S / 180);
+    }
+    g.strokeStyle = 'rgba(26,26,28,0.65)';
+    g.lineWidth = S * 0.008;
+    g.strokeRect(0.08 * S, 0.2 * S, 0.84 * S, 0.6 * S);
+  });
+  cell(3, () => {
+    const at = Array.from({ length: 7 }, (_, y) => Array.from({ length: 7 }, (_, x) => [(0.14 + x * 0.12 + (rnd() - 0.5) * 0.08) * S, (0.14 + y * 0.12 + (rnd() - 0.5) * 0.08) * S]));
+    for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
+      if (Math.hypot(x - 3, y - 3) > 2.6 + rnd()) continue;
+      for (const [dx, dy] of [[1, 0], [0, 1]]) {
+        const to = at[y + dy]?.[x + dx];
+        if (!to || rnd() < 0.12) continue;
+        g.strokeStyle = 'rgba(24,24,26,0.55)';
+        g.lineWidth = S * (0.0025 + rnd() * 0.003);
+        g.beginPath();
+        g.moveTo(...at[y][x]);
+        g.lineTo((at[y][x][0] + to[0]) / 2 + (rnd() - 0.5) * S * 0.03, (at[y][x][1] + to[1]) / 2 + (rnd() - 0.5) * S * 0.03);
+        g.lineTo(...to);
+        g.stroke();
+      }
+    }
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = anisotropy;
   return t;
 }

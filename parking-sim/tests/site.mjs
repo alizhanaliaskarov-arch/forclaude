@@ -21,7 +21,7 @@ export async function loadSite() {
   await RAPIER.init();
   const { World } = await import('../src/world/World.js');
   const { carShapes } = await import('../src/world/ParkedCars.js');
-  const world = new World(new THREE.Scene(), { name: 'low', textureSize: 16, trees: 330, tufts: 1, parkedCars: 96 }, 1);
+  const world = new World(new THREE.Scene(), { name: 'low', textureSize: 16, trees: 330, tufts: 1, grass: { count: 1, span: 10, map: 16 }, parkedCars: 96 }, 1);
   const file = readFileSync(new URL('../public/models/parked.glb', import.meta.url));
   const gltf = await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '');
   return { RAPIER, solids: world.solids, shapes: carShapes(gltf.scene) };

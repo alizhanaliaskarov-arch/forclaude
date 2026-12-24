@@ -50,6 +50,7 @@ export function buildTownGround(paving) {
   const { solids } = paving;
 
   for (const { rect, x, z, alongX, wide = 1 } of townAsphalt()) {
+    paving.age(rect);
     paving.asphalt(rect, alongX ? (px, pz) => streetUV(px, (pz - z) * wide) : (px, pz) => streetUV(pz, (px - x) * wide));
   }
 

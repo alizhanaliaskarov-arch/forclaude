@@ -28,7 +28,7 @@ export class Progress {
     this.tuning = Object.fromEntries(CARS.map((c) => [c.id, stock()]));
     this.state = Object.fromEntries(CARS.map((c) => [c.id, { fuel: c.tank * 0.6, dirt: 0 }])); // litres, 0..1
     const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    this.settings = { sound: true, sensors: true, fps: false, manual: false, head: !calm, dice: true };
+    this.settings = { sound: true, sensors: true, fps: false, manual: false, head: !calm, dice: true, effects: true };
     this.sky = { ...FIRST_SKY }; // the hour and the weather
     try {
       const saved = JSON.parse(localStorage.getItem(KEY)) || {};

@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { BLOCKS } from './layout.js';
 import { DIR, inTown } from '../city/plan.js';
 import { share, shine } from './ambience.js';
-import { finish, fractalNoise, makeCanvas, mulberry32 } from './textures.js';
+import { canopyTexture, finish, fractalNoise, makeCanvas, mulberry32, woodTexture } from './textures.js';
 
 export const CELL = 3; // metres per facade cell, both ways
 const GRID = 4; // cells per side of the atlas
@@ -234,6 +234,7 @@ export class City {
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);
     this.hills();
+    this.woods(quality);
   }
 
   /** The same into other batches (of one city block). */
@@ -375,23 +376,58 @@ export class City {
     for (let i = 0; i < 22; i++) {
       const a = (i / 22) * Math.PI * 2 + rnd() * 0.2;
       const r = 1500 + rnd() * 600;
-      const g = new THREE.SphereGeometry(1, 26, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+      const g = new THREE.SphereGeometry(1, 34, 12, 0, Math.PI * 2, 0, Math.PI / 2);
       const p = g.attributes.position;
       const [f1, f2, f3] = [rnd() * 9, rnd() * 9, rnd() * 9];
       for (let k = 0; k < p.count; k++) {
         v.fromBufferAttribute(p, k);
         const bump = 1 + 0.16 * Math.sin(v.x * 5 + f1) * Math.cos(v.z * 4 + f2) + 0.07 * Math.sin(v.x * 13 + f3) * Math.sin(v.z * 11 + f1);
         p.setXYZ(k, v.x * bump, v.y * bump, v.z * bump);
+        g.attributes.uv.setXY(k, v.x * 1.6 + f1, v.z * 1.6 + f2);
       }
       g.scale(230 + rnd() * 280, 50 + rnd() * 100, 230 + rnd() * 280);
       g.computeVertexNormals();
       g.translate(Math.cos(a) * r, -8, Math.sin(a) * r);
       geos.push(g);
     }
-    const mesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ color: 0x4e6843, roughness: 1 }));
+    const mesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ map: canopyTexture(512), roughness: 1 }));
     mesh.name = 'hills';
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);
     geos.forEach((g) => g.dispose());
+  }
+
+  /** The edges of woods between the city and the hills: long strips with trees painted on them. */
+  woods(quality) {
+    const { rnd } = this;
+    const [pos, nor, uv] = [[], [], []];
+    const length = 128; // metres covered by one tile of the picture
+    for (const [r0, share] of [[545, 0.62], [720, 0.75], [980, 0.9]]) {
+      const n = Math.round((2 * Math.PI * r0) / 22);
+      let on = true;
+      let last = null;
+      for (let i = 0; i <= n; i++) {
+        if (rnd() < 0.14) on = rnd() < share;
+        const a = (i / n) * Math.PI * 2;
+        const r = r0 + 34 * Math.sin(a * 5 + r0) + 16 * Math.sin(a * 13 + r0);
+        const here = { x: Math.cos(a) * r, z: 125 + Math.sin(a) * r, h: 15 + 4 * Math.sin(a * 21 + r0), u: (a * r0) / length };
+        if (on && last) {
+          for (const [p, top] of [[last, 0], [here, 0], [here, 1], [last, 0], [here, 1], [last, 1]]) {
+            pos.push(p.x, top ? p.h : -0.5, p.z);
+            nor.push(-Math.cos(a) * 0.45, 0.89, -Math.sin(a) * 0.45);
+            uv.push(p.u, top);
+          }
+        }
+        last = here;
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: woodTexture(quality.textureSize * 2), alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide }));
+    mesh.name = 'woods';
+    mesh.matrixAutoUpdate = false;
+    this.group.add(mesh);
   }
 }

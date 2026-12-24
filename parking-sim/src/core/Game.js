@@ -1,6 +1,7 @@
 // Owns the renderer, scene, physics, car, camera and the main loop.
 import * as THREE from 'three';
 import { pickQuality, AdaptiveResolution, isMobile } from './Quality.js';
+import { Post } from './Post.js';
 import { SkyEnvironment } from '../world/SkyEnvironment.js';
 import { Lighting } from '../world/Lighting.js';
 import { World } from '../world/World.js';
@@ -145,7 +146,7 @@ export class Game {
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: this.quality.antialias,
+      antialias: false, // edges are smoothed in Post, which draws the scene into its own picture
       powerPreference: 'high-performance',
     });
     const r = this.renderer;
@@ -167,9 +168,11 @@ export class Game {
     this.scene.add(this.rain.group);
     this.mirror = new Mirror(this.quality, [...this.world.paving.meshes, ...this.world.greenery.ground, this.rain.group]);
     this.lot = this.world.lot;
+    this.post = new Post(this.quality);
+    this.post.effects = this.progress.settings.effects;
 
     this.adaptive = new AdaptiveResolution(r, this.quality.maxPixelRatio);
-    if (!this.quality.fixed) this.adaptive.onStruggle = () => (this.mirror.enabled = false);
+    if (!this.quality.fixed) this.adaptive.onStruggle = () => this.post.lighten() || (this.mirror.enabled = false);
     this.clock = new THREE.Clock();
     this.running = false;
     this._focus = new THREE.Vector3();
@@ -298,6 +301,7 @@ export class Game {
     const a = (this.air = atmosphere(sky));
     this.renderer.toneMappingExposure = a.exposure;
     this.sky.set(a);
+    this.post.set(a);
     this.lighting.set(this.sky.sunDirection, a);
     const night = a.time === 'day' ? 0 : a.time === 'sunset' ? 0.55 : 1;
     shared.uLamps.value = a.lamps;
@@ -861,6 +865,7 @@ export class Game {
     this.progress.set(key, on);
     if (key === 'sound') this.sound.setOn(on);
     if (key === 'head' || key === 'dice') this.applyCabin();
+    if (key === 'effects') this.post.effects = on;
     if (key === 'fps') document.body.classList.toggle('show-fps', on);
     if (key === 'manual') {
       this.applyGearbox();
@@ -1111,7 +1116,7 @@ export class Game {
     this.world.glare.material.uniforms.pixels.value = this.canvas.height / 2;
     this.mirror.update(this.renderer, this.scene, this.camera);
     this.car.model.mirrors.update(this.renderer, this.scene, this.car);
-    this.renderer.render(this.scene, this.camera);
+    this.post.render(this.renderer, this.scene, this.camera);
     this.hud.update(dt, this.car, this.input.lever, this.sensors, session);
     if (session && !this.paused) {
       const cam = this.cameraController;
@@ -1136,8 +1141,9 @@ export class Game {
     return {
       quality: this.quality.name,
       pixelRatio: this.renderer.getPixelRatio(),
-      drawCalls: i.render.calls,
-      triangles: i.render.triangles,
+      drawCalls: this.post.drawn?.calls,
+      triangles: this.post.drawn?.triangles,
+      effects: [this.post.effects, this.post.shading, this.post.glowing],
       geometries: i.memory.geometries,
       textures: i.memory.textures,
       colliders: this.physics.world.colliders.len(),

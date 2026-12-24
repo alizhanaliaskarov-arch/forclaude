@@ -5,6 +5,7 @@ import { Batch } from './geometry.js';
 import { City } from './City.js';
 import { Greenery } from './Greenery.js';
 import { ParkingLot } from './ParkingLot.js';
+import { LOT } from './layout.js';
 import { Paving } from './Paving.js';
 import { Props, propMaterials } from './Props.js';
 import { Shop, claddingTexture } from './Shop.js';
@@ -30,6 +31,7 @@ export class World {
 
     const paving = new Paving(quality, anisotropy);
     this.lot = new ParkingLot(paving, { matte });
+    paving.age([-LOT.width / 2, -LOT.depth / 2, LOT.width / 2, LOT.depth / 2], 170);
     buildRoads(paving);
     const props = new Props(near, anisotropy);
     const shop = (this.shop = new Shop(paving, near, props, anisotropy));
@@ -73,6 +75,7 @@ export class World {
     lightTheLamps();
 
     this.solids = [paving, this.lot, props, shop, city, town, greenery, this.wash].flatMap((p) => p.solids);
+    greenery.sow(quality, paving.meshes, this.solids);
     // invisible fence before the hills
     const E = 1200;
     for (const [x, z, w, d] of [[E, 0, 2, 2 * E], [-E, 0, 2, 2 * E], [0, E, 2 * E, 2], [0, -E, 2 * E, 2]]) {

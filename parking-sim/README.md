@@ -8,7 +8,8 @@ stage 6 (damage: dents, scuffs, broken lamps, a weaker engine, and a workshop),
 stage 7 (money and tuning), stage 8 (driving trials and races), stage 9 (night and weather),
 stage 10 (petrol, a car wash, doors, bonnet and boot that open), stage 11 (gears by hand),
 stage 12 (four plain domestic cars), stage 13 (60 tasks, a living view from the cabin),
-stage 14 (styling), stage 15 (fourteen cars) and stage 16 (duels, a knockout, a race against the clock, a cup).
+stage 14 (styling), stage 15 (fourteen cars) stage 16 (duels, a knockout, a race against the clock, a cup)
+and stage 17 (better graphics: soft shade, glow, a colour grade, new trees, blades of grass, woods and hills).
 
 ## Run
 
@@ -129,6 +130,7 @@ All textures are generated in code, so the project ships no image files. The car
 index.html, vite.config.js    page with the HUD markup; dev server and build settings
 src/main.js                   entry: WebGL check, starts the game
 src/core/Game.js              renderer, scene, loading, main loop
+src/core/Post.js              soft shade, glow and colour grade after the scene is drawn
 src/core/Care.js              petrol, washing and opening parts: joins rules, car, scenery and buttons
 src/core/Quality.js           device detection, quality presets, adaptive resolution
 src/controls/                 DriveInput (keys, wheel, pedals), CameraController (five cameras), HeadMotion (what the driver feels in the cabin)

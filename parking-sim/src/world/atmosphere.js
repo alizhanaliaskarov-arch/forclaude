@@ -21,7 +21,7 @@ export const WET_TIME = 1.08;
 
 // elevation and azimuth of the sun in degrees; at night it is the moon that casts the shadows
 const LIGHT = {
-  day: { elevation: 36, azimuth: 38, sun: 7.16, color: [1, 0.96, 0.9], exposure: 0.7, env: 1, hemi: 0.25, lamps: 0, windows: 0, stars: 0 },
+  day: { elevation: 36, azimuth: 38, sun: 7.16, color: [1, 0.96, 0.9], exposure: 0.76, env: 1, hemi: 0.25, lamps: 0, windows: 0, stars: 0 },
   sunset: { elevation: 7.5, azimuth: -62, sun: 4.6, color: [1, 0.6, 0.32], exposure: 0.95, env: 1.3, hemi: 0.75, lamps: 0.55, windows: 0.3, stars: 0 },
   night: { elevation: 40, azimuth: -28, sun: 0.62, color: [0.58, 0.72, 1], exposure: 1.35, env: 1.45, hemi: 1.05, lamps: 1, windows: 0.46, stars: 1 },
 };
@@ -57,7 +57,7 @@ export function atmosphere({ time, weather }) {
     weather,
     sun: light.sun * air.sun,
     hemi: light.hemi + (weather === 'clear' ? 0 : 0.35),
-    exposure: light.exposure * (time === 'day' && weather === 'rain' ? 1.12 : 1),
+    exposure: light.exposure * (time === 'day' && weather === 'rain' ? 1.2 : 1),
     // under heavy clouds the evening is as good as over
     windows: time === 'day' ? (murky ? 0.12 : 0) : time === 'sunset' && murky ? 0.4 : light.windows,
     lamps: time === 'sunset' && weather !== 'clear' ? 0.8 : light.lamps,

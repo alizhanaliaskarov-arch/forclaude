@@ -17,6 +17,7 @@ export function buildRoads(paving) {
   // asphalt: everything but the car park itself
   for (const r of ASPHALT.slice(1)) {
     const street = r[1] >= NORTH;
+    paving.age(r);
     paving.asphalt(r, street ? (x, z) => streetUV(x + 20, z - STREET.z) : (x, z) => roadUV(z - HD, x));
   }
 
