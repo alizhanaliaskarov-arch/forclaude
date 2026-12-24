@@ -226,7 +226,29 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 .scheme g[role]:focus-visible .part { stroke: #fff; }
 
 .steer,
+.horn,
 .pedals { display: none; }
+
+/* the hub of the wheel */
+.touch .horn {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  z-index: 1;
+  left: calc(68px + var(--safe-l));
+  bottom: calc(68px + var(--safe-b));
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #f2f0e8;
+  pointer-events: auto;
+  touch-action: none;
+}
+.horn svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.horn.pressed { background: #ffc928; color: #16191e; }
 
 .touch .steer {
   display: block;
@@ -307,6 +329,7 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
   .chip { padding: 8px 10px; font-size: 12px; }
   .hint { font-size: 12px; }
   .touch .steer { width: 138px; height: 138px; }
+  .touch .horn { left: calc(59px + var(--safe-l)); bottom: calc(59px + var(--safe-b)); }
   .touch .pedal, .touch .lever, .touch .hand { width: 74px; }
   .touch .dash { bottom: calc(196px + var(--safe-b)); }
 }

@@ -1,6 +1,7 @@
 // The car as a rigid body on four sprung wheels. Local axes: +x left, +y up, +z forward;
 // the origin is on the ground in the middle of the car, the same as in the 3D model.
 import { Drivetrain } from './Drivetrain.js';
+import { Tyres } from './Tyres.js';
 
 const G = 9.81;
 const CRAWL = 5; // m/s with an empty tank
@@ -75,6 +76,7 @@ export class VehiclePhysics {
     });
 
     this.drivetrain = new Drivetrain(spec);
+    this.tyres = new Tyres(spec);
     this.spin = [0, 0, 0, 0];
     this.time = 0;
     this.power = 1; // less than 1 with a damaged engine
@@ -116,6 +118,7 @@ export class VehiclePhysics {
     this.braking = false;
     this.stopTime = 0;
     this.drivetrain.reset();
+    this.tyres.reset();
     this.impact = this.before = null;
     this.prev = this.curr = this.snapshot();
   }
@@ -163,7 +166,8 @@ export class VehiclePhysics {
     }
     if (this.dry) throttle *= abs < CRAWL ? 0.45 : 0;
     this.braking = brake > 0.02;
-    this.load = this.braking ? 0 : throttle;
+    const burnout = !this.dry && this.tyres.wantsBurnout(throttle, brake, this.speed, this.drivetrain.gear);
+    this.load = this.braking && !burnout ? 0 : throttle;
 
     // steering: the rack moves at a finite speed, and less lock is offered at speed
     const lock = Math.min(spec.steer.max, Math.atan((spec.wheelbase * spec.steer.lateralLimit * this.grip) / Math.max(1, abs * abs)) + 0.03);
@@ -178,8 +182,10 @@ export class VehiclePhysics {
     c.setWheelSteering(1, ack(-spec.trackHalf));
 
     // engine
+    const { rpm } = this.drivetrain;
     const force = this.drivetrain.update(dt, this.braking ? 0 : throttle, this.speed, this.reverse) * this.power;
-    const driven = { rear: [2, 3], front: [0, 1], all: [0, 1, 2, 3] }[spec.drive];
+    if (burnout) this.drivetrain.rpm = rpm + (spec.engine.redline * (0.35 + 0.45 * throttle) - rpm) * Math.min(1, dt * 5);
+    const { driven } = this.tyres;
     for (let i = 0; i < 4; i++) {
       const pulling = driven.includes(i) && !(input.handbrake && i > 1);
       c.setWheelEngineForce(i, pulling ? force / driven.length : 0);
@@ -212,16 +218,19 @@ export class VehiclePhysics {
     // flat. Add the missing overturning moment (mass x lateral acceleration x height).
     const lateral = grounded ? clamp(body.angvel().y * this.speed, -G * 1.1, G * 1.1) : 0;
     this.lateral += (lateral - this.lateral) * Math.min(1, dt * 10);
-    const roll = spec.mass * this.lateral * spec.comHeight * dt;
+    // once the inner wheels lift, a real driver would let go: no more push, and the car falls back
+    const down = [0, 1, 2, 3].filter((i) => c.wheelIsInContact(i)).length;
+    const roll = down < 4 ? 0 : spec.mass * this.lateral * spec.comHeight * dt;
     body.applyTorqueImpulse({ x: fwd.x * roll, y: fwd.y * roll, z: fwd.z * roll }, true);
 
     if (spec.slides && grounded && this.speed > 3) this.holdSlide(dt, v.x * fwd.z - v.z * fwd.x);
 
     c.updateVehicle(dt, this.physics.R.QueryFilterFlags.EXCLUDE_DYNAMIC); // wheels do not climb cones
+    this.tyres.update(dt, this, fwd, { force, brake, handbrake: input.handbrake, gas: throttle });
 
     for (let i = 0; i < 4; i++) {
       const locked = input.handbrake && i > 1;
-      if (!locked) this.spin[i] += (this.speed / spec.wheelRadius) * dt;
+      if (!locked) this.spin[i] += ((this.speed + this.tyres.over[i]) / spec.wheelRadius) * dt;
     }
     this.time += dt;
     this.before = { v: { ...body.linvel() }, w: { ...body.angvel() } };

@@ -14,6 +14,7 @@ import { carById, lookOf, modelOf } from '../vehicle/specs.js';
 import { DriveInput } from '../controls/DriveInput.js';
 import { CameraController, VIEWS } from '../controls/CameraController.js';
 import { Debris } from '../vehicle/Debris.js';
+import { TyreTrails } from '../vehicle/TyreTrails.js';
 import { dentDepth } from '../vehicle/Damage.js';
 import { Sensors, RANGE } from '../vehicle/Sensors.js';
 import { LEVELS, START, randomLevel, sceneryOf, targetOf } from '../game/levels.js';
@@ -172,7 +173,7 @@ export class Game {
     this.post.effects = this.progress.settings.effects;
 
     this.adaptive = new AdaptiveResolution(r, this.quality.maxPixelRatio);
-    if (!this.quality.fixed) this.adaptive.onStruggle = () => this.post.lighten() || (this.mirror.enabled = false);
+    if (!this.quality.fixed) this.adaptive.onStruggle = () => this.post.lighten() || this.trails.lighten() || (this.mirror.enabled = false);
     this.clock = new THREE.Clock();
     this.running = false;
     this._focus = new THREE.Vector3();
@@ -214,6 +215,7 @@ export class Game {
     this.obstacles = new Obstacles(this.physics);
     this.marker = new Marker();
     this.debris = new Debris();
+    this.trails = new TyreTrails(this.quality.trails, onGrass);
     this.city = new CityDrive(this.physics, others.scene, this.parked.shapes, this.quality);
     this.course = new Course(this.physics);
     this.rivals = new Rivals(this.physics);
@@ -227,7 +229,7 @@ export class Game {
     this.applySky();
     model.root.visible = true;
     this.marker.setCar(spec);
-    this.scene.add(model.root, this.marker.group, this.debris.group);
+    this.scene.add(model.root, this.marker.group, this.debris.group, this.trails.group);
     this.sensors = new Sensors(this.car);
     this.cameraController = new CameraController(this.camera, this.canvas, this.car, isMobile ? 'high' : 'chase');
     this.applyCabin();
@@ -256,6 +258,7 @@ export class Game {
     this.care.reset();
     this.debris.clear();
     this.settle();
+    this.trails.clear();
     this.cameraController.snap();
   }
 
@@ -314,6 +317,7 @@ export class Game {
     this.world.wash.setNight(Math.max(night, a.dark ? 0.3 : 0));
     this.world.shop.setNight(Math.max(night, a.dark ? 0.3 : 0));
     this.rain.set(a);
+    this.trails.setAir(a);
     const sight = a.weather === 'fog' ? 95 : 260;
     this.city.cars.setLights(a.dark, a.time === 'day' ? 0.3 : a.time === 'sunset' ? 0.6 : 1, sight);
     this.car.sim.grip = a.grip;
@@ -874,6 +878,13 @@ export class Game {
     else if (no !== 'end') this.hud.toast(no === 'fast' ? 'Слишком быстро для этой передачи, сначала притормозите' : 'Сначала остановитесь');
   }
 
+  /** The horn: whoever is just ahead gets a move on, and some answer. */
+  blow(on) {
+    if (on && !this.blowing) this.city.traffic.heard();
+    this.blowing = on;
+    this.sound.horn(on, this.car.spec.id, this.car.model.interior);
+  }
+
   nextCamera() {
     if (this.level?.view) this.hud.toast('В этом задании работает только вид из салона');
     else this.hud.toast('Камера: ' + this.cameraController.next().label);
@@ -1045,6 +1056,7 @@ export class Game {
         (h) => {
           sim.afterStep();
           this.car.feel(h, this.roughness());
+          this.trails.step(h, [sim, ...this.rivals.cars.map((c) => c.sim)]);
           if (!this.paused) this.judge(h);
         },
       );
@@ -1058,6 +1070,8 @@ export class Game {
       else if (this.progress.settings.sensors && Math.abs(sim.speed) < 4 && session?.state !== 'crash') this.sound.sensor(this.sensors.nearest, RANGE);
     }
     this.debris.update(this.paused ? 0 : dt, this.car.bonnet(this._focus), this.mode === 'free' || this.mode === 'race' ? this.car.damage.smoke : 0, this.canvas.height);
+    this.blow(!this.paused && this.mode !== 'menu' && this.input.horn);
+    this.trails.update(this.paused ? 0 : dt, this.car.model.interior);
     this.sound.update(this.paused ? null : this.car, this.cameraController.view.id === 'cockpit', this.air.rain);
     if (session) this.marker.update(dt, session);
     this.cameraController.alpha = this.alpha ?? 1;

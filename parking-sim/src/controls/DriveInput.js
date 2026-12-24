@@ -2,7 +2,7 @@
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
-  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hand',
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hand', KeyH: 'horn',
 };
 const WHEEL_LOCK = 130; // degrees the on-screen wheel turns each way
 
@@ -18,6 +18,7 @@ export class DriveInput {
     this.held = new Set();
     this.touch = touch; // true while the on-screen controls are in charge
     this.pedals = { gas: 0, brake: 0, hand: false };
+    this.button = false; // the horn in the middle of the on-screen wheel
     this.wheel = 0; // -1..1, + = left
     this.lever = false; // on-screen selector: true = reverse
     this.throttle = 0;
@@ -51,10 +52,17 @@ export class DriveInput {
     this.bindPedal('pedGas', (v) => (this.pedals.gas = v));
     this.bindPedal('pedBrake', (v) => (this.pedals.brake = v));
     this.bindPedal('btnHand', (v) => (this.pedals.hand = v > 0));
+    this.bindPedal('btnHorn', (v) => (this.button = v > 0));
     this.bindWheel(document.getElementById('steer'));
   }
 
+  /** Is somebody leaning on the horn? */
+  get horn() {
+    return this.button || this.held.has('horn');
+  }
+
   releaseAll() {
+    this.button = false;
     this.held.clear();
     this.pedals = { gas: 0, brake: 0, hand: false };
     document.querySelectorAll('.pressed').forEach((el) => el.classList.remove('pressed'));

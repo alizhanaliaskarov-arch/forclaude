@@ -11,7 +11,8 @@ stage 12 (four plain domestic cars), stage 13 (60 tasks, a living view from the 
 stage 14 (styling), stage 15 (fourteen cars), stage 16 (duels, a knockout, a race against the clock, a cup),
 stage 17 (better graphics: soft shade, glow, a colour grade, new trees, blades of grass, woods and hills)
 stage 18 (finer car bodies, lamps and paint; free tuning), stage 19 (free styling, rims and tints)
-and stage 20 (new cabins with their own materials, a centre screen with the map, a rear camera).
+stage 20 (new cabins with their own materials, a centre screen with the map, a rear camera)
+and stage 21 (skid marks, tyre smoke, a horn).
 
 ## Run
 
@@ -46,6 +47,8 @@ Add `?q=low` or `?q=high` to the address to force a quality preset. By default p
 | Pause | Esc | the pause button |
 | City: back on the wheels, back to the start | R, T | «На колёса», «На старт» |
 | Headlights | L | the lamp button |
+| Horn | H | the middle of the wheel |
+| Burnout | gas and brake together, standing | the same |
 | City: doors, bonnet, boot | O, or click the part of the car | the door button, or tap the car |
 | City: fill up, wash | F | the button on the sheet |
 | City map | M | tap the small map |
@@ -175,6 +178,7 @@ tests/race.test.mjs           every contest is driven with several cars; rules, 
 tests/styling.test.mjs        spoilers fit the bodywork, lowered cars drive, the garage keeps the styling
 tests/tuning.test.mjs         each step of tuning is felt, the garage's figures are true, no car tips over
 tests/upkeep.test.mjs         petrol, dirt, the wash, saves, and doors beside a wall
+tests/tyres.test.mjs          which wheels slide when (marks and smoke), burnout, the horn in the traffic
 tests/cabin.test.mjs          the driver's head and the dice under the mirror: right direction, never outside the cabin
 tests/gears.test.mjs          gears by hand on every car: as quick as the automatic, refusals, neutral, engine braking
 tests/damage.test.mjs         crashes: where the dents are, how bad, what gets worse, repairs

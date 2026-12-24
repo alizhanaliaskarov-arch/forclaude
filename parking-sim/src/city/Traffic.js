@@ -251,6 +251,10 @@ export class Traffic {
     const lane = car.path.kind === 'lane' ? car.path : null;
     const turn = lane ? car.way : car.path;
     let want = car.path.speed * car.temper;
+    if (car.hurry > 0) {
+      car.hurry -= dt;
+      want *= 1.3;
+    }
     if (lane) {
       // slow down in time for the turn
       const d = Math.max(0, lane.length - car.s - 1);
@@ -311,6 +315,21 @@ export class Traffic {
     car.left = signal === 'left' ? 1 : 0;
     car.right = signal === 'right' ? 1 : 0;
     this.bodies?.drive(car, dt);
+  }
+
+  /** The player blows the horn: those close ahead hurry for a while, now and then somebody blows back. */
+  heard() {
+    const { player } = this;
+    if (!player) return;
+    const [fx, fz] = [Math.sin(player.yaw), Math.cos(player.yaw)];
+    for (const car of this.cars) {
+      const [dx, dz] = [car.x - player.x, car.z - player.z];
+      const ahead = dx * fx + dz * fz;
+      if (Math.hypot(dx, dz) > 28 || ahead < 0 || Math.abs(dx * fz - dz * fx) > 6) continue;
+      const again = car.hurry > 0;
+      car.hurry = 6;
+      if (!again && Math.random() < 0.35) this.events.push({ type: 'honk', car });
+    }
   }
 
   byPlayer(car) {

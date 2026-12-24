@@ -1,6 +1,12 @@
 // All sounds are made on the spot with Web Audio: engine, tyres, parking sensors, crash, signals.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+// two notes of every horn, in hertz: thin ones in small and old cars, deep ones in big cars
+const HORNS = {
+  other: [415, 523], sedan: [400, 503], hatch: [440, 554], u70: [430, 512], u01: [466, 470], u09: [494, 499], u44: [452, 458], u24: [349, 440],
+  van: [370, 466], suv: [349, 440], pickup: [311, 392], frame: [294, 370], exec: [330, 415], coupe: [392, 494], super: [440, 587],
+};
+
 export class Sound {
   constructor(on) {
     this.on = on;
@@ -83,6 +89,23 @@ export class Sound {
     this.rain = hiss('highpass', 1700, 0.3);
     this.patter = hiss('bandpass', 620, 0.7); // on the roof
     this.squeal = hiss('bandpass', 1500, 9);
+    // the horn: two reeds a third apart, sharp as sawtooth and squeezed through a small trumpet
+    this.hornTone = c.createBiquadFilter();
+    this.hornTone.type = 'peaking';
+    this.hornTone.frequency.value = 1500;
+    this.hornTone.gain.value = 9;
+    this.hornCut = c.createBiquadFilter();
+    this.hornCut.type = 'lowpass';
+    this.hornGain = c.createGain();
+    this.hornGain.gain.value = 0;
+    this.reeds = [0, 1].map(() => {
+      const o = c.createOscillator();
+      o.type = 'sawtooth';
+      o.connect(this.hornTone);
+      o.start();
+      return o;
+    });
+    this.hornTone.connect(this.hornCut).connect(this.hornGain).connect(this.out);
     this.flow = hiss('bandpass', 380, 2.5); // petrol in the hose
     this.spray = hiss('highpass', 900, 0.4); // car wash
   }
@@ -108,7 +131,19 @@ export class Sound {
     const v = Math.abs(sim.speed);
     to(this.road.g.gain, clamp(v / 40, 0, 1) * 0.35);
     to(this.road.f.frequency, 260 + v * (26 + 60 * rain)); // tyres hiss on a wet road
-    to(this.squeal.g.gain, clamp(((sim.slip || 0) - 1.2) / 5, 0, 1) * 0.5);
+    to(this.squeal.g.gain, Math.max(clamp(((sim.slip || 0) - 1.2) / 5, 0, 1), sim.tyres.most > 0.3 ? sim.tyres.most * 0.8 : 0) * 0.5 * (1 - rain * 0.7));
+  }
+
+  /** The player's horn, for as long as it is held. @param id of the car @param inside heard from the cabin */
+  horn(on, id, inside) {
+    if (!this.ctx || !this.on || on === !!this.blowing) return;
+    this.blowing = on;
+    const t = this.ctx.currentTime;
+    const [low, high] = HORNS[id] || HORNS.other;
+    // the reeds need a moment to come up to pitch
+    [low, high].forEach((f, i) => on && (this.reeds[i].frequency.setValueAtTime(f * 0.94, t), this.reeds[i].frequency.setTargetAtTime(f, t, 0.02)));
+    this.hornCut.frequency.setValueAtTime(inside ? 1900 : 4200, t);
+    this.hornGain.gain.setTargetAtTime(on ? (inside ? 0.11 : 0.15) : 0, t, on ? 0.008 : 0.025);
   }
 
   /** Machines around the car. @param flow petrol, 0..1 @param spray water and brushes, 0..1 */
