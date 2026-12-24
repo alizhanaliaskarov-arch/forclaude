@@ -1,7 +1,9 @@
 // The car you see: loads the Blender-built glTF, swaps in tuned materials, places four
 // wheels and drives the moving parts (wheels, steering wheel, lamps). No physics here.
 import * as THREE from 'three';
-import { GaugeCluster, centreScreenTexture } from './Instruments.js';
+import { Instruments } from './Instruments.js';
+import { RearCamera } from './RearCamera.js';
+import { cabinOf } from './cabins.js';
 import { Headlights } from './Headlights.js';
 import { Mirrors } from './Mirrors.js';
 import { Wipers } from './Wipers.js';
@@ -15,8 +17,8 @@ import { carMaterials, contactShadowTexture, dress, projectUV } from './material
 
 const PLATE_TEXT = 'P 707 RK';
 const MODEL_RADIUS = 0.335; // the wheels are modelled for this size
+const WHITE = new THREE.Color(1, 1, 1);
 let wheels = null; // the same for all cars, loaded once
-let screen = null; // picture on the centre screen, too
 
 export class CarModel {
   /** @param look from lookOf() in specs.js */
@@ -32,9 +34,9 @@ export class CarModel {
   constructor(id, scene, wheelSet, look, detail) {
     this.root = new THREE.Group();
     this.root.name = 'car';
-    this.gauges = new GaugeCluster();
-    screen ??= centreScreenTexture();
-    this.materials = carMaterials(look.paint, { plate: PLATE_TEXT, detail, gauges: this.gauges.texture, screen });
+    this.cabin = cabinOf(id);
+    this.instruments = new Instruments(this.cabin);
+    this.materials = carMaterials(look.paint, { plate: PLATE_TEXT, detail, id, shows: this.instruments.textures });
     const M = this.materials;
     wearable(M);
 
@@ -44,6 +46,7 @@ export class CarModel {
     this.wheelSet = wheelSet;
     // the rims have their own metal: its colour is the player's choice, the trim inside the car stays
     this.rimMaterials = { ...M, rim: M.rim.clone(), trim: M.trim };
+    M.rim.roughness = 0.38; // brushed, or it would blind the driver
     const steering = scene.getObjectByName('steering_wheel');
     const ud = body.userData;
     this.panels = new Panels(JSON.parse(ud.panels));
@@ -81,7 +84,7 @@ export class CarModel {
           projectUV(m.geometry, (x, y) => [(x - min.x) / (max.x - min.x), (y - min.y) / (max.y - min.y)]);
         }
         m.userData.surface = name;
-        dress(m, name, M, ud);
+        dress(m, name, M, { ...ud, decor: this.cabin.decor });
       });
     };
     swap(body);
@@ -104,6 +107,7 @@ export class CarModel {
     this.headlights = new Headlights(this.root, part('headlight').geometry, part('taillight').geometry, detail === 'high' ? 1024 : 0);
     this.lit = false;
     this.mirrors = new Mirrors(mirrorFaces, ud, detail === 'low' ? 2 : 1);
+    this.rearCamera = new RearCamera(part('screen'), ud, this.dims);
     this.mirrors.eachMaterial((m) => coat(m, 'live', coating));
 
     this.stickers = new Stickers(id, this.dims, M, detail);
@@ -148,7 +152,7 @@ export class CarModel {
 
     // from the driver's seat you see the back of the body panels: a grey lining, shown on demand
     // (a little light of its own stands in for what bounces around the cabin)
-    const lining = new THREE.MeshStandardMaterial({ color: 0x83878d, roughness: 1, emissive: 0x24272b, side: THREE.BackSide });
+    const lining = new THREE.MeshStandardMaterial({ color: this.cabin.roof, roughness: 1, emissive: new THREE.Color(this.cabin.roof).multiplyScalar(0.1), envMapIntensity: 0.8, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
     coat(lining, 'lining', coating);
     this.liningMaterial = lining;
     this.lining = [];
@@ -270,9 +274,13 @@ export class CarModel {
     this.soil.uFoam.value.set(foam?.ahead || 0, foam?.behind || 0);
   }
 
-  /** The dials are only redrawn while somebody can see them. */
-  setGauges(kmh, rpm, gear) {
-    if (this.interior) this.gauges.update(kmh, rpm, gear);
+  /** What the cabin shows; only redrawn while somebody can see it. @param now {kmh, rpm, gear, fuel, reverse, steer} */
+  setGauges(now) {
+    if (!this.interior) return;
+    this.instruments.update({ ...now, lit: this.lit });
+    if (this.rearCamera.set(now.reverse)) this.mirrors.next = this.rearCamera.item;
+    this.mirrors.extra = now.reverse ? this.rearCamera.item : null;
+    if (now.reverse) this.rearCamera.guide(now.steer);
   }
 
   /** Wheel i: steer angle (rad, + = left), height of its centre, spin angle (rad, + = rolling forward). */
@@ -302,6 +310,7 @@ export class CarModel {
    */
   setHeadlights(on, a) {
     this.lit = on;
+    this.instruments.setAir(a);
     this.wipers.dropColor.value.setScalar(a.time === 'night' ? 0.1 : a.time === 'sunset' ? 0.4 : 0.85);
     const murk = a.time === 'day' ? 0.35 : a.time === 'sunset' ? 0.6 : 1;
     this.headlights.set(a.dark, on, a.dark ? murk : 0.15);
@@ -313,6 +322,11 @@ export class CarModel {
     this.materials.headliner.emissiveIntensity = this.liningMaterial.emissiveIntensity = inside;
     this.materials.gauges.emissiveIntensity = a.time === 'night' ? 0.8 : 1.25;
     this.materials.screen.emissiveIntensity = a.time === 'night' ? 0.6 : 1.1;
+    this.materials.climate.emissiveIntensity = this.materials.shifter.emissiveIntensity = a.time === 'night' ? 0.5 : 0.9;
+    // strips of light along the band and the doors, and a little of it on what is around them
+    this.materials.ambient.emissiveIntensity = a.time === 'night' ? 0.85 : a.time === 'sunset' ? 0.6 : 0.3;
+    const spill = this.cabin.dials === 'digital' && a.time === 'night' ? 0.0035 : 0;
+    for (const name of ['interior', 'lower', 'decor', 'seat']) this.materials[name].emissive.set(this.cabin.ambient).lerp(WHITE, 0.4).multiplyScalar(spill);
   }
 
   /** @param hit the dent that is new or has grown; without it the whole car is gone over */
@@ -355,7 +369,8 @@ export class CarModel {
     own.add(this.shadow.geometry);
     own.forEach((g) => g.dispose());
     for (const m of new Set([...Object.values(this.materials), ...Object.values(this.rimMaterials), this.shadow.material, this.liningMaterial, this.shadowMaterial])) m.dispose();
-    this.gauges.texture.dispose();
+    this.instruments.dispose();
+    this.rearCamera.dispose();
     this.mirrors.dispose();
     this.wipers.dispose();
     this.dice.dispose();

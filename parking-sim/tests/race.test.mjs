@@ -10,7 +10,10 @@ if (!parts.length) {
   const jobs = ['ring', 'night', 'knockout', 'cup1', 'cup2', 'quarters', 'across', 'storm', 'cup0', 'duel', 'clock', 'straight', 'rush', 'drift', 'park', 'trials', 'rules', 'wet', 'wetpark'];
   let bad = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
-    while (jobs.length) bad += await new Promise((done) => fork(new URL(import.meta.url), [jobs.shift()]).on('exit', (c) => done(c ? 1 : 0)));
+    while (jobs.length) {
+      const code = await new Promise((done) => fork(new URL(import.meta.url), [jobs.shift()]).on('exit', done));
+      if (code !== 0) bad++; // counted after the wait: the other three count, too
+    }
   }));
   console.log(bad ? `${bad} parts FAILED` : 'races: all passed');
   process.exit(bad ? 1 : 0);

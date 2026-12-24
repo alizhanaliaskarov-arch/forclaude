@@ -10,7 +10,8 @@ stage 10 (petrol, a car wash, doors, bonnet and boot that open), stage 11 (gears
 stage 12 (four plain domestic cars), stage 13 (60 tasks, a living view from the cabin),
 stage 14 (styling), stage 15 (fourteen cars), stage 16 (duels, a knockout, a race against the clock, a cup),
 stage 17 (better graphics: soft shade, glow, a colour grade, new trees, blades of grass, woods and hills)
-and stage 18 (finer car bodies, lamps and paint; free tuning).
+stage 18 (finer car bodies, lamps and paint; free tuning), stage 19 (free styling, rims and tints)
+and stage 20 (new cabins with their own materials, a centre screen with the map, a rear camera).
 
 ## Run
 
@@ -162,7 +163,7 @@ src/world/World.js            builds everything below from the plan
   ambience, Glare               light of street lamps and windows, shared by all materials
   WetGround, Rain               wet road with its mirror image, drops and splashes
   geometry, textures, groundMaps  shared helpers
-tools/blender/                make_cars.py: generates public/models/*.glb. car_specs (numbers), player_car, panels (doors, bonnet, boot), wheels, parked_cars, carlib
+tools/blender/                make_cars.py: generates public/models/*.glb. car_specs (numbers), player_car (the body), cabin (everything inside), panels (doors, bonnet, boot), wheels, parked_cars, carlib
 tools/outline.mjs             measures a model's outline for src/vehicle/specs.js
 tools/model-viewer.html       looks at one model, open /tools/model-viewer.html while the dev server runs
 tools/pack-preview.mjs        used by npm run pack

@@ -5,8 +5,8 @@ import { DROPS, DROPS_PARS } from './Wipers.js';
 import { share } from '../world/ambience.js';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
 
-const INSIDE = new Set(['gauges', 'screen', 'headliner', 'caliper']); // stays as it is
-const COARSE = new Set(['interior', 'seat', 'plate', 'grille']);
+const INSIDE = new Set(['gauges', 'screen', 'climate', 'shifter', 'headliner', 'caliper', 'carpet']); // stays as it is
+const COARSE = new Set(['interior', 'lower', 'plate', 'grille']);
 const EPS = 0.015;
 
 const NOISE = `

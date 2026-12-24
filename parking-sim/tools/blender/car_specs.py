@@ -162,7 +162,7 @@ PLAYER_SUV = dict(
 )
 
 PLAYER_COUPE = dict(
-    PLAYER_SEDAN,
+    PLAYER_SEDAN, sport=True,
     length=4.45, wheelbase=2.65, front_axle=0.90, wheel_r=0.345, track=0.805, cladding=0.215, glass_roof=False, frit=None,
     stations=[
         (0.00, 0.26, 0.58, 0.650, 0.70, 0.62, 0.010, "nose"),
@@ -541,7 +541,7 @@ PLAYER_FRAME = dict(
 
 # low, wide, the engine behind the seats
 PLAYER_SUPER = dict(
-    PLAYER_SEDAN, rear_engine=True,
+    PLAYER_SEDAN, sport=True, rear_engine=True,
     length=4.50, wheelbase=2.68, front_axle=0.91, wheel_r=0.350, track=0.820, cladding=0.195, glass_roof=False, frit=None,
     stations=[
         (0.00, 0.22, 0.470, 0.540, 0.70, 0.62, 0.010, "nose"),

@@ -8,6 +8,7 @@ export class Vehicle {
   constructor(physics, model, spec, spawn) {
     this.physics = physics;
     this.spec = spec;
+    this.fuel = 1; // share of the tank, for the instruments
     this.model = model;
     this.sim = new VehiclePhysics(physics, spec, spawn);
     this.damage = new Damage(spec);
@@ -53,7 +54,7 @@ export class Vehicle {
     this.model.layContactShadow();
     this.model.setSteeringWheel(this.sim.steer * this.spec.steer.wheelTurns * Math.PI * 2);
     this.model.setLights({ brake: this.sim.braking, reverse: this.sim.reverse });
-    this.model.setGauges(this.kmh, this.sim.drivetrain.rpm, this.sim.gearLabel);
+    this.model.setGauges({ kmh: this.kmh, rpm: this.sim.drivetrain.rpm, gear: this.sim.gearLabel, fuel: this.fuel, reverse: this.sim.reverse, steer: (curr.wheels[0].steer + curr.wheels[1].steer) / 2 });
   }
 
   /** After a physics step: what the driver and the dice feel. @param rough 0..1, off the asphalt */

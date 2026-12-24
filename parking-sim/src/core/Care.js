@@ -271,6 +271,7 @@ export class Care {
     game.sound.works(running && this.filling ? 1 : 0, running && this.washing ? (this.washing.pass.i === 1 ? 0.6 : 1) : 0);
     if (running) {
       this.sheet.show(this.offer());
+      this.car.fuel = this.state.fuel / this.car.spec.tank;
       game.hud.setFuel(this.state.fuel / this.car.spec.tank, this.standing && !this.washing, this.doors);
     }
   }

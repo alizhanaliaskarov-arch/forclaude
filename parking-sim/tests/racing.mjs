@@ -23,7 +23,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function inLane(route, spec, traffic, top) {
   const pts = chainOf(route);
   let d = 0;
-  return (p) => {
+  const drive = (p) => {
     let aim;
     for (; ; d += 0.5) {
       const a = along({ points: pts }, d);
@@ -47,6 +47,16 @@ function inLane(route, spec, traffic, top) {
     const steer = Math.atan((2 * spec.wheelbase * Math.sin(err)) / Math.max(4, Math.hypot(aim.x - p.x, aim.z - p.z))) / spec.steer.max;
     return { throttle: want > p.speed ? Math.min(0.8, (want - p.speed) * 0.4) : 0, brake: want < p.speed - 0.4 ? Math.min(1, (p.speed - want) * 0.35) : 0, steer: Math.max(-1, Math.min(1, steer)), handbrake: false, autoReverse: false, reverse: false };
   };
+  /** Put back on the track: the way starts again from the nearest point of it, not far from there. */
+  drive.back = (x, z) => {
+    let best = Infinity;
+    for (let q = Math.max(0, d - 300), end = d; q <= end; q += 1) {
+      const a = along({ points: pts }, q);
+      const l = Math.hypot(a.x - x, a.z - z);
+      if (l < best) [best, d] = [l, q];
+    }
+  };
+  return drive;
 }
 
 export const ALL = { engine: 3, brakes: 3, chassis: 3, weight: 3 };
@@ -75,12 +85,14 @@ export function race(site, event, o = {}) {
   const pilot = new Pilot(line, spec, { skill: o.skill ?? 0.9, s: event.route ? line.locate(layout.start.x, layout.start.z, line.from - 12, 25).s : 0, back: !!event.back, top: o.top, wet: grip, room: event.route ? 2.6 : 0, base: event.side ? -LANES : 0 });
   let lane = null;
   let step = () => {};
+  let town = null;
   if (event.kind === 'rush') {
     const half = Math.max(...spec.outline.map(([, w]) => w));
     const bodies = new TrafficBodies(physics);
     const types = [...site.shapes.map((s) => ({ ...s, weight: 4 })), { length: 11.6, halfWidth: 1.25, weight: 1, bus: true }];
     const traffic = new Traffic(types, { count: 40, seed: o.seed || 1, bodies, near: [40, 260] });
     const me = (pose) => ({ ...pose, length: spec.length, halfWidth: half });
+    town = traffic;
     traffic.start(me(layout.start));
     step = (pose) => {
       traffic.step(STEP, me(pose), () => true);
@@ -116,12 +128,14 @@ export function race(site, event, o = {}) {
     const e = contest.update(STEP, car.pose(), { slip: car.slip, hit, cones: fallen(cones), rivals: rivals.cars });
     if (e === 'out') rivals.retire(contest.gone, contest.round - 1);
     if (e && e !== 'gate') log.events.push(e);
-    // like the button in the game: past a gate, or stuck for long
+    // like the button in the game: past a gate, or stuck for long (a queue at the lights is not that)
     still = running && Math.abs(pose.speed) < 1 && !layout.target ? still + STEP : 0;
-    if (event.route && (e === 'missed' || still > 6)) {
-      const { x, z, yaw } = contest.rescue;
+    if (event.route && (e === 'missed' || still > (lane ? 25 : 6))) {
+      let { x, z, yaw } = contest.rescue;
+      for (let i = 0; i < 8 && town?.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 5.5); i++) [x, z] = [x - Math.sin(yaw) * 3, z - Math.cos(yaw) * 3]; // as the game does
       car.place(x, 0.05, z, yaw);
       pilot.s = line.locate(x, z, contest.gate ? contest.marks[contest.gate - 1] : line.from, 12).s + (contest.lap - 1) * (line.closed ? line.length : 0);
+      lane?.back(x, z);
       still = 0;
     }
     log.top = Math.max(log.top, pose.speed * 3.6);

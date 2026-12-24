@@ -1077,6 +1077,7 @@ export class Game {
     this.rain.update(dt, this.camera, this.car);
     this.care.frame(dt);
     this.car.model.update(dt);
+    if (this.car.model.interior) this.car.model.instruments.centre.update(dt, city.on ? this.hud.map.small : null);
     this.car.model.wipers.update(dt, this.air.rain > 0 && this.mode !== 'menu');
     this.car.model.wipers.drops.visible = this.air.rain > 0 && this.cameraController.view.id === 'cockpit';
     this.world.glare.material.uniforms.pixels.value = this.canvas.height / 2;

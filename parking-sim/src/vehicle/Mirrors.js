@@ -1,5 +1,6 @@
 // Working mirrors for the view from the cabin. Each is a small camera looking backwards; one of
-// the three is refreshed per frame, so the cost is one extra low-resolution pass at most.
+// the three (or the rear camera, while reversing) is refreshed per frame, so the cost is one extra
+// low-resolution pass at most.
 import * as THREE from 'three';
 
 // aim in car space (+x left, +z forward), horizontal field of view in degrees
@@ -28,6 +29,7 @@ export class Mirrors {
       return { ...s, at: at[key], mesh: faces[key], metal: faces[key].material, camera, target, live: new THREE.MeshBasicMaterial({ map: target.texture }) };
     });
     this.on = false;
+    this.extra = this.next = null; // the rear camera takes its turn, too
   }
 
   setActive(on) {
@@ -51,8 +53,12 @@ export class Mirrors {
     if (this.fill > 0) {
       this.fill = 0;
       this.items.forEach((m) => this.draw(m, renderer, scene, car));
+    } else if (this.next) {
+      this.draw(this.next, renderer, scene, car); // the screen must not start with an old picture
+      this.next = null;
     } else if (this.frame % this.every === 0) {
-      this.draw(this.items[(this.frame / this.every) % this.items.length], renderer, scene, car);
+      const i = (this.frame / this.every) % (this.items.length + (this.extra ? 1 : 0));
+      this.draw(this.items[i] ?? this.extra, renderer, scene, car);
     }
   }
 

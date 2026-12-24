@@ -2,6 +2,7 @@
 // Blender exports every surface with a material name; the names below are that contract.
 import * as THREE from 'three';
 import { mulberry32, makeCanvas, normalFromHeight } from '../world/textures.js';
+import { cabinOf } from './cabins.js';
 
 function canvasTexture(c, { srgb = true, repeat = false, anisotropy = 4 } = {}) {
   const t = new THREE.CanvasTexture(c);
@@ -150,27 +151,96 @@ function sidewallTexture(size) {
   return canvasTexture(c, { repeat: true });
 }
 
-/** Perforated upholstery with stitched channels, 0.2 m per tile. */
-function seatNormal() {
-  const N = 256;
+/** Upholstery, 0.06 m per tile: perforated leather, woven cloth or ribbed vinyl. */
+function fabricNormal(kind) {
+  const N = 128;
   const h = new Float32Array(N * N).fill(1);
-  const dot = (cx, cy, r, depth) => {
-    for (let y = -r; y <= r; y++) {
-      for (let x = -r; x <= r; x++) {
-        const d = Math.hypot(x, y);
-        if (d <= r) h[((cy + y + N) % N) * N + ((cx + x + N) % N)] = 1 - depth * (1 - d / (r + 1));
+  const rnd = mulberry32(11);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      if (kind === 'leather') {
+        const [i, j] = [Math.floor(x / 16), Math.floor(y / 16)];
+        const d = Math.hypot((x % 16) - 7.5, (y % 16) - 7.5);
+        h[y * N + x] = (i + j) % 2 ? 1 : 1 - 0.9 * Math.max(0, 1 - d / 3.2);
+      } else if (kind === 'cloth') {
+        const over = (Math.floor(x / 8) + Math.floor(y / 8)) % 2;
+        const t = ((over ? x : y) % 8) / 8;
+        h[y * N + x] = 0.55 + 0.45 * Math.sin(t * Math.PI) + 0.12 * rnd();
+      } else {
+        h[y * N + x] = 0.6 + 0.4 * Math.abs(Math.sin((x / 32) * Math.PI));
       }
     }
-  };
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) dot(x * 16 + 8 * (y % 2), y * 16 + 4, 3, 0.9);
-  for (let i = 0; i < N; i++) {
-    for (let w = -5; w <= 5; w++) {
-      const k = 1 - Math.exp(-(w * w) / 8);
-      const j = ((0 + w + N) % N) * N + i;
-      h[j] = Math.min(h[j], k);
+  }
+  return canvasTexture(normalFromHeight(h, N, kind === 'vinyl' ? 2.4 : 1.5), { srgb: false, repeat: true });
+}
+
+/** What the band across the dashboard is made of; light grey, the material adds the colour. */
+function decorTexture(kind) {
+  const N = 256;
+  const c = makeCanvas(N);
+  const g = c.getContext('2d');
+  const rnd = mulberry32(23);
+  g.fillStyle = '#c4c4c4';
+  g.fillRect(0, 0, N, N);
+  if (kind === 'carbon') {
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const over = (x + y) % 4 < 2;
+        const [px, py] = [x * 16, y * 16];
+        const f = over ? g.createLinearGradient(px, 0, px + 16, 0) : g.createLinearGradient(0, py, 0, py + 16);
+        const [lo, hi] = over ? ['#777', '#f4f4f4'] : ['#3c3c3c', '#8a8a8a'];
+        f.addColorStop(0, lo);
+        f.addColorStop(0.5, hi);
+        f.addColorStop(1, lo);
+        g.fillStyle = f;
+        g.fillRect(px, py, 16, 16);
+      }
+    }
+  } else if (kind === 'wood') {
+    // long lines along the car's width that wander around a few knots
+    const knots = Array.from({ length: 3 }, () => [rnd() * N, rnd() * N, 10 + rnd() * 14]);
+    for (let i = 0; i < 150; i++) {
+      const y0 = rnd() * N;
+      const dark = rnd();
+      g.strokeStyle = dark > 0.45 ? `rgba(30,18,10,${0.08 + 0.3 * rnd() ** 2})` : `rgba(255,240,215,${0.05 + 0.18 * rnd()})`;
+      g.lineWidth = 0.6 + 2.4 * rnd() ** 2;
+      for (const off of [-N, 0, N]) {
+        g.beginPath();
+        for (let x = 0; x <= N; x += 8) {
+          let y = y0 + 5 * Math.sin((x / N) * Math.PI * 2 + y0 * 0.04);
+          for (const [kx, ky, r] of knots) y += Math.sign(y0 - ky) * r * Math.exp(-(((x - kx) / 22) ** 2) - ((y0 - ky) / 30) ** 2);
+          g.lineTo(x, y + off);
+        }
+        g.stroke();
+      }
+    }
+  } else if (kind === 'metal') {
+    for (let i = 0; i < 700; i++) {
+      const v = 150 + Math.floor(rnd() * 105);
+      g.fillStyle = `rgba(${v},${v},${v},.35)`;
+      g.fillRect(0, rnd() * N, N, 1);
+    }
+  } else if (kind === 'vinyl') {
+    for (let i = 0; i < 9000; i++) {
+      g.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.14)';
+      g.fillRect(rnd() * N, rnd() * N, 1.5, 1.5);
     }
   }
-  return canvasTexture(normalFromHeight(h, N, 1.6), { srgb: false, repeat: true });
+  return canvasTexture(c, { repeat: true });
+}
+const DECOR = {
+  wood: { roughness: 0.28, metalness: 0, size: 0.34, clearcoat: 1 },
+  carbon: { roughness: 0.35, metalness: 0.35, size: 0.045, clearcoat: 1 },
+  metal: { roughness: 0.42, metalness: 0.85, size: 0.12, clearcoat: 0 },
+  lacquer: { roughness: 0.06, metalness: 0.1, size: 1, clearcoat: 1 },
+  vinyl: { roughness: 0.7, metalness: 0, size: 0.08, clearcoat: 0 },
+};
+
+/** Short dense pile. */
+function pileNormal() {
+  const N = 128;
+  const rnd = mulberry32(31);
+  return canvasTexture(normalFromHeight(Float32Array.from({ length: N * N }, () => rnd()), N, 1.1), { srgb: false, repeat: true });
 }
 
 function grainNormal() {
@@ -247,15 +317,19 @@ export function boxUV(geo, metres) {
 
 /**
  * @param {number} paintColor
- * @param {{plate: string, detail: 'high'|'low', gauges?: THREE.Texture, screen?: THREE.Texture}} o
+ * @param {{plate: string, detail: 'high'|'low', shows?: Record<string, THREE.Texture>, id?: string}} o
  */
-export function carMaterials(paintColor, { plate, detail, gauges = null, screen = null }) {
+export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' }) {
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const phys = (o) => new THREE.MeshPhysicalMaterial(o);
   const high = detail === 'high';
   const led = once('led', ledTexture);
   const grain = high ? once('grain', grainNormal) : null;
-  const seat = once('seat', seatNormal);
+  const C = cabinOf(id);
+  const fabric = once('fabric' + C.fabric, () => fabricNormal(C.fabric));
+  const decor = DECOR[C.decor];
+  const soft = { normalMap: grain, normalScale: new THREE.Vector2(0.3, 0.3), envMapIntensity: 0.75 };
+  const glow = (map, k) => std({ color: 0x000000, roughness: 0.22, emissive: 0xffffff, emissiveMap: map ?? null, emissiveIntensity: k });
   const sidewall = once('sidewall', () => sidewallTexture(high ? 2048 : 1024));
   return {
     paint: phys({ color: paintColor, metalness: 0.35, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.9 }),
@@ -278,12 +352,19 @@ export function carMaterials(paintColor, { plate, detail, gauges = null, screen 
     reflector: phys({ color: 0x7c090c, roughness: 0.22, clearcoat: 1 }),
     reverse_light: phys({ color: 0xc6cbd0, roughness: 0.1, clearcoat: 1, map: led, emissive: 0xffffff, emissiveIntensity: 0 }),
     defroster: std({ color: 0x3a2018, roughness: 0.7 }),
-    interior: std({ color: 0x2b2e33, roughness: 0.78, normalMap: grain, normalScale: new THREE.Vector2(0.3, 0.3) }),
-    headliner: std({ color: 0x83878d, roughness: 1, emissive: 0x3b3e42 }),
-    seat: std({ color: 0x1d1c1c, roughness: 0.62, normalMap: grain, normalScale: new THREE.Vector2(0.35, 0.35) }),
-    seat_insert: std({ color: 0x3b332c, roughness: 0.7, normalMap: seat }),
-    gauges: std({ color: 0x000000, roughness: 0.4, emissive: 0xffffff, emissiveMap: gauges, emissiveIntensity: 1.25 }),
-    screen: std({ color: 0x000000, roughness: 0.25, emissive: 0xffffff, emissiveMap: screen, emissiveIntensity: 1.1 }),
+    interior: std({ color: C.interior, roughness: 0.74, ...soft }),
+    lower: std({ color: C.lower, roughness: 0.72, ...soft }),
+    carpet: std({ color: C.carpet, roughness: 1, normalMap: high ? once('pile', pileNormal) : null, envMapIntensity: 0.6 }),
+    stitch: std({ color: C.stitch, roughness: 0.8 }),
+    decor: (decor.clearcoat && high ? phys : std)({ color: C.decorColor, map: once('decor' + C.decor, () => decorTexture(C.decor)), roughness: decor.clearcoat && !high ? 0.15 : decor.roughness, metalness: decor.metalness, ...(decor.clearcoat && high ? { clearcoat: 1, clearcoatRoughness: 0.04 } : {}) }),
+    ambient: std({ color: 0x20242a, roughness: 0.4, emissive: C.ambient, emissiveIntensity: 0.3 }),
+    headliner: std({ color: C.roof, roughness: 1, emissive: new THREE.Color(C.roof).multiplyScalar(0.2), envMapIntensity: 0.7 }),
+    seat: std({ color: C.seat, roughness: C.fabric === 'cloth' ? 0.8 : 0.55, ...soft }),
+    seat_insert: std({ color: C.insert, roughness: C.fabric === 'cloth' ? 0.95 : 0.6, normalMap: fabric, normalScale: new THREE.Vector2(0.7, 0.7), envMapIntensity: 0.75 }),
+    gauges: glow(shows.gauges, 1.25),
+    screen: glow(shows.screen, 1.1),
+    climate: glow(shows.climate, 0.9),
+    shifter: glow(shows.shifter, 0.9),
     mirror: std({ color: 0xc4cbd2, roughness: 0.03, metalness: 1 }),
     tire: std({ color: 0x303030, roughness: 0.86, map: sidewall }),
     tread: std({ color: 0x141414, roughness: 0.95, normalMap: once('tread', treadNormal), normalScale: new THREE.Vector2(1.4, 1.4) }),
@@ -311,12 +392,26 @@ export function dress(mesh, name, materials, extras = {}) {
     );
   } else if (name === 'grille') {
     projectUV(geo, (x, y) => [x * 7.5, y * 7.5]);
-  } else if (name === 'gauges' || name === 'screen') {
+  } else if (['gauges', 'screen', 'climate'].includes(name)) {
     const [x0, x1, y0, y1] = extras[name];
     projectUV(geo, (x, y) => [(x1 - x) / (x1 - x0), (y - y0) / (y1 - y0)]);
+  } else if (name === 'shifter') {
+    const [x0, x1, z0, z1] = extras.shifter;
+    projectUV(geo, (x, y, z) => [(x1 - x) / (x1 - x0), (z - z0) / (z1 - z0)]);
   } else if (name === 'seat_insert') {
-    boxUV(geo, 0.2);
-  } else if (name === 'interior' || name === 'seat') {
+    // comes with coordinates in metres
+    const { uv } = geo.attributes;
+    if (uv && !geo.userData.dressed) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 0.06, uv.getY(i) / 0.06);
+    geo.userData.dressed = true;
+  } else if (name === 'decor') {
+    // the grain runs along the dashboard, along the doors and along the console
+    const { size } = DECOR[extras.decor];
+    const [, , back, ahead] = extras.shifter;
+    projectUV(geo, (x, y, z) => {
+      if (Math.abs(z - ahead - 0.13) < 0.024) return [x / size, (y + z) / size];
+      return Math.abs(x) < 0.12 && z > back - 0.4 ? [z / size, (x + y) / size] : [z / size, (y + Math.abs(x)) / size];
+    });
+  } else if (['interior', 'lower', 'carpet', 'seat'].includes(name)) {
     boxUV(geo, 0.055);
   } else if (['taillight', 'brake_light', 'amber', 'reverse_light'].includes(name)) {
     projectUV(geo, (x, y) => [x * 45, y * 45]);

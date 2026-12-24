@@ -416,19 +416,18 @@ def pillars(sh, outlines):
     z0, z1 = sp["side_lines"][0][-1][1] - 0.02, max(z for a, z in outlines[0] if abs(a - s) < 0.01)
     belt = sp["side_lines"][1][0][1] - 0.02
     for sgn in (1, -1):
-        cols = []
-        for z, _ in path([(z0, 0), (belt, 0), (z1, 0)], 0.05):
-            x = 0.838 * kx if z < belt else sh.side(s, min(z, z1 - 0.02))[0].x - 0.022
-            t = 0.045
-            cols.append([(sgn * a, sh.Y(s) + b, z) for a, b in ((x - t, -0.035), (x, -0.035), (x, 0.035), (x - t, 0.035), (x - t, -0.035))])
-        ob = loft("pillar", cols, "trim", 40, face_up=False)
-        if sum(f.normal.x * (f.center.x - sgn * (abs(f.center.x) + 0)) for f in ob.data.polygons) == 0:
-            f = max(ob.data.polygons, key=lambda q: abs(q.normal.x) * q.area)
-        mid = sum((v.co for v in ob.data.vertices), Vector()) / len(ob.data.vertices)
-        f = max(ob.data.polygons, key=lambda q: abs(q.normal.y) * q.area)
-        if f.normal.y * (f.center.y - mid.y) < 0:
-            ob.data.flip_normals()
-        sh.add(ob)
+        for name, mat, t0, t1, w, m in (("pillar", "trim", 0.0, 0.012, 0.035, 4), ("pillar_cover", "headliner", 0.010, 0.052, 0.050, 16)):
+            cols = []
+            for z, _ in path([(z0, 0), (belt, 0), (z1, 0)], 0.09):
+                x = 0.838 * kx if z < belt else sh.side(s, min(z, z1 - 0.02))[0].x - 0.022
+                ring = [(math.copysign(abs(math.cos(a)) ** 0.45, math.cos(a)), math.copysign(abs(math.sin(a)) ** 0.45, math.sin(a))) for a in (2 * math.pi * (k + 0.5) / m for k in range(m + 1))]
+                cols.append([(sgn * (x - (t0 + t1) / 2 + u * (t1 - t0) / 2), sh.Y(s) + v * w, z) for u, v in ring])
+            ob = loft(name, cols, mat, 60, face_up=False)
+            mid = sum((v.co for v in ob.data.vertices), Vector()) / len(ob.data.vertices)
+            f = max(ob.data.polygons, key=lambda q: abs(q.normal.y) * q.area)
+            if f.normal.y * (f.center.y - mid.y) < 0:
+                ob.data.flip_normals()
+            sh.add(ob)
 
 
 # ---------------------------------------------------------------- all together
