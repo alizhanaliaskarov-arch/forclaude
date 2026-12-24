@@ -44,7 +44,8 @@ for (const part of parts) {
   } else if (part === 'trials') {
     for (const id of ['snake', 'stop', 'reverse', 'loop']) {
       for (const { id: car } of CARS) {
-        const r = race(site, eventById(id), { car, skill: 0.9 });
+        const skill = ['exec', 'super'].includes(car) ? 0.8 : 0.9; // so fast that they have to be held back between the cones
+        const r = race(site, eventById(id), { car, skill });
         check(`${id} with the ${car}: gold is possible`, r.result?.medal === 3 && r.log.hits <= 1, `${told(r)}, cones ${r.result?.cones}`);
       }
       const calm = race(site, eventById(id), { skill: 0.55 });

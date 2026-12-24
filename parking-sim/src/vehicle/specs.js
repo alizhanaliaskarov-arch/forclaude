@@ -132,7 +132,7 @@ export const COUPE = car({
   range: 9.5, // kilometres with a full tank, scaled to a small town
   flap: [4.05, 0.79], // fuel door on the right: metres behind the front bumper, height
   name: 'Купе',
-  about: 'Низкое и очень резвое. Разгоняется быстрее всех, поэтому с газом осторожнее.',
+  about: 'Низкое и очень резвое. Срывается с места мгновенно, поэтому с газом осторожнее.',
   price: 45000,
   zeroToHundred: 4.4,
   mass: 1460,
@@ -160,7 +160,7 @@ export const VAN = car({
   range: 11.5, // kilometres with a full tank, scaled to a small town
   flap: [4.45, 0.83], // fuel door on the right: metres behind the front bumper, height
   name: 'Минивэн',
-  about: 'Самый длинный. Зато колёса выворачиваются сильнее, чем у остальных.',
+  about: 'Почти пять метров. Зато колёса выворачиваются сильнее, чем у остальных.',
   price: 25000,
   zeroToHundred: 9.8,
   mass: 1870,
@@ -183,7 +183,7 @@ export const VAN = car({
   drag: 0.68,
 });
 
-// Four plain domestic cars of an invented make. Light, on narrow tyres, with modest engines.
+// Five plain domestic cars of an invented make. Light, on narrow tyres, with modest engines.
 export const U70 = car({
   id: 'u70',
   tank: 43, // litres
@@ -299,7 +299,152 @@ export const U44 = car({
   drag: 0.66,
 });
 
-export const CARS = [SEDAN, HATCH, U70, U01, U09, U44, SUV, VAN, COUPE]; // in the order of the garage
+export const U24 = car({
+  id: 'u24',
+  tank: 55, // litres
+  range: 11, // kilometres with a full tank, scaled to a small town
+  flap: [4.36, 0.8], // fuel door on the right: metres behind the front bumper, height
+  name: 'Угра 24',
+  about: 'Большой седан из прошлого: хром, мягкая подвеска и длинный багажник. Кренится и никуда не спешит.',
+  price: 8000,
+  zeroToHundred: 13.2,
+  mass: 1420,
+  comHeight: 0.46,
+  comForward: 0.05,
+  wheelbase: 2.8,
+  trackHalf: 0.735,
+  wheelRadius: 0.315,
+  length: 4.84,
+  outline: [[2.421, 0.791], [2.407, 0.825], [2.358, 0.874], [2.325, 0.887], [-2.29, 0.892], [-2.358, 0.874], [-2.407, 0.825], [-2.421, 0.791]],
+  levels: [0.25, 0.35, 0.84, 0.96],
+  roof: { y: 1.16, z: -0.35, half: [0.56, 0.2, 0.76] },
+  glass: [0.86, 0.36, -1.19, -1.5],
+  suspension: { stiffness: 25, compression: 1.7, relaxation: 2.6 },
+  grip: { front: 0.88, rear: 0.9, handbrakeRear: 0.55 },
+  steer: { max: 37 * deg, wheelTurns: 1.5, lateralLimit: 8.8 },
+  engine: { redline: 5200, torque: [[700, 122], [1500, 152], [2500, 170], [3500, 163], [4500, 138], [5300, 102]], braking: 38, voice: 0.82, shake: 1.9 },
+  gearbox: { final: 4.1 },
+  drag: 0.56,
+});
+
+// Four more of the newer make: for work, for the road's end, for the back seat and for the fast lane.
+export const PICKUP = car({
+  id: 'pickup',
+  tank: 75, // litres
+  range: 12, // kilometres with a full tank, scaled to a small town
+  flap: [3.88, 1.045], // fuel door on the right: metres behind the front bumper, height
+  name: 'Пикап',
+  about: 'Длиннее всех в гараже. Дизель тянет с самых низов, а кузов накрыт крышкой.',
+  price: 20000,
+  zeroToHundred: 9,
+  mass: 2080,
+  comHeight: 0.62,
+  comForward: 0.16,
+  wheelbase: 3.16,
+  trackHalf: 0.81,
+  wheelRadius: 0.385,
+  length: 5.14,
+  outline: [[2.59, 0.26], [2.544, 0.794], [2.528, 0.836], [2.507, 0.862], [2.441, 0.903], [2.268, 0.935], [1.666, 0.966], [-1.58, 0.957], [-2.385, 0.933], [-2.451, 0.923], [-2.515, 0.891], [-2.535, 0.863], [-2.552, 0.777], [-2.579, 0.273]],
+  levels: [0.42, 0.53, 1.04, 1.16],
+  roof: { y: 1.45, z: -0.19, half: [0.62, 0.24, 0.72] },
+  glass: [1.26, 0.75, -0.96, -1.1],
+  drive: 'all',
+  suspension: { rest: 0.35, travel: 0.21, stiffness: 26 },
+  grip: { front: 0.94, rear: 0.97, handbrakeRear: 0.6 },
+  steer: { max: 39 * deg, wheelTurns: 1.35, lateralLimit: 9.2 },
+  engine: { redline: 4600, torque: [[800, 230], [1400, 380], [2000, 430], [3000, 420], [3800, 350], [4700, 220]], braking: 80, voice: 0.72, shake: 1.6 },
+  gearbox: { final: 3.5 },
+  drag: 0.78,
+});
+
+export const FRAME = car({
+  id: 'frame',
+  tank: 80, // litres
+  range: 9.5, // kilometres with a full tank, scaled to a small town
+  flap: [4.15, 1.02], // fuel door on the right: metres behind the front bumper, height
+  name: 'Рамник',
+  about: 'Квадратный и тяжёлый, на раме. Сидишь выше всех, а под капотом восемь цилиндров.',
+  price: 35000,
+  zeroToHundred: 5.6,
+  mass: 2380,
+  comHeight: 0.59,
+  comForward: 0.05,
+  wheelbase: 2.85,
+  trackHalf: 0.785,
+  wheelRadius: 0.39,
+  length: 4.67,
+  outline: [[2.365, 0.26], [2.336, 0.806], [2.322, 0.84], [2.273, 0.889], [2.24, 0.902], [-0.884, 0.913], [-2.24, 0.902], [-2.273, 0.889], [-2.322, 0.84], [-2.336, 0.806]],
+  levels: [0.47, 0.57, 1.03, 1.16],
+  roof: { y: 1.5, z: -0.66, half: [0.68, 0.3, 1.2] },
+  glass: [1.08, 0.72, -2.02, -2.15],
+  drive: 'all',
+  suspension: { rest: 0.35, travel: 0.21, stiffness: 28 },
+  grip: { front: 0.95, rear: 0.99, handbrakeRear: 0.6 },
+  steer: { max: 37 * deg, wheelTurns: 1.3, lateralLimit: 9 },
+  engine: { redline: 6000, torque: torque(560), braking: 85, voice: 0.7, shake: 1.3 },
+  gearbox: { final: 3.6 },
+  drag: 0.95,
+});
+
+export const EXEC = car({
+  id: 'exec',
+  tank: 70, // litres
+  range: 12, // kilometres with a full tank, scaled to a small town
+  flap: [4.62, 0.82], // fuel door on the right: metres behind the front bumper, height
+  name: 'Бизнес-седан',
+  about: 'Пять метров тишины. Едет мягко и быстро, но место для него ещё надо найти.',
+  price: 40000,
+  zeroToHundred: 4.9,
+  mass: 1980,
+  comHeight: 0.5,
+  comForward: 0.02,
+  wheelbase: 3.1,
+  trackHalf: 0.815,
+  wheelRadius: 0.36,
+  length: 5.1,
+  outline: [[2.566, 0.26], [2.524, 0.785], [2.508, 0.83], [2.473, 0.872], [2.395, 0.911], [2.261, 0.932], [1.824, 0.96], [-1.588, 0.959], [-2.222, 0.918], [-2.367, 0.891], [-2.46, 0.847], [-2.503, 0.804], [-2.521, 0.761], [-2.537, 0.66], [-2.547, 0.27]],
+  levels: [0.27, 0.36, 0.89, 1.01],
+  roof: { y: 1.18, z: -0.45, half: [0.62, 0.2, 0.98] },
+  glass: [0.99, 0.4, -1.25, -1.84],
+  drive: 'all',
+  suspension: { stiffness: 26, compression: 2.0, relaxation: 3.0 },
+  grip: { front: 1.05, rear: 1.09, handbrakeRear: 0.62 },
+  steer: { max: 38 * deg, lateralLimit: 10.4 },
+  engine: { redline: 6200, torque: torque(540), braking: 70, voice: 0.78, shake: 0.6 },
+  gearbox: { final: 3.1, shiftTime: 0.16 },
+  drag: 0.46,
+});
+
+export const SUPER = car({
+  id: 'super',
+  tank: 80, // litres
+  range: 8, // kilometres with a full tank, scaled to a small town
+  flap: [4.15, 0.76], // fuel door on the right: metres behind the front bumper, height
+  name: 'Суперкар',
+  about: 'Мотор за спиной, крыша по пояс. Быстрее в гараже нет ничего, а бордюры он не любит.',
+  price: 90000,
+  zeroToHundred: 3,
+  mass: 1440,
+  comHeight: 0.4,
+  comForward: -0.14,
+  wheelbase: 2.68,
+  trackHalf: 0.82,
+  wheelRadius: 0.35,
+  length: 4.5,
+  outline: [[2.271, 0.26], [2.224, 0.757], [2.208, 0.805], [2.173, 0.854], [2.141, 0.881], [2.018, 0.925], [1.727, 0.96], [-1.553, 0.965], [-1.882, 0.942], [-2.052, 0.918], [-2.11, 0.901], [-2.187, 0.853], [-2.21, 0.824], [-2.231, 0.75], [-2.247, 0.307]],
+  levels: [0.23, 0.3, 0.78, 0.9],
+  roof: { y: 0.97, z: -0.3, half: [0.48, 0.15, 0.6] },
+  glass: [1.06, 0.35, -0.85, -1.5],
+  drive: 'all',
+  suspension: { rest: 0.26, travel: 0.11, stiffness: 48, compression: 3.0, relaxation: 4.2 },
+  grip: { front: 1.2, rear: 1.27, handbrakeRear: 0.62 },
+  steer: { max: 35 * deg, wheelTurns: 1.0, lateralLimit: 12.4 },
+  engine: { redline: 8400, torque: [[900, 260], [2000, 420], [3500, 520], [5000, 560], [6500, 570], [7600, 530], [8500, 400]], braking: 70, voice: 1.18, shake: 1.2 },
+  gearbox: { ratios: [3.2, 2.2, 1.65, 1.3, 1.06, 0.86], final: 3.5, shiftTime: 0.08 },
+  drag: 0.44,
+});
+
+export const CARS = [SEDAN, HATCH, U70, U01, U09, U24, U44, SUV, PICKUP, VAN, FRAME, EXEC, COUPE, SUPER]; // in the order of the garage
 export const carById = (id) => CARS.find((c) => c.id === id);
 export const modelOf = (spec) => `./models/${spec.id}.glb`;
 
@@ -357,6 +502,11 @@ const FIRST_LOOK = {
   suv: { paint: 'green', rim: 'star', rimColor: 'silver' },
   coupe: { paint: 'orange', rim: 'twin', rimColor: 'black' },
   van: { paint: 'navy', rim: 'twin', rimColor: 'silver' },
+  u24: { paint: 'white', rim: 'steel', rimColor: 'silver' },
+  pickup: { paint: 'graphite', rim: 'star', rimColor: 'black' },
+  frame: { paint: 'green', rim: 'star', rimColor: 'silver' },
+  exec: { paint: 'navy', rim: 'twin', rimColor: 'silver' },
+  super: { paint: 'yellow', rim: 'twin', rimColor: 'black' },
 };
 export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 

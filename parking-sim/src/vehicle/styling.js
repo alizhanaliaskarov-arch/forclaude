@@ -59,6 +59,11 @@ export const FITTING = {
   van: { brand: 'Korva', number: '24', side: [0.52, 0.9, 0.38], stances: saloon, seat: { z: -2.03, y: [1.733, 1.73, 1.718, 1.701, 1.676], rise: 0.022 }, front: [1.669, 1.634, 1.346, 0.6], rear: [1.605, 1.335, 1.315, 0.14] },
   u09: { brand: 'Угра', number: '09', side: [0.55, 0.79, 0.33], stances: saloon, seat: { z: -1.42, y: [1.298, 1.296, 1.282, 1.264, 1.239], rise: 0.03 }, front: [1.249, 1.211, 1.028, 0.36], rear: [1.263, 1.029, 1.008, 0.3] },
   u44: { brand: 'Угра', number: '44', side: [0.55, 0.82, 0.46], stances: crossover, seat: { z: -1.4, y: [1.537, 1.535, 1.525, 1.511, 1.491], rise: 0.045 }, front: [1.466, 1.435, 1.193, 0.27], rear: [1.445, 1.202, 1.168, 0.14] },
+  u24: { brand: 'Угра', number: '24', side: [0.52, 0.78, 0.33], stances: saloon, seat: { z: -2.0, y: [0.99, 0.99, 0.987, 0.983, 0.977] }, front: [1.334, 1.301, 1.099, 0.33], rear: [1.332, 1.126, 1.107, 0.24] },
+  pickup: { brand: 'Korva', number: '4', side: [0.6, 0.95, 0.5], stances: crossover, seat: { z: -2.2, y: [1.209, 1.208, 1.206, 1.204, 1.201] }, front: [1.641, 1.603, 1.371, 0.45], rear: [1.551, 1.401, 1.386, 0.07] },
+  frame: { brand: 'Korva', number: '8', side: [0.78, 1.0, 0.58], stances: crossover, seat: { z: -1.98, y: [1.734, 1.733, 1.728, 1.72, 1.709], rise: 0.022 }, front: [1.672, 1.652, 1.409, 0.19], rear: [1.604, 1.399, 1.386, 0.08] },
+  exec: { brand: 'Korva', number: '1', side: [0.52, 0.87, 0.42], stances: saloon, seat: { z: -2.35, y: [1.111, 1.109, 1.105, 1.099, 1.089] }, front: [1.417, 1.375, 1.175, 0.57], rear: [1.422, 1.207, 1.184, 0.57] },
+  super: { brand: 'Korva', number: '10', side: [0.42, 0.75, 0.3], stances: saloon, seat: { z: -2.04, y: [1.006, 1.005, 1.001, 0.995, 0.984] }, front: [1.147, 1.09, 0.982, 0.62], rear: [1.141, 1.037, 1.018, 0.57] },
 };
 export const stancesOf = (id) => STANCES.filter((s) => FITTING[id].stances.includes(s.id));
 

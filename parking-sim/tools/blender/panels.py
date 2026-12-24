@@ -50,6 +50,9 @@ def door_outlines(sh, upper):
     zb = first[-1][1]
     front = [p for p in path(first, 0.06) if p[0] < b - 0.01] + [(b, zb)] + path([(b, zb), (b, top(b))], 0.06)[1:] + crown(a, b)[1:]
     axle, zc = sp["front_axle"] + sp["wheelbase"], sp["wheel_r"] + 0.005
+    if len(sp["side_lines"][2]) == 2 and sp["side_lines"][2][1][1] == zb:  # clear of the wheel: a plain door
+        rear = path([(b, zb), (c, zb), (c, top(c))], 0.06) + crown(b, c)[1:] + path([(b, top(b)), (b, zb)], 0.06)[1:-1]
+        return [front, rear]
     r = sp["wheel_r"] + (0.126 if sp.get("black_arches") else 0.0955)
     e0 = math.pi - math.asin((zb - zc) / r)
     e1 = math.acos((c - axle) / r)
@@ -237,6 +240,49 @@ def tub(sh, s0, s1, xo, zt, zf, axle, mat, back=None, n=30):
         sh.add(new_object("tub_end", bm, [mat]))
 
 
+def front_trunk(sh):
+    """A carpeted well under the bonnet of a car with its engine at the back."""
+    sp = sh.spec
+    kx = max(st[4] for st in sp["stations"]) / 0.93
+    s1, xo, zf = bonnet_half(sh)[-1][1] + 0.012, 0.785 * kx, sp["cladding"] + 0.10
+    under = lambda x, s: sh.top(x, s)[0].z
+    tub(sh, 0.17, s1, xo, lambda s: under(xo - 0.02, max(s, 0.2)) - 0.042, zf + 0.06, sp["front_axle"], "underbody")
+    y = lambda s: sh.Y(s)
+    low = lambda s: min(under(0, s), under(0.5, s)) - 0.05
+    sh.add(beveled(box("lock_beam", -0.55, 0.55, y(0.19), y(0.27), zf + 0.05, low(0.20) - 0.01, "trim"), 0.012, 3))
+    sh.add(beveled(box("latch", -0.03, 0.03, y(0.21), y(0.26), zf + 0.05, low(0.20), "rim"), 0.005, 2))
+    a, b = 0.34, s1 - 0.10
+    sh.add(beveled(box("carpet", -0.50, 0.50, y(a), y(b), zf + 0.05, zf + 0.085, "interior"), 0.015, 3))
+    top = zf + 0.085
+    h = min(0.17, low(b - 0.30) - top)
+    sh.add(beveled(box("bag", -0.40, 0.06, y(b - 0.36), y(b - 0.05), top, top + h, "seat"), 0.05, 5))
+    sh.add(tube("strap", arc3((-0.27, y(b - 0.20), top + h - 0.01), (-0.07, y(b - 0.20), top + h - 0.01), (0, 0, 0.035)), 0.010, "trim"))
+    sh.add(beveled(box("aid", 0.18, 0.42, y(b - 0.22), y(b - 0.06), top, top + 0.09, "headliner"), 0.014, 3))
+    for x0, x1, k in ((0.265, 0.335, 0.012), (0.288, 0.312, 0.035)):
+        sh.add(box("cross", x0, x1, y(b - 0.14) - k, y(b - 0.14) + k, top + 0.088, top + 0.092, "caliper"))
+
+
+def rear_engine(sh, s0, s1, zf):
+    """Ten cylinders behind the seats: two red covers, pipes between them, a brace across."""
+    sp = sh.spec
+    y = lambda s: sh.Y(s)
+    hole = lid_half(sh)[-1][0].y + sh.L / 2
+    a, b = hole + 0.03, s1 - 0.10
+    z = min(sh.top(x, s)[0].z for x in (0, 0.45) for s in (a, b)) - 0.075
+    sh.add(beveled(box("engine", -0.36, 0.36, y(s0 + 0.03), y(b), zf, z - 0.11, "rim_dark"), 0.03, 3))
+    for sgn in (1, -1):
+        sh.add(beveled(box("cam_cover", *sorted((sgn * 0.17, sgn * 0.33)), y(a), y(b - 0.03), z - 0.13, z - 0.035, "caliper"), 0.022, 4))
+        for k in range(4):
+            x = sgn * (0.195 + k * 0.030)
+            sh.add(beveled(box("cover_rib", x, x + 0.010, y(a + 0.03), y(b - 0.06), z - 0.04, z - 0.029, "rim_dark"), 0.002, 2))
+        for k in range(5):
+            s = a + 0.04 + (b - a - 0.12) * k / 4
+            sh.add(tube("runner", arc3((sgn * 0.19, y(s), z - 0.06), (-sgn * 0.02, y(s), z - 0.05), (0, 0, 0.035), 8), 0.015, "rim"))
+        sh.add(beveled(box("airbox", *sorted((sgn * 0.42, sgn * 0.60)), y(a), y(a + 0.20), zf + 0.10, z - 0.05, "trim"), 0.02, 3))
+        sh.add(tube("brace", [(sgn * 0.62, y(b - 0.02), z - 0.045), (sgn * 0.02, y(a + 0.01), z + 0.004)], 0.013, "rim"))
+    sh.add(beveled(box("plenum", -0.075, 0.075, y(a + 0.01), y(b - 0.05), z - 0.075, z - 0.012, "trim"), 0.022, 4))
+
+
 def engine_bay(sh):
     sp = sh.spec
     half = bonnet_half(sh)
@@ -327,14 +373,17 @@ def luggage(sh, half):
         z = sh.top(xt, min(s, sh.L - 0.14))[0].z - 0.045
         return z if boot and s > hole - 0.03 else min(z, limit)
 
-    tub(sh, s0, s1, xo, top, zf, sp["front_axle"] + sp["wheelbase"], "interior", back=sp["rear_line"] - 0.001)
+    tub(sh, s0, s1, xo, top, zf, sp["front_axle"] + sp["wheelbase"], "underbody" if sp.get("rear_engine") else "interior", back=sp["rear_line"] - 0.001)
+    if sp.get("rear_engine"):
+        rear_engine(sh, s0, s1, zf)
     # odds and ends: a first-aid box, a warning triangle in its case, a strap
     y = lambda s: sh.Y(s)
     e = s1 - 0.05
-    sh.add(beveled(box("aid", 0.30, 0.54, y(e - 0.20), y(e - 0.04), zf, zf + 0.10, "headliner"), 0.014, 3))
-    for x0, x1, k in ((0.385, 0.455, 0.012), (0.408, 0.432, 0.035)):
-        sh.add(box("cross", x0, x1, y(e - 0.12) - k, y(e - 0.12) + k, zf + 0.098, zf + 0.102, "caliper"))
-    sh.add(beveled(box("triangle", -0.56, -0.14, y(e - 0.09), y(e - 0.035), zf, zf + 0.06, "caliper"), 0.012, 3))
+    if not sp.get("rear_engine"):
+        sh.add(beveled(box("aid", 0.30, 0.54, y(e - 0.20), y(e - 0.04), zf, zf + 0.10, "headliner"), 0.014, 3))
+        for x0, x1, k in ((0.385, 0.455, 0.012), (0.408, 0.432, 0.035)):
+            sh.add(box("cross", x0, x1, y(e - 0.12) - k, y(e - 0.12) + k, zf + 0.098, zf + 0.102, "caliper"))
+        sh.add(beveled(box("triangle", -0.56, -0.14, y(e - 0.09), y(e - 0.035), zf, zf + 0.06, "caliper"), 0.012, 3))
     rows = [(p, out_of(n)) for p, n in half]
     glass = 9
     if not boot:
@@ -396,7 +445,7 @@ def split(sh, exterior, upper):
     doors = door_outlines(sh, upper)
     half = lid_half(sh)
     pillars(sh, doors)
-    engine_bay(sh)
+    (front_trunk if sp.get("rear_engine") else engine_bay)(sh)
     luggage(sh, half)
     sheets = {}
     keys = [("door_fl", "door_fr"), ("door_rl", "door_rr")]
@@ -573,7 +622,7 @@ def split(sh, exterior, upper):
     p = sh.top(0, bonnet[-1][1])[0]
     hinges.append(dict(id=5, name="hood", pivot=game(0, bonnet[-1][1] - 0.02, p.z - 0.05), axis=[1, 0, 0], angle=-math.radians(46)))
     p = lid[-1][0]
-    hinges.append(dict(id=6, name="boot", pivot=game(0, p.y + sh.L / 2 + 0.01, p.z - 0.03), axis=[1, 0, 0], angle=math.radians(72 if sp["lid"] == "boot" else 74)))
+    hinges.append(dict(id=6, name="boot", pivot=game(0, p.y + sh.L / 2 + 0.01, p.z - 0.03), axis=[1, 0, 0], angle=math.radians(sp.get("lid_angle", 72 if sp["lid"] == "boot" else 74))))
     return json.dumps(hinges)
 
 

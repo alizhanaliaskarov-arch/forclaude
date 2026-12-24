@@ -79,7 +79,9 @@ export class Drivetrain {
     if (this.shiftTimer > 0) this.shiftTimer -= dt;
     else if (!this.manual && this.gear > 0 && this.sinceShift > 0.6) {
       const rpm = wheelRpm(this.gear);
-      const up = 2300 + throttle * 3900;
+      // at full throttle close to the red line, wherever this engine has it
+      const top = engine.redline > 7600 ? engine.redline * 0.93 : engine.redline < 6000 ? engine.redline * 0.97 : 6200;
+      const up = 2300 + throttle * (top - 2300);
       const down = 1150 + throttle * 1500;
       let next = this.gear;
       if (rpm > up && this.gear < gearbox.ratios.length) next++;

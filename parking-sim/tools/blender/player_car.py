@@ -123,6 +123,8 @@ def cut_recesses(sh):
             n = 14
             oval = lambda k: [(s - 0.10 + 0.17 * i / n, sp["handle_z"] + k * 0.026 * max(0.25, math.sqrt(max(0, 1 - (2 * i / n - 1) ** 2)))) for i in range(n + 1)]
             sh.recess(oval(1), oval(-1), "side", 0.014, "paint", nu=n, nv=2, mirror=m)
+        if sp.get("side_intake"):
+            sh.recess(*sp["side_intake"], "side", 0.055, nu=12, nv=12, mirror=m)
     sh.recess(*sp["grille"], "front", 0.045, nu=24)
     if sp["intake"]:
         sh.recess(*sp["intake"], "front", 0.05, nu=30, nv=4)
@@ -131,13 +133,15 @@ def cut_recesses(sh):
     sh.recess(*plate_area(sp), "back", 0.012, "paint", nu=14, nv=3)
 
 
-def round_lamp(sh, x, z, r, sunk, mat="headlight"):
+def round_lamp(sh, x, z, r, sunk, mat="headlight", ring=False):
     """A lamp as cars used to have them: chrome ring, deep reflector, domed glass with flutes."""
     p, _ = sh.front(x, z)
     at = Matrix.Translation(p + Vector((0, sunk, 0))) @ TO_FRONT
     sh.add(lathe("bezel", [(-0.03, r * 0.99), (0.012, r * 1.06), (0.019, r * 1.03), (0.020, r * 0.97), (0.010, r * 0.92), (-0.01, r * 0.91)], "chrome", 56, at))
     sh.add(lathe("bowl", [(0.004, r * 0.92), (-0.012, r * 0.80), (-0.028, r * 0.50), (-0.034, 0.0)], mat, 48, at, outwards=True))
     sh.add(lathe("bulb", [(-0.034, r * 0.16), (-0.012, r * 0.15), (-0.008, r * 0.08), (-0.008, 0.0)], "chrome", 24, at))
+    if ring:  # daytime running light around it
+        sh.add(lathe("drl", [(-0.004, r * 0.915), (0.004, r * 0.90), (0.004, r * 0.80), (-0.008, r * 0.78)], "drl", 56, at))
     sh.add(lathe("cover", [(0.010, r * 0.93), (0.017, r * 0.70), (0.021, r * 0.35), (0.022, 0.0)], "lamp_glass", 48, at, outwards=True))
 
 
@@ -153,7 +157,7 @@ def head_lamps(sh):
             sh.frame(*sp["blinkers"], "front", 0.004, "trim", offset=0.005, mirror=m, nu=10)
         if sp.get("round_head"):
             x, z, r = sp["round_head"]
-            round_lamp(sh, k * x, z, r, 0.004)
+            round_lamp(sh, k * x, z, r, 0.004, ring=sp["drl"] == "ring")
         elif sp.get("fluted_head"):  # one wide reflector behind ribbed glass
             head = sp["head"]
             (a, _), (b, _) = head[0][0], head[0][-1]
@@ -274,6 +278,11 @@ def front_and_rear(sh):
         f = (g0[0][1] - z) / (g0[0][1] - g1[0][1])
         w = g0[1][0] + (g1[1][0] - g0[1][0]) * f - 0.004
         sh.patch("slat", [(-w, z + 0.005), (w, z + 0.005)], [(-w + 0.002, z - 0.005), (w - 0.002, z - 0.005)], "front", sp.get("slat_mat", "chrome"), inset=sp.get("slat_in", 0.028), nu=24, nv=1)
+    for i in range(sp.get("bars", 0)):  # or upright ones
+        x = g0[0][0] + (g0[1][0] - g0[0][0]) * (i + 0.5) / sp["bars"]
+        sh.patch("bar", [(x - 0.004, g0[0][1] - 0.003), (x + 0.004, g0[0][1] - 0.003)], [(x - 0.004, g1[0][1] + 0.003), (x + 0.004, g1[0][1] + 0.003)], "front", "chrome", inset=sp["slat_in"], nu=1, nv=8)
+    for m in (False, True) if sp.get("side_intake") else ():
+        sh.patch("side_mesh", *sp["side_intake"], plane="side", mat="grille", inset=0.050, nu=8, nv=8, mirror=m)
     sh.stick(emblem(sp.get("emblem_r", 0.050), sp.get("emblem", "chevron")), sh.front(0, sp["emblem_z"]), lift=-sp["emblem_sunk"] or 0.001)
     if sp["intake"]:
         sh.patch("mesh", *sp["intake"], plane="front", mat="grille", inset=0.045, nu=30, nv=3)
@@ -751,7 +760,7 @@ def cabin(body):
     # rear-view mirror, sun visors, roof console: they hang from the top of the windscreen
     sh = Frame(body, fw[0] - 2.24, body.top(0, fw[0])[0].z - 1.46)
     zm = 1.295 if sh.dz < 0.2 else 1.255
-    if sp.get("old"):  # behind an upright windscreen everything hangs further back
+    if sp.get("old") or sp.get("upright"):  # behind an upright windscreen everything hangs further back
         at = next(s for s in (2.0 + 0.01 * i for i in range(80)) if sh.top_z(0, s) - 0.045 > zm + 0.033)
         sh = Frame(body, sh.ds + at - 2.0, sh.dz)
     rounded("mirror_shell", -0.125, 0.125, 2.035, 2.062, zm - 0.033, zm + 0.033, "trim", 0.012)

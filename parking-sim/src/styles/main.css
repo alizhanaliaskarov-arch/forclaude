@@ -502,10 +502,11 @@ body:not(.race-mode) .race-only { display: none; }
 .garage h2 { margin: 16px 0 0; font-size: 30px; font-weight: 800; line-height: 1; }
 .garage h3 { margin: 18px 0 8px; font: 600 19px/1 var(--sign-font); }
 .garage .lead { margin-top: 6px; font-size: 15px; }
-.garage .row { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 16px; }
+.garage .row { grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 16px; }
 .garage .stall { grid-template-rows: 14px minmax(0, 1fr) 22px; height: 112px; cursor: pointer; }
 .garage .bay .car { height: 70px; }
 .garage .stall.locked .car { opacity: 0.55; }
+.garage .stall > :last-child { font-size: 14px; letter-spacing: -0.02em; white-space: nowrap; }
 .need { display: inline-flex; align-items: center; gap: 3px; font: 800 17px/1 var(--sign-font); }
 .facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px 16px; margin: 14px 0 0; }
 .facts dt { color: #cfd2d4; font-size: 13px; line-height: 1.2; }

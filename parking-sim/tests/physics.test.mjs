@@ -20,10 +20,15 @@ const EXPECT = {
   suv: { hundred: [7, 9.5], stop: [34, 52], top: [175, 240], circle: [7, 11], grip: [0.65, 1.1], roll: [1.5, 8] },
   van: { hundred: [9, 12.5], stop: [34, 52], top: [165, 230], circle: [7, 11], grip: [0.65, 1.1], roll: [1.5, 8] },
   coupe: { hundred: [4, 5.5], stop: [31, 45], top: [240, 320], circle: [7, 11.5], grip: [0.75, 1.3], roll: [0.5, 5] },
+  u24: { hundred: [13, 20], stop: [36, 58], top: [130, 180], circle: [7.5, 11.5], grip: [0.6, 1.02], roll: [1.5, 9] },
+  pickup: { hundred: [8.5, 12], stop: [35, 54], top: [150, 215], circle: [8, 12.5], grip: [0.62, 1.05], roll: [1.5, 8.5] },
+  frame: { hundred: [5.5, 8], stop: [35, 54], top: [170, 240], circle: [7.5, 11.5], grip: [0.62, 1.05], roll: [1.5, 9] },
+  exec: { hundred: [4.5, 6.5], stop: [33, 48], top: [230, 300], circle: [8, 12], grip: [0.72, 1.2], roll: [1, 7] },
+  super: { hundred: [2.5, 3.6], stop: [28, 42], top: [280, 370], circle: [7, 11.5], grip: [0.8, 1.45], roll: [0.3, 4] },
 };
 let spec;
 let expect;
-const asphalt = { type: 'box', x: 0, z: 0, w: 4000, d: 4000, h: 1, y: -1 };
+const asphalt = { type: 'box', x: 0, z: 0, w: 4000, d: 12000, h: 1, y: -1 };
 const idle = { throttle: 0, brake: 0, steer: 0, handbrake: false, autoReverse: true };
 let failed = 0;
 

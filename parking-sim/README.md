@@ -65,9 +65,9 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - «Испытания и гонки»: ten contests on closed streets. Four trials against the clock (slalom, stop box, reversing, figure of eight),
   a drift for points, four races against three rivals, and a drive through open traffic. Gold, silver and bronze pay a prize once,
   a better medal pays the difference. A cone costs 2 s, a touched car 5 s. Afterwards the car is repaired for free.
-- The garage («Гараж») has nine cars. The saloon, the hatchback and the Ugra 70 are yours from the start. The Ugra 01 costs 4,000 ₽,
-  the Ugra 09 6,000 ₽, the Ugra 4×4 10,000 ₽, the SUV 15,000 ₽,
-  the minivan 25,000 ₽ and the coupé 45,000 ₽. Paint is free; five of the eight rim designs and two window tints cost money
+- The garage («Гараж») has fourteen cars. The saloon, the hatchback and the Ugra 70 are yours from the start. The Ugra 01 costs 4,000 ₽,
+  the Ugra 09 6,000 ₽, the Ugra 24 8,000 ₽, the Ugra 4×4 10,000 ₽, the SUV 15,000 ₽, the pickup 20,000 ₽,
+  the minivan 25,000 ₽, the off-roader on a frame 35,000 ₽, the business saloon 40,000 ₽, the coupé 45,000 ₽ and the supercar 90,000 ₽. Paint is free; five of the eight rim designs and two window tints cost money
   and can be tried on first. The «Тюнинг» tab improves the chosen car.
   The «Стайлинг» tab changes its looks: how high they sit, spoilers, stickers and words on the glass. Every car keeps its own look and tuning.
 - «Погода» sets the hour (day, sunset, night) and the weather (clear, cloudy, rain, fog), from the start screen or from the pause;
@@ -87,8 +87,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 
 ## What is in it
 
-- **Cars.** Saloon, hatchback, SUV, minivan and coupe of an invented brand, and four simple cars of another one (a small saloon, a
-  classic saloon, an angular hatchback and a short off-roader), each with its own body, lamps, size, weight, engine
+- **Cars.** Saloon, hatchback, SUV, pickup, minivan, square off-roader, business saloon, coupe and a supercar with its engine behind
+  the seats, all of an invented brand, and five simple cars of another one (a small saloon, a classic saloon, a big old saloon, an angular hatchback and a short off-roader), each with its own body, lamps, size, weight, engine
   and drive (front, rear or all wheels). Lamps with inner modules, tyres with tread and lettering, brakes, badges.
   The cabin has live gauges, a turning steering wheel and three working mirrors.
 - **City.** 600 x 610 m around the supermarket: ten streets, 22 junctions (five with lights), shops, offices, family houses,

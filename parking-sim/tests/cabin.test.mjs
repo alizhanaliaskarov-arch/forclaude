@@ -51,7 +51,7 @@ for (const spec of CARS) {
   const bend = t.run(2, { throttle: 0.3, steer: 0.35 }); // to the left
   t.run(1.5, { throttle: 0.3 });
   const stop = t.run(0.7, { brake: 1 });
-  const rest = t.run(5, { brake: 1 });
+  const rest = t.run(7, { brake: 1 }); // a fast one first has to come to a stop
   check(`${spec.id}: breathing and engine at a standstill`, size > 0.002 && size < 0.008 && Math.abs(still.max('pitch')) < 0.004, cm(size));
   check(`${spec.id}: pressed back, thrown forward`, go.min('z') < -0.012 && stop.max('z') > 0.02 && stop.max('pitch') > 0.005, `${cm(go.min('z'))}, ${cm(stop.max('z'))}`);
   check(`${spec.id}: leans out of the bend and looks into it`, bend.mean('x', 60) < -0.01 && bend.last.look > 0.03 && bend.mean('dx', 60) < -0.1, `${cm(bend.mean('x', 60))}, look ${((bend.last.look * 180) / Math.PI).toFixed(0)} deg, dice ${((bend.mean('dx', 60) * 180) / Math.PI).toFixed(0)} deg`);

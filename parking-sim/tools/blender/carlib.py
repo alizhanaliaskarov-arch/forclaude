@@ -409,11 +409,21 @@ class Shell:
         return self.cast(f - d * 5, d)
 
     # ---- cuts
+    def _torn(self):
+        """How many edges do not join exactly two faces."""
+        bm = bmesh.new()
+        bm.from_mesh(self.body.data)
+        n = sum(len(e.link_faces) != 2 for e in bm.edges)
+        bm.free()
+        return n
+
     def cut(self, cutter):
-        """Exact cuts now and then trip and leave next to nothing: then the cutter is nudged a little."""
+        """Exact cuts now and then trip and leave next to nothing, or a torn surface that spoils the
+        cuts after it: then the cutter is nudged a little."""
         whole = self.body.data.copy()
-        before = len(whole.polygons)
-        for nudge, careful in ((0, False), (0.00013, False), (0, True), (-0.00017, True)):
+        before, torn = len(whole.polygons), self._torn()
+        best = None
+        for nudge, careful in ((0, False), (0.00013, False), (0, True), (-0.00017, True), (0.0006, False), (-0.0009, False)):
             cutter.data.transform(Matrix.Translation((nudge, nudge * 0.7, nudge * 0.9)))
             m = self.body.modifiers.new("cut", "BOOLEAN")
             m.operation = "DIFFERENCE"
@@ -424,8 +434,16 @@ class Shell:
                 m.material_mode = "TRANSFER"
             apply_modifiers(self.body)
             if len(self.body.data.polygons) > before * 0.8:
-                break
+                more = self._torn() - torn
+                if best is None or more < best[0]:
+                    best = more, self.body.data.copy()
+                if more <= 0:
+                    break
             self.body.data = whole.copy()
+        if best:
+            self.body.data = best[1]
+            if best[0] > 0:
+                print("TORN", cutter.name, best[0])
         else:
             raise RuntimeError("cutter %s breaks the body" % cutter.name)
         if len(self.body.data.polygons) == before:
