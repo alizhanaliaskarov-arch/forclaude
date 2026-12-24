@@ -4,10 +4,16 @@ import { share } from './ambience.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { barkTextures, bladesTexture, foliageTexture, grassTextures, mulberry32, noiseTexture } from './textures.js';
 import { ASPHALT, KERB, LOT, ROAD, STREET, WALK, builtUp } from './layout.js';
-import { BLOCK, BOX, HALF, LAWN_Y, NODES, POND, SITE, TOWN, TREES } from '../city/plan.js';
+import { BLOCK, BOX, COAST, HALF, LAWN_Y, NODES, PLAZA, POND, SITE, TOWN, TOWN2, TOWNS, TREES, inEast } from '../city/plan.js';
+import { HIGHWAY, onHighway } from '../city/highway.js';
+import { roadsideTrees } from '../city/HighwayScene.js';
+import { buildPalms } from '../city/Palms.js';
+import { REGIONS, REGION_GLSL, TALL } from './regions.js';
 import { GRASS_Y } from '../physics/PhysicsWorld.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
+/** Around the highway the lawn follows its bends. */
+const CORRIDOR = [TOWN.x1 + BOX, -60, TOWN2.x0 - BOX, 230];
 /** Where the big lawn has holes: the paved parts of the site and the whole city around it. */
 const PAVED = (() => {
   const [x0, z0, x1, z1] = [TOWN.x0 - HALF, TOWN.z0 - HALF, TOWN.x1 + HALF, TOWN.z1 + HALF];
@@ -16,6 +22,10 @@ const PAVED = (() => {
     ...ASPHALT.filter((r) => r[3] <= s.z1), // the car park and the access road
     [x0, z0, x1, s.z0], [x0, s.z0, s.x0, s.z1], [s.x1, s.z0, x1, s.z1], [x0, s.z1, x1, z1],
     ...NODES.filter((n) => Math.abs(n.x) === 150 && (n.z === -180 || n.z === 161)).map((n) => [n.x - BOX, n.z - BOX, n.x + BOX, n.z + BOX]),
+    [TOWN2.x0 - HALF, TOWN2.z0 - HALF, TOWN2.x1 + HALF, TOWN2.z1 + HALF],
+    ...TOWNS.map(({ gate, x0: a, x1: b }) => (gate.side === 'e' ? [b + HALF, gate.z - BOX, b + BOX, gate.z + BOX] : [a - BOX, gate.z - BOX, a - HALF, gate.z + BOX])),
+    CORRIDOR,
+    [COAST.sand, -2500, 2500, 2500],
   ];
 })();
 const CLUMPS = 5; // balls of leaves per tree
@@ -92,6 +102,10 @@ export class Greenery {
     this.buildLawn(quality, anisotropy, planted.soil);
     this.fineTrees = quality.name === 'high' ? 45 : 18;
     this.buildTrees(quality, planted.trees, quality.townTrees ?? 1);
+    const palms = buildPalms(litBothSides);
+    this.palms = palms.group;
+    this.group.add(palms.group);
+    this.solids.push(...palms.solids);
     this.buildBushes([...planted.bushes, ...this.hedges()]);
     this.buildTufts(quality.tufts);
   }
@@ -115,7 +129,7 @@ export class Greenery {
     // so coarsely across it that the grass can win over the road. So the lawn is tiled, with
     // small tiles nearby, and has real holes where the ground is paved.
     const lines = (from, a, b) => [...new Set([...from, ...PAVED.flatMap((r) => [r[a], r[b]])])].sort((x, y) => x - y);
-    const xs = lines([-2500, -1100, -600, -240, -120, 120, 240, 600, 1100, 2500], 0, 2);
+    const xs = lines([-2500, -1100, -600, -240, -120, 120, 240, 600, 1100, 1600, 2500], 0, 2);
     const zs = lines([-2500, -1100, -500, -240, -120, 70, 110, 240, 500, 1100, 2500], 1, 3);
     const pos = [];
     const uv = [];
@@ -127,6 +141,25 @@ export class Greenery {
         for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]]) {
           pos.push(x, GRASS_Y, z);
           uv.push(x / 10, z / 10);
+        }
+      }
+    }
+    const along = Math.round((HIGHWAY.length - 2 * BOX) / 8);
+    for (const k of [-1, 1]) {
+      const row = (i) => {
+        const p = onHighway(BOX + ((HIGHWAY.length - 2 * BOX) * i) / along, k * (HIGHWAY.edge - 0.1));
+        const rim = k < 0 ? CORRIDOR[1] : CORRIDOR[3];
+        return [0, 0.06, 0.25, 1].map((t) => [p.x, p.z + (rim - p.z) * t]);
+      };
+      for (let i = 0; i < along; i++) {
+        const [a, b] = [row(i), row(i + 1)];
+        for (let j = 0; j < 3; j++) {
+          const quad = [a[j], b[j], b[j + 1], a[j], b[j + 1], a[j + 1]];
+          if (k > 0) quad.reverse();
+          for (const [x, z] of quad) {
+            pos.push(x, GRASS_Y, z);
+            uv.push(x / 10, z / 10);
+          }
         }
       }
     }
@@ -189,9 +222,17 @@ export class Greenery {
     const town = TREES.filter((_, i) => (i * 0.618) % 1 < share).map((t) => ({ ...t, y: LAWN_Y - 0.02 }));
     const inside = (b) => (t) => t.x > b.x0 && t.x < b.x1 && t.z > b.z0 && t.z < b.z1;
     const near = list.filter(inside(SITE));
-    const wild = list.filter((t) => !near.includes(t));
+    const wild = list.filter((t) => !near.includes(t) && !inEast(t.x, t.z, 4));
     const groups = [near, ...Object.values(BLOCK).map((b) => town.filter(inside(b)))];
     for (const s of [-1, 1]) for (const k of [-1, 1]) groups.push(wild.filter((t) => (t.x < 0 ? -1 : 1) === s && (t.z < 125 ? -1 : 1) === k));
+    // beside the highway, and a belt around the second city
+    const road = roadsideTrees(Math.round(260 * share));
+    const belt = (x, z) => {
+      if (!inEast(x, z, 4)) road.push({ x: x + (rnd() - 0.5) * 3, z: z + (rnd() - 0.5) * 4, h: 2.8 + rnd() * 1.6, crown: 1.8 + rnd() * 0.8 });
+    };
+    for (let x = TOWN2.x0 - 10; x < TOWN2.x1 - 6; x += 13) for (const z of [TOWN2.z0 - 14, TOWN2.z1 + 14]) belt(x, z);
+    for (let z = TOWN2.z0; z < TOWN2.z1 + 6; z += 13) belt(TOWN2.x0 - 14, z);
+    for (let x = 300; x < 1900; x += 220) groups.push(road.filter((t) => t.x >= x && t.x < x + 220));
     for (const g of groups) if (g.length) this.grove(g, trunk, bark, crowns);
   }
 
@@ -246,17 +287,20 @@ export class Greenery {
     this.group.add(far);
     const box = new THREE.Box2();
     for (const t of list) box.expandByPoint(new THREE.Vector2(t.x, t.z));
-    this.groves.push({ box, crowns, far });
+    this.groves.push({ box, trunks, crowns, far });
   }
 
   /** Light crowns for the groves that are far from the camera. */
   update(eye) {
     const p = new THREE.Vector2(eye.x, eye.z);
-    for (const { box, crowns, far } of this.groves) {
-      const light = box.distanceToPoint(p) + Math.max(0, eye.y - 20) > this.fineTrees;
+    for (const { box, trunks, crowns, far } of this.groves) {
+      const d = box.distanceToPoint(p);
+      const light = d + Math.max(0, eye.y - 20) > this.fineTrees;
       crowns.visible = !light;
-      far.visible = light;
+      far.visible = light && d < 750;
+      trunks.visible = d < 260;
     }
+    this.palms.visible = TOWN2.x0 - eye.x < 650;
   }
 
   /** Clipped hedges behind the sidewalk on the east and west side of the car park. */
@@ -346,13 +390,27 @@ export class Greenery {
    * @param covers meshes that lie on the ground: no grass grows through them @param solids what stands on it
    */
   sow({ grass: { count, span, map } }, covers, solids) {
-    const area = { x0: -335, z0: -215, w: 680, d: 680 };
     const c = document.createElement('canvas');
-    c.width = c.height = map;
+    [c.width, c.height] = [map, map * TALL];
     const g = c.getContext('2d', { willReadFrequently: false });
     g.fillStyle = '#000';
-    g.fillRect(0, 0, map, map);
-    g.setTransform(map / area.w, 0, 0, map / area.d, (-area.x0 * map) / area.w, (-area.z0 * map) / area.d);
+    g.fillRect(0, 0, c.width, c.height);
+    for (const r of REGIONS) this.paintLand(g, r, c, covers, solids);
+    const land = new THREE.CanvasTexture(c);
+    land.generateMipmaps = false;
+    land.minFilter = THREE.LinearFilter;
+    land.flipY = false;
+    this.blades = this.growBlades(count, span, land);
+  }
+
+  /** One of the pieces of the map that says where grass grows. */
+  paintLand(g, area, c, covers, solids) {
+    const [top, tall] = [area.v0 * c.height, (area.v1 - area.v0) * c.height];
+    g.save();
+    g.beginPath();
+    g.rect(0, top, c.width, tall);
+    g.clip();
+    g.transform(c.width / area.w, 0, 0, tall / area.d, (-area.x0 * c.width) / area.w, top - (area.z0 * tall) / area.d);
     const triangles = (geo, color, grow) => {
       const p = geo.attributes.position;
       const n = geo.attributes.normal;
@@ -376,25 +434,26 @@ export class Greenery {
       }
     };
     // green: lawn, red: how high it lies
-    triangles(this.ground[0].geometry, (y) => `rgb(${Math.round(((y + 0.1) / 0.4) * 255)},255,0)`, 0.35);
+    triangles(this.ground[0].geometry, (y) => y > 0.3 ? '#000' : `rgb(${Math.round(((y + 0.1) / 0.4) * 255)},255,0)`, 0.35);
     for (const m of covers) if (['slabs', 'asphalt', 'kerbs'].includes(m.name)) triangles(m.geometry, () => '#000', 0.5);
     g.fillStyle = '#000';
     for (const s of solids) {
-      if (s.type !== 'box' || s.h < 0.3 || s.y < 0) continue;
+      if (s.type !== 'box' || s.h < 0.3 || s.y < 0 || s.y > 1) continue;
       g.save();
       g.translate(s.x, s.z);
       g.rotate(-(s.rot || 0));
       g.fillRect(-s.w / 2 - 0.2, -s.d / 2 - 0.2, s.w + 0.4, s.d + 0.4);
       g.restore();
     }
-    g.beginPath();
-    g.ellipse(POND.x, POND.z, POND.a + 1, POND.b + 1, 0, 0, 7);
-    g.fill();
-    const land = new THREE.CanvasTexture(c);
-    land.generateMipmaps = false;
-    land.minFilter = THREE.LinearFilter;
-    land.flipY = false;
+    for (const [x, z, a, b] of [[POND.x, POND.z, POND.a + 1, POND.b + 1], [PLAZA.x, PLAZA.z, PLAZA.r + 0.3, PLAZA.r + 0.3]]) {
+      g.beginPath();
+      g.ellipse(x, z, a, b, 0, 0, 7);
+      g.fill();
+    }
+    g.restore();
+  }
 
+  growBlades(count, span, land) {
     const { rnd } = this;
     const tuft = mergeGeometries([0.3, 1.9].map((a) => new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(a)));
     const geo = new THREE.InstancedBufferGeometry();
@@ -408,13 +467,14 @@ export class Greenery {
     const mat = new THREE.MeshStandardMaterial({ map: bladesTexture(128), alphaTest: 0.4, roughness: 1, side: THREE.DoubleSide, color: 0xa09c70 });
     mat.onBeforeCompile = (sh) => {
       share(sh);
-      Object.assign(sh.uniforms, { land: { value: land }, landArea: { value: new THREE.Vector4(area.x0, area.z0, 1 / area.w, 1 / area.d) }, patchMap: { value: this.patches } });
+      Object.assign(sh.uniforms, { land: { value: land }, patchMap: { value: this.patches } });
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 aSpot;\nuniform sampler2D land;\nuniform vec4 landArea;\nuniform float uTime;\nvarying vec2 vField;')
+        .replace('#include <common>', '#include <common>\nattribute vec4 aSpot;\nuniform sampler2D land;\nuniform float uTime;\nvarying vec2 vField;\n' + REGION_GLSL)
         .replace('#include <begin_vertex>', `
           const float SPAN = ${span.toFixed(1)};
           vec2 spot = mod(aSpot.xy - cameraPosition.xz + SPAN * 0.5, SPAN) - SPAN * 0.5 + cameraPosition.xz;
-          vec4 lawn = texture2D(land, (spot - landArea.xy) * landArea.zw);
+          vec2 place = regionAt(spot);
+          vec4 lawn = place.x < 0.0 ? vec4(0.0) : texture2D(land, place);
           float grown = aSpot.w * step(0.97, lawn.g) * smoothstep(0.5, 0.36, length(spot - cameraPosition.xz) / SPAN);
           vec2 turn = vec2(cos(aSpot.z), sin(aSpot.z));
           vec3 transformed = position * vec3(0.62, 0.15, 0.62) * grown;
@@ -432,7 +492,7 @@ export class Greenery {
     mesh.receiveShadow = true;
     mesh.name = 'grass-blades';
     this.group.add(mesh);
-    this.blades = mesh;
     tuft.dispose();
+    return mesh;
   }
 }

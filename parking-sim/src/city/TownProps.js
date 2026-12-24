@@ -1,7 +1,7 @@
 // Things that stand in the streets of the city: traffic lights, lamps, signs, benches, a playground,
 // the pond.
 import * as THREE from 'three';
-import { BLOCK, BOX, DIR, HALF, ISLANDS, LAMPS, LAWN_Y, NODES, PLAY, POND, SPOTS, STOP_LINE } from './plan.js';
+import { BLOCK, BOX, DIR, HALF, ISLANDS, LAMPS, LAWN_Y, NODES, PLAY, PLAZA, POND, SPOTS, STOP_LINE, halfOf } from './plan.js';
 import { lightAt } from './network.js';
 import { glowTexture } from '../world/ambience.js';
 
@@ -23,6 +23,13 @@ export function furnish(id, props) {
   }
   for (const p of PLAY.filter(inBlock(b))) playground(props, p);
   if (id === 'S3') pond(props);
+  if (id === 'C2') { // around the fountain
+    for (let i = 0; i < 8; i++) {
+      const a = (i + 0.5) * (Math.PI / 4);
+      props.bench(PLAZA.x + Math.cos(a) * 8.6, PLAZA.z + Math.sin(a) * 8.6, Math.atan2(-Math.cos(a), -Math.sin(a)), LAWN_Y);
+    }
+    for (const [dx, dz] of [[26, 3.4], [-26, -3.4], [3.4, 32], [-3.4, -32]]) props.lamp(PLAZA.x + dx, PLAZA.z + dz, LAWN_Y, [[Math.abs(dx) > 5 ? 0 : -Math.sign(dx), Math.abs(dx) > 5 ? -Math.sign(dz) : 0]], 4.6);
+  }
   for (const i of ISLANDS) {
     if (!inBlock(b)(i) || i.kind !== 'stalls') continue;
     const alongX = i.halfW > i.halfL;
@@ -95,17 +102,18 @@ export class Signals {
         const r = [d[1], -d[0]]; // to the driver's right
         const at = (s, q) => [n.x + d[0] * s + r[0] * q, n.z + d[1] * s + r[1] * q];
         const face = Math.atan2(d[0], d[1]);
+        const half = halfOf(n, leg);
         if (!n.lights) {
           if (n.count === 3) {
-            const [x, z] = at(BOX + 1.2, HALF + 0.75);
+            const [x, z] = at(BOX + 1.2, half + 0.75);
             props.sign(n.minor === leg ? 'giveway' : 'mainroad', x, z, face);
           }
           continue;
         }
-        const [px, pz] = at(BOX - 0.4, HALF + 0.8);
+        const [px, pz] = at(BOX - 0.4, half + 0.8);
         metal.pole(0x4a5056, px, TOP, pz, 0.1, 5.7, 10, 0.075);
         matte.pole(0x33373b, px, TOP, pz, 0.17, 0.5, 10, 0.15);
-        const [ax, az] = at(BOX - 0.4, 2.1);
+        const [ax, az] = at(BOX - 0.4, half > HALF ? 3.4 : 2.1);
         metal.bar(0x4a5056, [px, 5.65, pz], [ax, 5.85, az], 0.055, 8);
         props.solids.push({ type: 'pole', x: px, z: pz, r: 0.13, h: 5.8 });
         for (const [x, y, z] of [[px, 2.75, pz], [ax, 5.05, az]]) {
@@ -119,7 +127,7 @@ export class Signals {
             spots.push({ node: n, leg, lamp: i, x: cx + d[0] * 0.116, y: ly, z: cz + d[1] * 0.116, face });
           }
         }
-        props.sign('crosswalk', ...at(STOP_LINE - 0.9, HALF + 0.75), face);
+        props.sign('crosswalk', ...at(STOP_LINE - 0.9, half + 0.75), face);
       }
     }
     const disc = new THREE.CircleGeometry(0.125, 16);

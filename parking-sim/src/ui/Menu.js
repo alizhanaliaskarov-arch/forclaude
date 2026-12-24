@@ -6,6 +6,7 @@ import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, TINTS, carById, power, turningCi
 import { DELIVERY, CAN, PETROL, WASH, clean } from '../game/upkeep.js';
 import { eventCard, eventResult, stageResult, eventsScreen } from './races.js';
 import { TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
+import { VIEWS } from './CityMap.js';
 import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS, nameOn, stancesOf } from '../vehicle/styling.js';
 import { STEPS, UPGRADES, sprint, stopping, tune } from '../vehicle/tuning.js';
 
@@ -348,14 +349,15 @@ export class Menu {
   }
 
   /** @param city CityDrive: where to and how far @param draw paints the canvas @param health of the car, percent @param care see upkeep() */
-  map(city, draw, health, care) {
+  map(city, draw, health, care, shown) {
     const t = this.progress.trips;
     this.show('map', `<div class="panel"><h1>Карта города</h1>
       <p class="where">${city.place.title}</p><p class="lead">${city.place.about} По улицам ${Math.round(city.route.length / 10) * 10} м.${city.errand || city.session.state === 'done' ? '' : ` Заплатят <b>${roubles(this.progress.tripPay(city.metres, !city.faults))}</b>${city.faults ? ', нарушение уже есть' : ', если без нарушений'}.`}</p>
-      <div class="acts">${button('resume', 'Поехали', 'main')}${button('address', 'Другой адрес')}${city.errand === 'fuel' ? '' : button('errand:fuel', 'На заправку')}${city.errand === 'wash' ? '' : button('errand:wash', `На мойку, ${roubles(WASH)}`)}${health < 100 && city.errand !== 'service' ? button('errand:service', `В автосервис, ремонт ${this.bill(health)}`, 'wide') : ''}</div>
+      <div class="acts">${button('resume', 'Поехали', 'main')}${button('address', 'Другой адрес')}${button('across', 'В другой город')}${city.errand === 'fuel' ? '' : button('errand:fuel', 'На заправку')}${city.errand === 'wash' ? '' : button('errand:wash', `На мойку, ${roubles(WASH)}`)}${health < 100 && city.errand !== 'service' ? button('errand:service', `В автосервис, ремонт ${this.bill(health)}`, 'wide') : ''}</div>
       ${this.upkeep(care)}${this.condition(health)}<p class="lead">Нажмите на карту, чтобы выбрать место самому.</p>
       ${t.done ? `<p class="lead">Поездок: ${t.done}. Без нарушений подряд: ${t.clean}, лучший результат ${t.best}.</p>` : ''}</div>
-      <canvas id="bigmap" role="img" aria-label="Карта города. Нажмите, чтобы выбрать, куда ехать."></canvas>`);
+      <div class="chart"><div class="views" role="group" aria-label="Что показать">${VIEWS.map((v, i) => `<button type="button" data-act="view:${i}" aria-pressed="${i === shown}">${v}</button>`).join('')}</div>
+      <canvas id="bigmap" role="img" aria-label="Карта города. Нажмите, чтобы выбрать, куда ехать."></canvas></div>`);
     draw(this.root.querySelector('#bigmap'));
   }
 

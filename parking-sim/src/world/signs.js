@@ -1,8 +1,8 @@
 // Faces of the traffic signs, painted into one 1024 x 1024 atlas of 256 px cells.
 import * as THREE from 'three';
 
-const CELLS = ['parking', 'speed10', 'speed40', 'giveway', 'stop', 'crosswalk', 'wheelchair', 'noentry', 'onewayRight', 'onewayLeft', 'carts', 'mainroad'];
-export const ROUND = new Set(['speed10', 'speed40', 'noentry', 'stop']);
+const CELLS = ['parking', 'speed10', 'speed40', 'giveway', 'stop', 'crosswalk', 'wheelchair', 'noentry', 'onewayRight', 'onewayLeft', 'carts', 'mainroad', 'speed60', 'speed90'];
+export const ROUND = new Set(['speed10', 'speed40', 'speed60', 'speed90', 'noentry', 'stop']);
 
 export function signCell(name) {
   const i = CELLS.indexOf(name);
@@ -73,6 +73,8 @@ export function signAtlas(anisotropy) {
     parking: () => { plate('#1b57b5'); text('P', 190, 140); },
     speed10: () => limit('10'),
     speed40: () => limit('40'),
+    speed60: () => limit('60'),
+    speed90: () => limit('90'),
     giveway: () => {
       poly([[4, 24], [252, 24], [128, 240]], '#c3141c');
       poly([[46, 48], [210, 48], [128, 190]], '#f7f7f4');

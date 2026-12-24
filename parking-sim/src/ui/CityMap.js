@@ -1,34 +1,57 @@
 // The map of the city: a small one that turns with the car, and a big one to choose a place on.
-import { BLOCK, BUILDINGS, EDGES, ISLANDS, LAWNS, NODES, PARK_PATHS, POND, STREETS, TOWN, HALF, FUEL, WASHING, blockOutline, notchRect } from '../city/plan.js';
+import { BLOCK, BUILDINGS, COAST, EDGES, HALF, ISLANDS, LAWNS, NODES, PARK_PATHS, PLAZA, POND, SEA_PATHS, STATIONS, STREETS, TOWN, TOWN2, TOWNS, WASHING, blockOutline, notchRect, townOf } from '../city/plan.js';
+import { HIGHWAY, onHighway } from '../city/highway.js';
 import { BLOCKS, LOT, ROAD, SHOP, STREET } from '../world/layout.js';
 
 const EDGE = 40; // metres shown around the ring road
-const W = TOWN.x1 - TOWN.x0 + 2 * EDGE;
-const H = TOWN.z1 - TOWN.z0 + 2 * EDGE;
-const C = { land: '#2b3a2c', block: '#50555a', lawn: '#3f5a3c', street: '#9ea2a5', house: '#c9c3b4', water: '#4f8fae', path: '#8a8f86', yard: '#83878b', route: '#ffc928', me: '#ffffff' };
+const FAR = TOWN2.x1 + 110; // how much of the sea is shown
+/** The pictures the map is made of; `fine` = pixels per metre compared with the cities. */
+const PIECES = [
+  { x0: TOWN.x0 - EDGE, z0: TOWN.z0 - EDGE, x1: TOWN.x1 + EDGE, z1: TOWN.z1 + EDGE, fine: 1 },
+  { x0: TOWN2.x0 - EDGE, z0: TOWN2.z0 - EDGE, x1: FAR, z1: TOWN2.z1 + EDGE, fine: 1 },
+  { x0: TOWN.x1 + EDGE, z0: -100, x1: TOWN2.x0 - EDGE, z1: 250, fine: 0.7 },
+];
+const ALL = { x0: PIECES[0].x0, z0: PIECES[0].z0, x1: FAR, z1: PIECES[0].z1 };
+/** What the big map can show. */
+export const VIEWS = [...TOWNS.map((t) => t.name), 'Вся карта'];
+const C = { land: '#2b3a2c', block: '#50555a', lawn: '#3f5a3c', street: '#9ea2a5', house: '#c9c3b4', water: '#4f8fae', path: '#8a8f86', sand: '#b7a47b', yard: '#83878b', route: '#ffc928', me: '#ffffff' };
 const FONT = '"Sofia Sans Condensed", "Arial Narrow", Arial, sans-serif';
-const PLACES = [['Супермаркет', SHOP.x, SHOP.front - SHOP.depth / 2], ['Заправка', FUEL.x - 30, FUEL.z - 12], ['Автосервис', FUEL.x - 62, FUEL.z + 26], ['Автомойка', WASHING.x, WASHING.z + 13], ['Офисы', 235, 60], ['Парк', 60, 335], ['Торговый центр', 225, 385]];
+const { W2: FUEL, A2: FUEL2 } = STATIONS;
+const PLACES = [
+  [['Супермаркет', SHOP.x, SHOP.front - SHOP.depth / 2], ['Заправка', FUEL.x - 30, FUEL.z - 12], ['Автосервис', FUEL.x - 62, FUEL.z + 26], ['Автомойка', WASHING.x, WASHING.z + 13], ['Офисы', 235, 60], ['Парк', 60, 335], ['Торговый центр', 225, 385]],
+  [['Заправка', FUEL2.x - 22, FUEL2.z - 12], ['Автосервис', FUEL2.x - 40, FUEL2.z + 26], ['Гостиница «Маяк»', 1725, -92], ['Гостиница «Прибой»', 1725, 192], ['Парк', 1725, 60], ['Маяк', 1862, 28], ['Море', 1862, 200]],
+  [],
+];
 
-function paint(k) {
+function paint({ x0: left, z0: top, x1: right, z1: low, fine }, k0) {
+  const k = k0 * fine;
   const c = document.createElement('canvas');
-  [c.width, c.height] = [Math.round(W * k), Math.round(H * k)];
+  [c.width, c.height] = [Math.round((right - left) * k), Math.round((low - top) * k)];
   const g = c.getContext('2d');
   g.scale(k, k);
-  g.translate(EDGE - TOWN.x0, EDGE - TOWN.z0);
+  g.translate(-left, -top);
   const box = (color, x0, z0, x1, z1) => {
     g.fillStyle = color;
     g.fillRect(x0, z0, x1 - x0, z1 - z0);
   };
-  box(C.land, TOWN.x0 - EDGE, TOWN.z0 - EDGE, TOWN.x1 + EDGE, TOWN.z1 + EDGE);
+  box(C.land, left, top, right, low);
+  box(C.sand, COAST.walk, top, COAST.water, low);
+  box(C.water, COAST.water, top, right, low);
+  box(C.block, TOWN2.x1, TOWN2.z0 - 8, COAST.walk, TOWN2.z1 + 8);
+  box(C.path, COAST.walk, 6.8, 1866, 13.2);
   g.strokeStyle = C.street;
   g.lineWidth = 2 * HALF;
   g.lineCap = 'round';
   for (const e of EDGES) {
+    if (e.highway) continue;
     g.beginPath();
     g.moveTo(NODES[e.a].x, NODES[e.a].z);
     g.lineTo(NODES[e.b].x, NODES[e.b].z);
     g.stroke();
   }
+  const road = Array.from({ length: 141 }, (_, i) => onHighway((HIGHWAY.length * i) / 140)).map((p) => [p.x, p.z]);
+  line(g, road, 2 * HIGHWAY.edge, C.street);
+  line(g, road, 1, C.block);
   for (const [id, b] of Object.entries(BLOCK)) {
     g.beginPath();
     for (const p of blockOutline(b)) g.lineTo(...p);
@@ -39,11 +62,13 @@ function paint(k) {
     for (const r of LAWNS[id] || []) box(C.lawn, ...r);
   }
   for (const i of ISLANDS) box(C.lawn, i.x - i.halfW, i.z - i.halfL, i.x + i.halfW, i.z + i.halfL);
-  for (const r of PARK_PATHS()) box(C.path, ...r);
-  g.beginPath();
-  g.ellipse(POND.x, POND.z, POND.a, POND.b, 0, 0, Math.PI * 2);
-  g.fillStyle = C.water;
-  g.fill();
+  for (const r of [...PARK_PATHS(), ...SEA_PATHS]) box(C.path, ...r);
+  for (const [color, x, z, a, b] of [[C.water, POND.x, POND.z, POND.a, POND.b], [C.path, PLAZA.x, PLAZA.z, PLAZA.r, PLAZA.r], [C.water, PLAZA.x, PLAZA.z, 3, 3], [C.block, 1877, 10, 8, 8], [C.house, 1877, 10, 3, 3]]) {
+    g.beginPath();
+    g.ellipse(x, z, a, b, 0, 0, Math.PI * 2);
+    g.fillStyle = color;
+    g.fill();
+  }
   // the block with the car park
   box(C.lawn, -145, -175, 145, 156);
   box(C.yard, -LOT.width / 2, -LOT.depth / 2, LOT.width / 2, LOT.depth / 2);
@@ -55,7 +80,7 @@ function paint(k) {
     box(C.house, b.x - w / 2, b.z - d / 2, b.x + w / 2, b.z + d / 2);
   }
   box(C.house, WASHING.x - WASHING.l / 2, WASHING.z - WASHING.w / 2, WASHING.x + WASHING.l / 2, WASHING.z + WASHING.w / 2);
-  for (const k2 of [FUEL.shop, FUEL.wash]) box(C.house, k2.x - k2.w / 2, k2.z - k2.d / 2, k2.x + k2.w / 2, k2.z + k2.d / 2);
+  for (const k2 of [FUEL.shop, FUEL.wash, FUEL2.shop, FUEL2.wash]) box(C.house, k2.x - k2.w / 2, k2.z - k2.d / 2, k2.x + k2.w / 2, k2.z + k2.d / 2);
   return c;
 }
 
@@ -103,10 +128,21 @@ export class CityMap {
     this.small = canvas;
     this.k = fine ? 2.2 : 1.6; // pixels per metre of the stored picture
     this.timer = 0;
+    this.pictures = [];
+    this.shown = 0; // see VIEWS
   }
 
-  get base() {
-    return (this.picture ??= paint(this.k)); // painted when it is needed for the first time
+  /** Draws the pieces that touch an area; each is painted when it is needed for the first time. */
+  ground2d(g, { x0, z0, x1, z1 }) {
+    PIECES.forEach((p, i) => {
+      if (p.x0 > x1 || p.x1 < x0 || p.z0 > z1 || p.z1 < z0) return;
+      g.drawImage((this.pictures[i] ??= paint(p, this.k)), p.x0, p.z0, p.x1 - p.x0, p.z1 - p.z0);
+    });
+  }
+
+  /** The big map opens with the city the car is in. */
+  center(me) {
+    this.shown = townOf(me.x);
   }
 
   fit(canvas) {
@@ -133,7 +169,7 @@ export class CityMap {
     g.rotate(me.yaw + Math.PI);
     g.scale(k, k);
     g.translate(-me.x, -me.z);
-    g.drawImage(this.base, TOWN.x0 - EDGE, TOWN.z0 - EDGE, W, H);
+    this.ground2d(g, { x0: me.x - 190, z0: me.z - 190, x1: me.x + 190, z1: me.z + 190 });
     if (route) {
       line(g, route.points, 7, '#1d1a10');
       line(g, route.points, 5, C.route);
@@ -163,14 +199,26 @@ export class CityMap {
   /** The big map, north up. */
   drawBig(canvas, me, route, target) {
     const [g, w, h] = this.fit(canvas);
+    const area = PIECES[this.shown] && this.shown < 2 ? PIECES[this.shown] : ALL;
+    const [W, H] = [area.x1 - area.x0, area.z1 - area.z0];
     const k = Math.min(w / W, h / H);
     const [ox, oy] = [(w - W * k) / 2, (h - H * k) / 2];
-    this.view = { k, ox, oy };
-    const at = (x, z) => [ox + (x - TOWN.x0 + EDGE) * k, oy + (z - TOWN.z0 + EDGE) * k];
+    this.view = { k, ox, oy, area };
+    const at = (x, z) => [ox + (x - area.x0) * k, oy + (z - area.z0) * k];
     g.fillStyle = C.land;
     g.fillRect(0, 0, w, h);
     g.imageSmoothingQuality = 'high';
-    g.drawImage(this.base, ox, oy, W * k, H * k);
+    g.save();
+    g.translate(...at(0, 0));
+    g.scale(k, k);
+    // the sea and its beach go on beyond the pictures
+    const [far, high, deep] = [area.x1 + w / k, area.z0 - h / k, 3 * (h / k)];
+    for (const [color, x] of [[C.sand, COAST.walk], [C.water, COAST.water]]) {
+      g.fillStyle = color;
+      g.fillRect(x, high, far - x, deep);
+    }
+    this.ground2d(g, { x0: area.x0 - ox / k, z0: area.z0 - oy / k, x1: area.x1 + ox / k, z1: area.z1 + oy / k });
+    g.restore();
     if (route) {
       const pts = route.points.map((p) => at(...p));
       line(g, pts, 8, '#1d1a10');
@@ -188,19 +236,26 @@ export class CityMap {
       g.fillText(text, x, y);
     };
     const size = Math.max(11, Math.min(15, w / 44));
+    if (area === ALL) {
+      TOWNS.forEach((t) => label(t.name, ...at((t.x0 + t.x1) / 2, t.z0 - 55), size + 3, 800));
+      const [x, y] = at(850, 120);
+      label(HIGHWAY.name, x, y, size, 600);
+    } else if (this.shown) label('Шоссе, Громов', ...at(1408, 30), size - 1, 600);
+    else label('Шоссе, Белая Бухта', ...at(278, 143), size - 1, 600);
     for (const s of STREETS) {
+      if (area === ALL || s.town !== this.shown) continue;
       const name = s.name.replace(' улица', '');
-      if (s.z !== undefined) label(name, ...at(s.z === -180 || s.z === 161 ? 75 : s.z === -10 ? 225 : -75, s.z), size, 600);
+      if (s.z !== undefined) label(name, ...at(s.town ? 1595 : s.z === -180 || s.z === 161 ? 75 : s.z === -10 ? 225 : -75, s.z), size, 600);
       else {
         g.save();
-        g.translate(...at(s.x, s.x === 0 ? 365 : -95));
+        g.translate(...at(s.x, s.town ? (s.x === 1400 ? 215 : -60) : s.x === 0 ? 365 : -95));
         g.rotate(-Math.PI / 2);
         label(name, 0, 0, size, 600);
         g.restore();
       }
     }
     const small = w < 460; // too small for the names of three neighbours
-    for (const [text, x, z] of PLACES) if (!small || !/^Авто/.test(text)) label(text, ...at(x, z), size + 1, 800);
+    for (const [text, x, z] of PLACES[this.shown]) if (!small || !/^Авто/.test(text)) label(text, ...at(x, z), size + 1, 800);
     if (target) sign(g, ...at(target.x, target.z), 11);
     g.save();
     g.translate(...at(me.x, me.z));
@@ -212,7 +267,7 @@ export class CityMap {
   /** Place on the ground under a point of the big map. */
   ground(canvas, clientX, clientY) {
     const r = canvas.getBoundingClientRect();
-    const { k, ox, oy } = this.view;
-    return [(clientX - r.left - ox) / k + TOWN.x0 - EDGE, (clientY - r.top - oy) / k + TOWN.z0 - EDGE];
+    const { k, ox, oy, area } = this.view;
+    return [(clientX - r.left - ox) / k + area.x0, (clientY - r.top - oy) / k + area.z0];
   }
 }

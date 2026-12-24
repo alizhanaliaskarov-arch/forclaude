@@ -13,7 +13,9 @@ import { buildRoads } from './Roads.js';
 import { TownBuildings, newBatches } from '../city/Buildings.js';
 import { buildTownGround } from '../city/TownGround.js';
 import { Signals, furnish, water } from '../city/TownProps.js';
-import { BLOCK } from '../city/plan.js';
+import { BLOCK, COAST, LAMPS } from '../city/plan.js';
+import { Panels, buildHighwayGround, furnishHighway } from '../city/HighwayScene.js';
+import { buildSea, furnishCoast } from '../city/Coast.js';
 import { CarWash } from '../city/CarWash.js';
 import { lightTheLamps } from './ambience.js';
 import { Glare } from './Glare.js';
@@ -37,14 +39,41 @@ export class World {
     const shop = (this.shop = new Shop(paving, near, props, anisotropy));
     const city = new City(quality, anisotropy, far);
     const lawns = buildTownGround(paving);
+    paving.zone = 'second';
+    lawns.push(...buildTownGround(paving, 1));
+    paving.zone = 'highway';
+    lawns.push(...buildHighwayGround(paving));
+    this.distant = []; // {box, reach, object}: not drawn from further away than `reach`
     const town = new TownBuildings(quality, anisotropy, city.facade, (walls, house, colour, batches) => city.blockInto(batches, walls, house, colour), matte);
     this.town = town;
     for (const id of Object.keys(BLOCK)) {
       const batches = newBatches();
       town.block(id, batches);
       props.into(batches, () => furnish(id, props));
-      this.group.add(batches.matte.mesh(matte, `props-${id}`), batches.metal.mesh(metal, `metal-${id}`));
+      const [coloured, bright] = [batches.matte.mesh(matte, `props-${id}`), batches.metal.mesh(metal, `metal-${id}`)];
+      this.group.add(coloured, bright);
+      this.fade(coloured, 800);
+      this.fade(bright, 350);
     }
+    for (const { mesh } of town.meshes) this.fade(mesh, 1500);
+    const panels = new Panels(anisotropy);
+    for (const [name, fill] of [
+      ['highway', () => furnishHighway(props, panels)],
+      ['coast', () => {
+        for (const l of LAMPS) if (l.shore) props.lamp(l.x, l.z, 0.13, [l.dir]);
+        furnishCoast(props, panels);
+      }],
+    ]) {
+      const batches = newBatches();
+      props.into(batches, fill);
+      const parts = [batches.matte.mesh(matte, `props-${name}`), batches.metal.mesh(metal, `metal-${name}`)];
+      this.group.add(...parts);
+      if (name === 'coast') parts.forEach((m, i) => this.fade(m, i ? 450 : 1300));
+      else parts.forEach((m) => this.fade(m, 700));
+    }
+    const boards = panels.mesh();
+    const sea = buildSea();
+    this.group.add(boards, sea);
     const crossings = newBatches();
     props.into(crossings, () => (this.signals = new Signals(props, crossings)));
     this.group.add(crossings.matte.mesh(matte, 'crossings'), crossings.metal.mesh(metal, 'crossings-metal'), this.signals.mesh, this.signals.halos, town.group, water());
@@ -55,6 +84,7 @@ export class World {
     }));
 
     for (const part of [paving, props, shop]) part.build(this.group);
+    for (const { zone, kind, mesh } of paving.zones) if (zone !== 'first' || kind !== 'asphalt') this.fade(mesh, kind === 'asphalt' || kind === 'slabs' ? 1000 : 330);
     this.group.add(
       this.lot.group,
       near.matte.mesh(matte, 'props'),
@@ -76,10 +106,23 @@ export class World {
 
     this.solids = [paving, this.lot, props, shop, city, town, greenery, this.wash].flatMap((p) => p.solids);
     greenery.sow(quality, paving.meshes, this.solids);
-    // invisible fence before the hills
+    // invisible fence before the hills; in the east is the sea
     const E = 1200;
-    for (const [x, z, w, d] of [[E, 0, 2, 2 * E], [-E, 0, 2, 2 * E], [0, E, 2 * E, 2], [0, -E, 2 * E, 2]]) {
+    const [mid, long] = [(COAST.end - E) / 2, COAST.end + E + 2];
+    for (const [x, z, w, d] of [[-E, 0, 2, 2 * E], [mid, E, long, 2], [mid, -E, long, 2]]) {
       this.solids.push({ type: 'box', x, z, w, d, h: 30 });
     }
+  }
+  /** @param reach metres from which on nobody misses the thing */
+  fade(object, reach) {
+    object.geometry.computeBoundingBox();
+    this.distant.push({ object, box: object.geometry.boundingBox, reach });
+  }
+
+  /** What is far from the camera is left out, or drawn with less detail. */
+  update(eye) {
+    for (const { object, box, reach } of this.distant) object.visible = box.distanceToPoint(eye) < reach;
+    this.greenery.update(eye);
+    this.town.update(eye);
   }
 }

@@ -1,5 +1,6 @@
 // The way through the city: the shortest path along the streets, and points on it to steer by.
-import { EDGES, NODES } from './plan.js';
+import { EDGES, NODES, onEdge } from './plan.js';
+import { onHighway, toHighway } from './highway.js';
 import { LOT, ROAD, STREET } from '../world/layout.js';
 
 const EXIT = [0, LOT.depth / 2 - 5]; // where the access road leaves the car park of the supermarket
@@ -9,9 +10,10 @@ const GATE = [0, STREET.z]; // and where it meets the street
 export function onStreet(x, z) {
   let best = null;
   for (const e of EDGES) {
-    const [a, b] = [NODES[e.a], NODES[e.b]];
-    const t = Math.min(e.length, Math.max(0, e.alongX ? x - a.x : z - a.z));
-    const p = { edge: e, t, x: a.x + (e.alongX ? t : 0), z: a.z + (e.alongX ? 0 : t) };
+    const a = NODES[e.a];
+    const t = e.highway ? toHighway(x, z).s : Math.min(e.length, Math.max(0, e.alongX ? x - a.x : z - a.z));
+    const { x: px, z: pz } = onEdge(e, t);
+    const p = { edge: e, t, x: px, z: pz };
     p.d = Math.hypot(p.x - x, p.z - z);
     if (!best || p.d < best.d) best = p;
   }
@@ -40,8 +42,9 @@ export function findRoute(from, to) {
   // turning round on the spot is no fun: starting against the heading costs extra
   const turn = (sign) => {
     if (head || from.yaw === undefined) return 0;
-    const along = a.edge.alongX ? Math.sin(from.yaw) : Math.cos(from.yaw);
-    return along * sign < -0.3 ? 70 : 0;
+    const { highway, alongX } = a.edge;
+    const along = highway ? Math.cos(from.yaw - onHighway(a.t).yaw) : alongX ? Math.sin(from.yaw) : Math.cos(from.yaw);
+    return along * sign < -0.3 ? (highway ? 5000 : 70) : 0; // there is a barrier in the middle of the highway
   };
   const dist = NODES.map(() => Infinity);
   const back = [];
@@ -71,8 +74,20 @@ export function findRoute(from, to) {
   return finish([...(head || [[a.x, a.z]]), ...mid, [b.x, b.z], ...(tail ? tail.reverse() : [[to.x, to.z]])]);
 }
 
+/** Points between two places on the highway, which is not straight. */
+function bends(p, q) {
+  if (Math.abs(q[0] - p[0]) < 30 || Math.max(p[0], q[0]) < 320 || Math.min(p[0], q[0]) > 1380) return [];
+  const [a, b] = [toHighway(...p), toHighway(...q)];
+  if (a.d > 0.6 || b.d > 0.6) return [];
+  const n = Math.ceil(Math.abs(b.s - a.s) / 15);
+  return Array.from({ length: n - 1 }, (_, i) => {
+    const m = onHighway(a.s + ((b.s - a.s) * (i + 1)) / n);
+    return [m.x, m.z];
+  });
+}
+
 function finish(list) {
-  const points = list.filter((p, i) => !i || Math.hypot(p[0] - list[i - 1][0], p[1] - list[i - 1][1]) > 0.5);
+  const points = list.filter((p, i) => !i || Math.hypot(p[0] - list[i - 1][0], p[1] - list[i - 1][1]) > 0.5).flatMap((p, i, all) => (i ? [...bends(all[i - 1], p), p] : [p]));
   let length = 0;
   for (let i = 1; i < points.length; i++) length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
   return { points, length };

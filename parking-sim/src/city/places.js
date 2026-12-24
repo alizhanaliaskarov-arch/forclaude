@@ -1,34 +1,47 @@
 // Places to drive to, what they are called, and the cars that stand in some of them.
-import { NODES, DIR, BOX, HALF, SPOTS, STREETS, TOWN } from './plan.js';
+import { NODES, DIR, BOX, SPOTS, TOWNS, halfOf, streetOf, townOf } from './plan.js';
 import { lightAt } from './network.js';
 import { onStreet } from './route.js';
 import { PAINTS } from '../world/ParkedCars.js';
 import { mulberry32 } from '../world/random.js';
 
-const NEAR = { W4: 'у магазинов', S2: 'у магазинов', S3: 'у парка', W1: 'у частных домов', E1: 'у частных домов' };
+const NEAR = { W4: 'у магазинов', S2: 'у магазинов', S3: 'у парка', W1: 'у частных домов', E1: 'у частных домов', A1: 'у частных домов', B1: 'у магазинов', B2: 'у магазинов', B3: 'у магазинов', C1: 'у гостиницы', C2: 'у парка', C3: 'у гостиницы' };
+const YARD = { E4: 'Торговый центр', E2: 'Офисы', C1: 'Гостиница «Маяк»', C3: 'Гостиница «Прибой»' };
 
-/** @returns {title, about}: a name for the place and how to stand there */
-export function describe(spot) {
+/** @param from where the way starts @returns {title, about}: a name for the place and how to stand there */
+export function describe(spot, from = null) {
+  const place = name(spot);
+  if (from && spot.town !== undefined && townOf(from.x) !== spot.town) {
+    const city = TOWNS[spot.town].name;
+    place.title += `, ${city}`;
+    place.about = `Это в городе ${city}, по шоссе. ${place.about}`;
+  }
+  return place;
+}
+
+function name(spot) {
   const p = onStreet(spot.x, spot.z);
   const { edge } = p;
   const node = NODES[edge.a];
-  const street = STREETS.find((s) => (edge.alongX ? s.z === node.z : s.x === node.x)).name;
+  const street = streetOf(edge).name;
   if (spot.kind === 'service') return { title: 'Автосервис', about: 'Остановитесь у ворот, машину починят.' };
   if (spot.kind === 'wash') return { title: 'Автомойка', about: 'Заезжайте под крышу и остановитесь посередине. Выезд сзади.' };
   if (spot.kind === 'pump') return { title: `Заправка, ${street}`, about: 'Остановитесь у колонки, лучше лючком к ней: он справа сзади.' };
-  if (spot.kind === 'stall') return { title: `${spot.block === 'E4' ? 'Торговый центр' : 'Офисы'}, ${street}`, about: 'Встаньте на место, можно любой стороной.' };
+  if (spot.kind === 'stall') return { title: `${YARD[spot.block]}, ${street}`, about: 'Встаньте на место, можно любой стороной.' };
   // odd numbers on one side of the street, even ones on the other
-  const metres = edge.alongX ? spot.x - TOWN.x0 : spot.z - TOWN.z0;
+  const metres = edge.alongX ? spot.x - TOWNS[spot.town].x0 : spot.z - TOWNS[spot.town].z0;
   const even = edge.alongX ? spot.z > node.z : spot.x > node.x;
   const number = Math.floor(metres / 24) * 2 + (even ? 2 : 1);
   return { title: `${street}, ${number}`, about: `Встаньте вдоль бордюра${NEAR[spot.block] ? ` ${NEAR[spot.block]}` : ''}.` };
 }
 
-/** Fills about 60 % of the places by the kerb and in the yards with cars; pumps stay free. */
-export function townCars(count, seed = 21) {
+/** Fills about 60 % of the places by the kerb and in the yards with cars; pumps stay free. @param count for the first city */
+export const townCars = (count) => [...carsOf(0, count, 21), ...carsOf(1, Math.round(count * 0.6), 22)];
+
+function carsOf(town, count, seed) {
   const rnd = mulberry32(seed);
   const cars = [];
-  const list = SPOTS.map((spot, i) => ({ spot, i, k: rnd() })).filter((s) => s.spot.kind !== 'pump').sort((a, b) => a.k - b.k);
+  const list = SPOTS.map((spot, i) => ({ spot, i })).filter((s) => s.spot.town === town).map((s) => ({ ...s, k: rnd() })).filter((s) => s.spot.kind !== 'pump').sort((a, b) => a.k - b.k);
   for (const { spot, i } of list.slice(0, Math.min(count, Math.round(list.length * 0.6)))) {
     const bay = spot.kind === 'bay';
     const slip = (rnd() - 0.5) * (bay ? 0.8 : 0.3);
@@ -51,9 +64,12 @@ export function freeSpots(cars) {
 }
 
 /** A place that is neither around the corner nor the one we have just been to. */
-export function pickSpot(free, from, rnd = Math.random) {
+export function pickSpot(free, from, rnd = Math.random, town = null) {
+  // mostly in the same city, now and then in the other one
+  const here = townOf(from.x);
+  const there = town ?? (rnd() < 0.2 ? 1 - here : here);
+  const far = free.filter((s) => s.town === there && Math.hypot(s.x - from.x, s.z - from.z) > 130);
   // the few pumps and the many stalls get the same chance as the kerb
-  const far = free.filter((s) => Math.hypot(s.x - from.x, s.z - from.z) > 130);
   const kinds = ['bay', 'bay', 'bay', 'stall', 'stall', 'pump'];
   const kind = kinds[Math.floor(rnd() * kinds.length)];
   const list = far.filter((s) => s.kind === kind);
@@ -81,7 +97,7 @@ export class RedLights {
         const out = (q) => (q.x - n.x) * dx + (q.z - n.z) * dz;
         const side = (p.x - n.x) * dz - (p.z - n.z) * dx;
         const inwards = -(Math.sin(p.yaw) * dx + Math.cos(p.yaw) * dz) > 0.5;
-        if (!inwards || Math.abs(side) > HALF || !(out(old) > BOX && out(p) <= BOX)) continue;
+        if (!inwards || Math.abs(side) > halfOf(n, leg) || !(out(old) > BOX && out(p) <= BOX)) continue;
         if (lightAt(n, leg, time) === 'red' && lightAt(n, leg, Math.max(0, time - 1)) === 'red') caught = true;
       }
     }

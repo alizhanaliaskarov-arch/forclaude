@@ -29,8 +29,10 @@ import { shared } from '../world/ambience.js';
 import { Mirror } from '../world/WetGround.js';
 import { Rain } from '../world/Rain.js';
 import { Sound } from '../audio/Sound.js';
-import { CityDrive, CITY_START } from '../city/CityDrive.js';
-import { SERVICE, onGrass } from '../city/plan.js';
+import { CityDrive, CITY_START, SEASIDE_START } from '../city/CityDrive.js';
+import { townCars } from '../city/places.js';
+import { SERVICES, nearestOf, onGrass, townOf } from '../city/plan.js';
+import { outOfTown } from '../city/highway.js';
 import { Contest } from '../race/Contest.js';
 import { Course } from '../race/Course.js';
 import { Rivals } from '../race/Rivals.js';
@@ -64,6 +66,7 @@ export class Game {
       reset: driving(() => (this.mode === 'task' ? this.restart() : this.mode === 'race' ? this.rescue() : this.resetCar(true))),
       respawn: driving(() => {
         if (this.mode !== 'free') return;
+        this.car.sim.spawn = townOf(this.car.position.x) ? SEASIDE_START : CITY_START;
         this.resetCar(false);
         this.city.carried(this.car.sim.pose());
       }),
@@ -93,6 +96,12 @@ export class Game {
       free: () => this.withCar(() => this.startFree()),
       map: () => this.openMap(),
       place: (x, y) => this.choosePlace(x, y),
+      view: (n) => this.openMap(Number(n)),
+      across: () => {
+        this.city.goAcross(this.car.sim.pose());
+        this.newTrip();
+        this.openMap(this.city.spot.town);
+      },
       address: () => {
         this.city.goAnywhere(this.car.sim.pose());
         this.newTrip();
@@ -211,7 +220,7 @@ export class Game {
       loader.loadAsync(PARKED_CARS),
     ]);
     this.physics = new PhysicsWorld(rapier, this.world.solids);
-    this.parked = new ParkedCars(others.scene, this.quality.parkedCars + this.quality.townCars, { detail: this.quality.name });
+    this.parked = new ParkedCars(others.scene, this.quality.parkedCars + townCars(this.quality.townCars).length, { detail: this.quality.name });
     this.obstacles = new Obstacles(this.physics);
     this.marker = new Marker();
     this.debris = new Debris();
@@ -715,12 +724,15 @@ export class Game {
     this.hud.setTrip(this.city.place.title);
   }
 
-  openMap() {
+  /** @param view what the big map shows, see VIEWS; by default the city around the car */
+  openMap(view = null) {
     if (this.mode !== 'free') return;
+    if (view === null) this.hud.map.center(this.car.position);
+    else this.hud.map.shown = view;
     this.paused = true;
     this.input.releaseAll();
     this.city.plan(this.car.sim.pose());
-    this.menu.map(this.city, () => this.drawMap(), this.car.damage.health, this.careReport);
+    this.menu.map(this.city, () => this.drawMap(), this.car.damage.health, this.careReport, this.hud.map.shown);
   }
 
   /** Petrol and dirt, for the menus. */
@@ -737,7 +749,7 @@ export class Game {
     const [gx, gz] = this.hud.map.ground(document.getElementById('bigmap'), x, y);
     this.city.goNear(gx, gz, this.car.sim.pose());
     this.newTrip();
-    this.openMap();
+    this.openMap(this.hud.map.shown);
   }
 
   /** May a car of the traffic appear or vanish there without anybody noticing? */
@@ -745,7 +757,7 @@ export class Game {
     const c = this.camera.position;
     const [dx, dz] = [x - c.x, z - c.z];
     const d = Math.hypot(dx, dz);
-    if (d > 170) return true;
+    if (d > (outOfTown(c.x, c.z) ? 330 : 170)) return true;
     this.camera.getWorldDirection(this._look);
     const flat = Math.hypot(this._look.x, this._look.z);
     return d > 45 && flat > 0.4 && (dx * this._look.x + dz * this._look.z) / (d * flat) < 0.35;
@@ -977,7 +989,8 @@ export class Game {
     this.input.releaseAll();
     this.input.lever = false;
     this.care.reset();
-    this.car.sim.place(SERVICE.x, 0.02, SERVICE.z, SERVICE.yaw + Math.PI); // nose towards the street
+    const service = nearestOf(SERVICES, this.car.sim.pose());
+    this.car.sim.place(service.x, 0.02, service.z, service.yaw + Math.PI); // nose towards the street
     this.debris.clear();
     this.car.sync(1);
     this.cameraController.snap();
@@ -1079,8 +1092,7 @@ export class Game {
     const { show } = this.cameraController;
     this.hud.daze(this.cameraController.alive && this.cameraController.view.id === 'cockpit' && !show && this.mode !== 'menu' ? this.car.head.stun : 0);
     this.lighting.followShadow(show ? this._focus.set(show.x, 0, show.z) : this.car.position);
-    this.world.greenery.update(this.camera.position);
-    this.world.town.update(this.camera.position);
+    this.world.update(this.camera.position);
     const moving = this.rivals.cars.length ? this.rivals.cars : city.traffic.cars;
     if (moving.length) city.cars.update(this.paused ? 0 : dt, moving, this.alpha ?? 1, this.camera.position);
     if (!city.traffic.cars.length) city.traffic.time += dt; // the lights go on without traffic

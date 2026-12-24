@@ -2,7 +2,7 @@
 // Plain numbers without any rendering, so tests and later game modes can use it too.
 // Units are metres; x = east, z = south, the car park is centred on the origin.
 
-import { BOX, SITE, blockOutline, inTown } from '../city/plan.js';
+import { BOX, SITE, blockOutline, inWest } from '../city/plan.js';
 
 export const LOT = {
   width: 100, // x
@@ -173,7 +173,7 @@ export function kerbLines() {
   };
 }
 
-/** True if (x, z) is paved or built on, with a margin around it. Trees keep away from there. */
+/** True if (x, z) is paved or built on, with a margin around it. Trees keep away from there. (Highway and second city: inEast in plan.js) */
 export function builtUp(x, z, margin = 0) {
   const inside = (x0, z0, x1, z1) => x > x0 - margin && x < x1 + margin && z > z0 - margin && z < z1 + margin;
   const hw = LOT.width / 2 + KERB.width + WALK;
@@ -182,7 +182,7 @@ export function builtUp(x, z, margin = 0) {
     inside(-hw, -hd, hw, hd) ||
     inside(-ROAD.half - 0.5, 0, ROAD.half + 0.5, STREET.z) ||
     inside(-ROAD.half - KERB.width - WALK, 0, ROAD.half + KERB.width + WALK, CROSSING_Z + 2) || // sidewalk to the crossing
-    inTown(x, z, margin) ||
+    inWest(x, z, margin) ||
     inside(SHOP.x - SHOP.width / 2 - 6, SHOP.front - SHOP.depth - 3, SHOP.x + SHOP.width / 2 + 6, -hd) ||
     BLOCKS.some((b) => {
       const [w, d] = b.side === 'e' || b.side === 'w' ? [b.d, b.w] : [b.w, b.d];

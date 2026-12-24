@@ -3,8 +3,8 @@
 // and every standard material reads it at its own place in the world: the road, the houses, and the
 // cars that drive from one pool of light into the next.
 import * as THREE from 'three';
+import { REGIONS, REGION_GLSL, TALL } from './regions.js';
 
-const AREA = { x0: -330, z0: -210, w: 660, d: 670 }; // the town, in metres
 const SIZE = 1024;
 const REACH = 21;
 
@@ -17,27 +17,31 @@ export function shine(x, z, { power = 1, h = 8, color = [1, 0.76, 0.47] } = {}) 
 
 /** The light on the ground, stored as its square root: fine steps in the dark. */
 function paintLampMap() {
-  const light = new Float32Array(SIZE * SIZE * 3);
-  const [mx, mz] = [AREA.w / SIZE, AREA.d / SIZE];
-  for (const s of sources) {
-    const [cx, cz] = [(s.x - AREA.x0) / mx, (s.z - AREA.z0) / mz];
+  const rows = SIZE * TALL;
+  const light = new Float32Array(SIZE * rows * 3);
+  for (const { x0, z0, w, d, v0, v1 } of REGIONS) {
+    const [top, low] = [Math.round(v0 * rows), Math.round(v1 * rows)];
+    const [mx, mz] = [w / SIZE, d / (low - top)];
     const [rx, rz] = [Math.ceil(REACH / mx), Math.ceil(REACH / mz)];
-    for (let j = Math.max(0, Math.floor(cz) - rz); j <= Math.min(SIZE - 1, cz + rz); j++) {
-      for (let i = Math.max(0, Math.floor(cx) - rx); i <= Math.min(SIZE - 1, cx + rx); i++) {
-        const d2 = ((i + 0.5 - cx) * mx) ** 2 + ((j + 0.5 - cz) * mz) ** 2;
-        const edge = 1 - Math.min(1, d2 / REACH ** 2);
-        const v = (s.power * edge * edge) / (1 + d2 / (s.h * s.h * 0.75)) ** 1.6;
-        const k = (j * SIZE + i) * 3;
-        for (let c = 0; c < 3; c++) light[k + c] += v * s.color[c];
+    for (const s of sources) {
+      const [cx, cz] = [(s.x - x0) / mx, (s.z - z0) / mz + top];
+      for (let j = Math.max(top, Math.floor(cz) - rz); j <= Math.min(low - 1, cz + rz); j++) {
+        for (let i = Math.max(0, Math.floor(cx) - rx); i <= Math.min(SIZE - 1, cx + rx); i++) {
+          const d2 = ((i + 0.5 - cx) * mx) ** 2 + ((j + 0.5 - cz) * mz) ** 2;
+          const edge = 1 - Math.min(1, d2 / REACH ** 2);
+          const v = (s.power * edge * edge) / (1 + d2 / (s.h * s.h * 0.75)) ** 1.6;
+          const k = (j * SIZE + i) * 3;
+          for (let c = 0; c < 3; c++) light[k + c] += v * s.color[c];
+        }
       }
     }
   }
-  const data = new Uint8Array(SIZE * SIZE * 4);
-  for (let i = 0; i < SIZE * SIZE; i++) {
+  const data = new Uint8Array(SIZE * rows * 4);
+  for (let i = 0; i < SIZE * rows; i++) {
     for (let c = 0; c < 3; c++) data[i * 4 + c] = 255 * Math.min(1, Math.sqrt(light[i * 3 + c] / 2.5));
     data[i * 4 + 3] = 255;
   }
-  const t = new THREE.DataTexture(data, SIZE, SIZE);
+  const t = new THREE.DataTexture(data, SIZE, rows);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
@@ -49,7 +53,6 @@ dark.needsUpdate = true;
 /** Shared by reference: a change here reaches every material. */
 export const shared = {
   lampMap: { value: dark },
-  lampArea: { value: new THREE.Vector4(AREA.x0, AREA.z0, 1 / AREA.w, 1 / AREA.d) },
   uLamps: { value: 0 }, // how bright the street lamps are
   uWindows: { value: 0 }, // share of the windows with a light behind them
   uNight: { value: 0 }, // 1 = signs and shop windows are what lights the street
@@ -71,11 +74,11 @@ THREE.MeshStandardMaterial.prototype.onBeforeCompile = share;
 
 export const LAMP_GLSL = `
 uniform sampler2D lampMap;
-uniform vec4 lampArea;
 uniform float uLamps;
-vec3 lampLight(vec3 p) {
-  vec2 at = (p.xz - lampArea.xy) * lampArea.zw;
-  if (uLamps <= 0.0 || at.x < 0.0 || at.y < 0.0 || at.x > 1.0 || at.y > 1.0) return vec3(0.0);
+${REGION_GLSL}vec3 lampLight(vec3 p) {
+  if (uLamps <= 0.0) return vec3(0.0);
+  vec2 at = regionAt(p.xz);
+  if (at.x < 0.0) return vec3(0.0);
   vec3 c = texture2D(lampMap, at).rgb;
   return c * c * 2.5 * uLamps * smoothstep(11.0, 6.0, p.y);
 }

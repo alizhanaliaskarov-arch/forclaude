@@ -6,7 +6,7 @@ import { CELL, Quads, WALLS, litWindows } from '../world/City.js';
 import { shine } from '../world/ambience.js';
 import { Batch } from '../world/geometry.js';
 import { finish, fractalNoise, makeCanvas, mulberry32 } from '../world/textures.js';
-import { BLOCK, BUILDINGS, DIR, FENCES, FUEL, LAWN_Y } from './plan.js';
+import { BLOCK, BUILDINGS, DIR, FENCES, LAWN_Y, STATIONS } from './plan.js';
 
 const SHOPS = [
   ['ХЛЕБ', '#7a3b1d'], ['КОФЕЙНЯ', '#3b2a22'], ['АПТЕКА', '#1c7a48'], ['ЦВЕТЫ', '#8b2f5a'], ['КНИГИ', '#1f3f63'], ['ПРОДУКТЫ', '#a32a22'], ['ОПТИКА', '#22565e'], ['ПЕКАРНЯ', '#8a5a1c'],
@@ -184,11 +184,14 @@ export class TownBuildings {
     this.flats = flats;
     this.frontMaterial = litWindows(new THREE.MeshStandardMaterial({ ...streetAtlas(quality.textureSize, anisotropy), vertexColors: true, roughness: 1 }));
     this.sign = 0;
+    this.canopies = [];
+    this.meshes = []; // {id, mesh}
   }
 
   /** @param batches {matte, metal} of this block, also used by the street furniture */
   block(id, batches) {
     this.b = batches;
+    this.sea = BLOCK[id].sea;
     this.walls = new Quads();
     this.fronts = new Quads();
     let n = 0;
@@ -203,7 +206,7 @@ export class TownBuildings {
     }
     const b = BLOCK[id];
     for (const f of FENCES) if (f.x > b.x0 && f.x < b.x1 && f.z > b.z0 && f.z < b.z1) this.fence(f);
-    if (id === 'W2') this.filling();
+    if (STATIONS[id]) this.filling(STATIONS[id]);
     for (const [quads, mat, name] of [[this.walls, this.facade, 'facades'], [this.fronts, this.frontMaterial, 'fronts']]) {
       if (!quads.pos.length) continue;
       const mesh = new THREE.Mesh(quads.geometry(), mat);
@@ -211,6 +214,7 @@ export class TownBuildings {
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       this.group.add(mesh);
+      this.meshes.push({ id, mesh });
     }
   }
 
@@ -244,9 +248,10 @@ export class TownBuildings {
     const { w, d, floors } = h;
     const G = 3.9; // ground floor
     const H = G + (floors - 1) * CELL;
-    const tone = [0xe6d6bb, 0xd9c3a0, 0xc9d0d2, 0xe2c2a8, 0xd2d9cc, 0xb98a6c, 0xe9e2d4, 0xc4b8a8, 0xa9654c][Math.floor(rnd() * 9)];
-    const trim = rnd() < 0.7 ? 0xece7dc : 0x8b847a;
+    let tone = [0xe6d6bb, 0xd9c3a0, 0xc9d0d2, 0xe2c2a8, 0xd2d9cc, 0xb98a6c, 0xe9e2d4, 0xc4b8a8, 0xa9654c][Math.floor(rnd() * 9)];
+    let trim = rnd() < 0.7 ? 0xece7dc : 0x8b847a;
     const style = Math.floor(rnd() * 8);
+    if (this.sea) [tone, trim] = [[0xf4efe4, 0xf1dcc0, 0xf2d2c0, 0xe3ecec, 0xf3e6b8, 0xe9c3b0, 0xf6f3ec, 0xdbe6dc][(style * 5 + floors + Math.round(w)) % 8], 0xfaf7f0];
     const brick = tone === 0xa9654c || tone === 0xb98a6c;
     this.sides(h, f, (p, dir, n, len, face) => {
       const cols = Math.round(len / CELL);
@@ -311,10 +316,10 @@ export class TownBuildings {
       box('matte', trim, 0, H, s * (d / 2 - 0.13), w, 0.75, 0.26);
       box('matte', trim, s * (w / 2 - 0.13), H, 0, 0.26, 0.75, d);
     }
-    if (style % 3 === 0 && w > 12) { // attic with a slate roof behind the parapet
+    if ((style % 3 === 0 || (this.sea && style % 3 === 1)) && w > 12) { // attic with a slate roof behind the parapet
       const g = gable(w - 1.2, d - 1.6, 2.6, 0.1);
       const [px, pz] = f.at(0, 0);
-      this.b.matte.add(g, [0x6b4034, 0x474d54, 0x59423a][Math.floor(rnd() * 3)], px, H + 0.55, pz, f.ry);
+      this.b.matte.add(g, this.sea ? 0xb0573a : [0x6b4034, 0x474d54, 0x59423a][Math.floor(rnd() * 3)], px, H + 0.55, pz, f.ry);
     } else {
       box('matte', 0xbab4a8, -w / 4, H, -1, 3, 2.2, 3.2);
       box('metal', 0x8f959b, w / 5, H, 1, 1.5, 0.9, 1);
@@ -353,14 +358,68 @@ export class TownBuildings {
     for (const s of [-1, 1]) box('metal', 0x9aa0a6, s * 3.6, 0, d / 2 + 2.8, 0.16, 2.95, 0.16);
   }
 
+  /** Hotel by the sea: a glass hall, white balconies on every floor, a terrace on the roof. */
+  hotel(h) {
+    const f = this.frame(h);
+    const { box, at } = f;
+    const { w, d, floors } = h;
+    const H = floors * CELL;
+    const G = 4.2;
+    const fh = (H - G) / (floors - 1);
+    const tone = [0xf7f5ef, 0xf3e7d3][floors % 2];
+    const accent = [0x2f8f9f, 0xd98a4a][floors % 2];
+    this.sides(h, f, (p, dir, n, len, face) => {
+      const cols = Math.round(len / CELL);
+      const cw = len / cols;
+      const long = face === 'front' || face === 'back';
+      for (let c = 0; c < cols; c++) {
+        const p2 = (y) => [p[0] + dir[0] * c * cw, y, p[1] + dir[1] * c * cw];
+        this.fronts.panel(p2(0), dir, cw, G, n, long ? FRONT[face === 'front' && Math.abs(c - (cols - 1) / 2) < 1 ? 3 : c % 3] : BANK, long ? 0xffffff : tone);
+        for (let k = 0; k < floors - 1; k++) this.walls.cell(p2(G + k * fh), dir, cw, fh, n, long ? 8 + ((c * 5 + k * 3) % 4) : c === 2 ? 12 : 13, tone);
+      }
+    });
+    for (const s of [1, -1]) {
+      for (let k = 0; k < floors - 1; k++) {
+        const y = G + k * fh;
+        box('matte', 0xffffff, 0, y - 0.16, s * (d / 2 + 0.75), w, 0.2, 1.5);
+        box('matte', k % 3 === 1 ? accent : 0xf4f6f6, 0, y + 0.1, s * (d / 2 + 1.44), w - 0.1, 0.78, 0.05);
+        box('metal', 0xc9ced2, 0, y + 0.98, s * (d / 2 + 1.44), w - 0.1, 0.05, 0.08);
+      }
+      for (let a = -w / 2; a <= w / 2 + 0.01; a += 2 * CELL) box('matte', 0xffffff, a, G - 0.1, s * (d / 2 + 0.74), 0.16, H - G + 0.3, 1.46);
+    }
+    box('matte', 0xffffff, 0, H, 0, w + 0.6, 0.35, d + 3.2);
+    for (const s of [-1, 1]) {
+      box('matte', 0xf4f6f6, 0, H + 0.35, s * (d / 2 + 1.5), w + 0.6, 0.8, 0.12);
+      box('matte', 0xf4f6f6, s * (w / 2 + 0.24), H + 0.35, 0, 0.12, 0.8, d + 3);
+    }
+    box('matte', 0xe9e6de, -w * 0.18, H + 0.35, -1.5, w * 0.4, 3.2, d * 0.5);
+    box('matte', 0xffffff, -w * 0.18, H + 3.5, -1.5, w * 0.4 + 1.2, 0.2, d * 0.5 + 1.2);
+    box('matte', 0x58b7c9, w * 0.26, H + 0.35, 1, w * 0.26, 0.12, 5);
+    for (let i = 0; i < 3; i++) {
+      const [px, pz] = at(w * 0.13 + i * 3.4, 6);
+      this.b.matte.pole([0xc3402f, 0xe0a52e, 0x2a6fb0][i], px, H + 2.2, pz, 1.3, 0.4, 8, 0.05);
+      this.b.metal.pole(0xe9ecee, px, H + 0.35, pz, 0.03, 2, 5);
+    }
+    // a roof over the entrance on the side of the car park
+    box('matte', 0xffffff, 0, 3.4, -d / 2 - 3.4, 13, 0.3, 6);
+    box('matte', accent, 0, 3.7, -d / 2 - 3.4, 13.1, 0.14, 6.1);
+    for (const a of [-5.6, 5.6]) {
+      box('metal', 0xc9ced2, a, 0, -d / 2 - 5.9, 0.2, 3.4, 0.2);
+      const [px, pz] = at(a, -d / 2 - 5.9);
+      this.solids.push({ type: 'pole', x: px, z: pz, r: 0.15, h: 3.4 });
+    }
+    shine(...at(0, -d / 2 - 3.4), { power: 0.7, h: 4 });
+  }
+
   /** Family house with a pitched roof, porch and chimney. */
   house(h) {
     const { rnd } = this;
     const f = this.frame(h);
     const { box, at, ry } = f;
     const { w, d, floors } = h;
-    const wall = [0xf0e8d6, 0xe3d2b4, 0xd8dcd6, 0xc98f6e, 0xe9dcc8, 0xb7c3c0][Math.floor(rnd() * 6)];
-    const tiles = [0x8a3d2b, 0x5b3a30, 0x4a4f55, 0x6e4a34][Math.floor(rnd() * 4)];
+    let wall = [0xf0e8d6, 0xe3d2b4, 0xd8dcd6, 0xc98f6e, 0xe9dcc8, 0xb7c3c0][Math.floor(rnd() * 6)];
+    let tiles = [0x8a3d2b, 0x5b3a30, 0x4a4f55, 0x6e4a34][Math.floor(rnd() * 4)];
+    if (this.sea) [wall, tiles] = [[0xf7f3ea, 0xf3e2cc, 0xe8eeee, 0xf4dcc6][Math.round(w * 2 + h.x) % 4], [0xb0573a, 0xa34c33, 0xbd6a48][Math.round(d * 2 + h.z) % 3]];
     const base = 0.4;
     const H = base + floors * CELL;
     this.sides(h, f, (p, dir, n, len, face) => {
@@ -476,13 +535,13 @@ export class TownBuildings {
 
   /** Who looks from above sees the pumps. */
   update({ x, y, z }) {
-    this.canopy.visible = y < 5 || Math.abs(x - FUEL.x) > 24 || Math.abs(z - FUEL.z) > 34;
+    for (const { at, group } of this.canopies) group.visible = y < 5 || Math.abs(x - at.x) > 24 || Math.abs(z - at.z) > 34;
   }
 
   /** Filling station: canopy, pumps, a shop and a workshop. */
-  filling() {
+  filling(station) {
     const { matte, metal } = this.b;
-    const { x, z, pumps, canopy: [cw, cl], shop, wash } = FUEL;
+    const { x, z, pumps, canopy: [cw, cl], shop, wash } = station;
     const green = 0x0f5c3a;
     // on its own, so that it can step aside for a camera above it
     const roof = new Batch();
@@ -498,10 +557,11 @@ export class TownBuildings {
       const [px, pz] = [x + (s * (cw + 0.36)) / 2, z + s * 3.4];
       front.panel([px, 5.44, pz], [0, -s], 6.8, 0.62, [s, 0], SIGN[17], 0xffffff);
     }
-    this.canopy = new THREE.Group();
+    const canopy = new THREE.Group();
     const signs = new THREE.Mesh(front.geometry(), this.frontMaterial);
-    this.canopy.add(roof.mesh(this.matte, 'canopy'), signs);
-    this.group.add(this.canopy);
+    canopy.add(roof.mesh(this.matte, 'canopy'), signs);
+    this.group.add(canopy);
+    this.canopies.push({ at: { x, z }, group: canopy });
     for (const p of pumps) {
       matte.box(0xb9b5ac, p.x, 0, p.z, 1.1, 0.16, 5);
       for (const k of [-1.9, 1.9]) {

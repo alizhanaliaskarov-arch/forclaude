@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BLOCKS } from './layout.js';
-import { DIR, inTown } from '../city/plan.js';
+import { DIR, TOWN2, inEast, inWest } from '../city/plan.js';
+import { onHighway } from '../city/highway.js';
 import { share, shine } from './ambience.js';
 import { canopyTexture, finish, fractalNoise, makeCanvas, mulberry32, woodTexture } from './textures.js';
 
@@ -338,7 +339,7 @@ export class City {
     for (let i = 0; i < 60; i++) {
       const a = (i / 60) * Math.PI * 2 + rnd() * 0.08;
       let r = 430 + rnd() * 480;
-      while (inTown(Math.cos(a) * r, Math.sin(a) * r, 45)) r += 30;
+      while (inWest(Math.cos(a) * r, Math.sin(a) * r, 45)) r += 30;
       const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
       const cols = 7 + Math.floor(rnd() * 10);
       const ends = 5 + Math.floor(rnd() * 6);
@@ -346,9 +347,10 @@ export class City {
       const [w, d, h] = [cols * CELL, ends * CELL, floors * CELL];
       const [c, s] = [Math.cos(-a), Math.sin(-a)];
       const wall = WALLS[Math.floor(rnd() * WALLS.length)];
+      const kind = [0, 1, 2, 4, 5, 8][Math.floor(rnd() * 6)];
+      if (inEast(x, z, 190)) continue;
       const turn = (px, pz) => [x + px * c + pz * s, z - px * s + pz * c];
       const dir = (px, pz) => [px * c + pz * s, -px * s + pz * c];
-      const kind = [0, 1, 2, 4, 5, 8][Math.floor(rnd() * 6)];
       for (const [p, u, n, count] of [
         [[-w / 2, d / 2], [1, 0], [0, 1], cols],
         [[w / 2, -d / 2], [-1, 0], [0, -1], cols],
@@ -373,9 +375,12 @@ export class City {
     const { rnd } = this;
     const geos = [];
     const v = new THREE.Vector3();
-    for (let i = 0; i < 22; i++) {
+    // around the first city, and inland of the coast
+    const more = [[560, -1650], [1050, -1500], [1500, -1800], [620, 1800], [1130, 1600], [1560, 1900]];
+    for (let i = 0; i < 22 + more.length; i++) {
       const a = (i / 22) * Math.PI * 2 + rnd() * 0.2;
       const r = 1500 + rnd() * 600;
+      const [x, z] = more[i - 22] || [Math.cos(a) * r, Math.sin(a) * r];
       const g = new THREE.SphereGeometry(1, 34, 12, 0, Math.PI * 2, 0, Math.PI / 2);
       const p = g.attributes.position;
       const [f1, f2, f3] = [rnd() * 9, rnd() * 9, rnd() * 9];
@@ -385,9 +390,11 @@ export class City {
         p.setXYZ(k, v.x * bump, v.y * bump, v.z * bump);
         g.attributes.uv.setXY(k, v.x * 1.6 + f1, v.z * 1.6 + f2);
       }
-      g.scale(230 + rnd() * 280, 50 + rnd() * 100, 230 + rnd() * 280);
+      const wide = 230 + rnd() * 280;
+      g.scale(wide, 50 + rnd() * 100, 230 + rnd() * 280);
+      if (i < 22 && x > 700) continue; // there lie the second city and the sea
       g.computeVertexNormals();
-      g.translate(Math.cos(a) * r, -8, Math.sin(a) * r);
+      g.translate(Math.min(x, 1760 - wide * 1.25), -8, z);
       geos.push(g);
     }
     const mesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ map: canopyTexture(512), roughness: 1 }));
@@ -402,6 +409,14 @@ export class City {
     const { rnd } = this;
     const [pos, nor, uv] = [[], [], []];
     const length = 128; // metres covered by one tile of the picture
+    const strip = (p, q, nx, nz) => {
+      if ([p, q].some((v) => inEast(v.x, v.z, 40))) return;
+      for (const [v, top] of [[p, 0], [q, 0], [q, 1], [p, 0], [q, 1], [p, 1]]) {
+        pos.push(v.x, top ? v.h : -0.5, v.z);
+        nor.push(nx * 0.45, 0.89, nz * 0.45);
+        uv.push(v.u, top);
+      }
+    };
     for (const [r0, share] of [[545, 0.62], [720, 0.75], [980, 0.9]]) {
       const n = Math.round((2 * Math.PI * r0) / 22);
       let on = true;
@@ -411,21 +426,45 @@ export class City {
         const a = (i / n) * Math.PI * 2;
         const r = r0 + 34 * Math.sin(a * 5 + r0) + 16 * Math.sin(a * 13 + r0);
         const here = { x: Math.cos(a) * r, z: 125 + Math.sin(a) * r, h: 15 + 4 * Math.sin(a * 21 + r0), u: (a * r0) / length };
-        if (on && last) {
-          for (const [p, top] of [[last, 0], [here, 0], [here, 1], [last, 0], [here, 1], [last, 1]]) {
-            pos.push(p.x, top ? p.h : -0.5, p.z);
-            nor.push(-Math.cos(a) * 0.45, 0.89, -Math.sin(a) * 0.45);
-            uv.push(p.u, top);
-          }
-        }
+        if (on && last) strip(last, here, -Math.cos(a), -Math.sin(a));
         last = here;
       }
     }
+    // along the highway on both sides, and behind the second city as far as the beach
+    const lines = [];
+    for (const [k, far, from, to] of [[-1, 105, 90, 1050], [1, 100, 60, 1040], [-1, 170, 30, 1080], [1, 175, 40, 1080]]) {
+      lines.push(Array.from({ length: Math.round((to - from) / 20) }, (_, i) => {
+        const s = from + i * 20;
+        const p = onHighway(s, k * (far + 16 * Math.sin(s / 37) + 9 * Math.sin(s / 13)));
+        return [p.x, p.z, -k * -Math.cos(p.yaw), -k * Math.sin(p.yaw)];
+      }));
+    }
+    for (const d of [70, 150]) {
+      const [x0, z0, z1] = [TOWN2.x0 - d, TOWN2.z0 - d, TOWN2.z1 + d];
+      const wave = (v) => 11 * Math.sin(v / 31 + d);
+      lines.push(Array.from({ length: 21 }, (_, i) => [x0 + i * 22, z0 + wave(i * 22), 0, 1]), Array.from({ length: 21 }, (_, i) => [x0 + i * 22, z1 + wave(i * 25), 0, -1]));
+      if (d < 100) lines.push(Array.from({ length: Math.round((z1 - z0) / 20) }, (_, i) => [x0 + wave(i * 20), z0 + i * 20, 1, 0]));
+    }
+    lines.forEach((line, k) => {
+      let u = k * 0.37;
+      let last = null;
+      let on = true;
+      for (const [x, z, nx, nz] of line) {
+        if (last) u += Math.hypot(x - last.x, z - last.z) / length;
+        const here = { x, z, h: 14 + 4 * Math.sin(u * 17 + k), u };
+        if (rnd() < 0.16) on = rnd() < 0.8;
+        if (on && last) strip(last, here, nx, nz);
+        last = here;
+      }
+    });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: woodTexture(quality.textureSize * 2), alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide }));
+    mesh.material.onBeforeCompile = (sh) => { // the same light on both sides
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
+    };
     mesh.name = 'woods';
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);

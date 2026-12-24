@@ -31,21 +31,25 @@ for (const n of NODES.filter((q) => q.lights)) {
   if (both) check('crossing streets are never green together', false);
 }
 
-function run(name, { count, seconds, seed, player }) {
-  const t = new Traffic(TYPES, { count, seed, near: [0, 2000] });
+function run(name, { count, seconds, seed, player, near = [0, 3000], start = { x: 0, z: 0 }, changes = 0 }) {
+  const t = new Traffic(TYPES, { count, seed, near });
   const me = player?.(0);
-  t.start(me || { x: 0, z: 0 });
+  t.start(me || start);
   let [touch, red, wait, jerk, distance] = [0, 0, 0, 0, 0];
   let where = '';
+  let changed = 0;
+  let hop = 0;
   const before = new Map();
   for (let i = 0; i < seconds / STEP; i++) {
     const p = player?.(i * STEP) || null;
-    for (const c of t.cars) before.set(c, [c.path, c.v]);
+    for (const c of t.cars) before.set(c, [c.path, c.v, c.x, c.z]);
     t.step(STEP, p);
     for (const c of t.cars) {
-      const [path, v] = before.get(c);
+      const [path, v, x, z] = before.get(c);
+      if (path.beside && c.path === path.beside) changed++;
+      hop = Math.max(hop, Math.hypot(c.x - x, c.z - z) - c.v * STEP);
       distance += c.v * STEP;
-      if (path !== c.path && path.kind === 'lane') {
+      if (path !== c.path && path !== c.path.beside && path.kind === 'lane') {
         const n = NODES[path.node];
         if (n.lights && lightAt(n, path.leg, t.time) === 'red' && c.v > 4) red++;
       }
@@ -70,16 +74,23 @@ function run(name, { count, seconds, seed, player }) {
   check(`${name}: nobody runs a red light`, red === 0, red);
   check(`${name}: nobody waits for ever`, wait < 70, `${wait.toFixed(0)} s at ${where}`);
   check(`${name}: it flows`, mean > (count > 60 ? 9 : 15), `${mean.toFixed(1)} km/h on average`);
+  check(`${name}: nobody jumps`, hop < 0.06, `${hop.toFixed(3)} m`);
+  if (changes) check(`${name}: they overtake`, changed >= changes, `${changed} times`);
   check(`${name}: no emergency stops`, jerk < 7.6, `${jerk.toFixed(1)} m/s2`);
 }
 const me = { length: 4.7, halfWidth: 0.93, speed: 0, yaw: Math.PI / 2 };
-run('usual traffic', { count: 40, seconds: 600, seed: 3 });
-run('rush hour', { count: 90, seconds: 600, seed: 9 });
-run('a car parked in a bay', { count: 60, seconds: 200, seed: 5, player: () => ({ ...me, x: -75, z: 306.25 }) });
+const PARTS = {
+  usual: () => run('usual traffic', { count: 40, seconds: 600, seed: 3 }),
+  rush: () => run('rush hour', { count: 90, seconds: 600, seed: 9 }),
+  bay: () => run('a car parked in a bay', { count: 60, seconds: 200, seed: 5, player: () => ({ ...me, x: -75, z: 306.25 }) }),
+  // around somebody who drives from one city to the other
+  highway: () => run('along the highway', { count: 60, seconds: 300, seed: 12, near: [40, 260], start: { x: 850, z: -9 }, changes: 10 }),
+  queue,
+};
 
-{
+function queue() {
   // somebody stands in the lane for a minute, then leaves
-  const t = new Traffic(TYPES, { count: 50, seed: 4, near: [0, 2000] });
+  const t = new Traffic(TYPES, { count: 70, seed: 4, near: [0, 330] });
   const p = { ...me, x: 60, z: 163.5 };
   t.start(p);
   let close = Infinity;
@@ -94,5 +105,7 @@ run('a car parked in a bay', { count: 60, seconds: 200, seed: 5, player: () => (
   for (let i = 0; i < 60 * 25; i++) t.step(STEP, { ...p, x: 0, z: 0 }, () => false);
   check('and drive on afterwards', queue.every((c) => c.x > 60 || c.path.kind !== 'lane' || Math.abs(c.z - 163.5) > 1), '');
 }
+const only = process.argv.slice(2);
+for (const [name, part] of Object.entries(PARTS)) if (!only.length || only.includes(name)) part();
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

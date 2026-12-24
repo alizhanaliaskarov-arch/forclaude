@@ -1,6 +1,6 @@
 // A course through the streets: the fastest line between the kerbs, how quickly each bend can be
 // taken, and what to close off. Plain numbers, shared by the rivals, the scenery and the tests.
-import { BLOCK, BOX, DIR, HALF, NODES, SITE, TOWN } from '../city/plan.js';
+import { BOX, DIR, HALF, NODES, SITE, TOWN, blocksOf, halfOf } from '../city/plan.js';
 
 const R = 8; // of the kerb at a junction, see CORNER in plan.js
 const EDGE = 1.55; // from the line to the kerb: half a car and a little
@@ -9,7 +9,7 @@ const COARSE = 8; // metres between the points while the line is being bent
 export const FINE = 1.5; // and in the finished line
 const LEAD = 30;
 const RUNOFF = 25;
-const BLOCKS = [...Object.values(BLOCK), SITE];
+const BLOCKS = [...blocksOf(0), SITE];
 
 /** Signed distance to a rectangle with rounded corners: [metres, outward normal x, z]. */
 function rounded(x, z, { x0, z0, x1, z1 }, r) {
@@ -247,7 +247,7 @@ export function closings(route) {
 /** Barriers across an arm of a junction: [[x, z, rot], ...], at the end of the rounded kerbs. */
 export function fenceAcross({ node, leg }) {
   const [dx, dz] = DIR[leg];
-  const n = 7;
+  const n = halfOf(node, leg) > HALF ? 13 : 7;
   return Array.from({ length: n }, (_, i) => {
     const s = (i - (n - 1) / 2) * 1.47;
     return [node.x + dx * (BOX + 0.6) + dz * s, node.z + dz * (BOX + 0.6) + dx * s, dx ? Math.PI / 2 : 0];

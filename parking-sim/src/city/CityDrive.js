@@ -1,7 +1,7 @@
 // Driving around the city: the traffic, the cars by the kerb, the trips from address to address and
 // what counts as clean driving.
 import { Session } from '../game/Session.js';
-import { SERVICE, WASH_SPOT } from './plan.js';
+import { SERVICES, WASH_SPOT, nearestOf, townOf } from './plan.js';
 import { Traffic } from './Traffic.js';
 import { TrafficBodies } from './TrafficBodies.js';
 import { TrafficCars, trafficTypes } from './TrafficCars.js';
@@ -9,6 +9,7 @@ import { RedLights, describe, freeSpots, nearestSpot, pickSpot, townCars } from 
 import { along, findRoute } from './route.js';
 
 export const CITY_START = { x: -2.5, z: 118, yaw: 0 }; // on the way out of the supermarket's car park
+export const SEASIDE_START = { x: 1679, z: -72, yaw: 0 }; // between the rows of the hotel's car park
 const PAUSE = 3.5; // seconds between arriving and the next address
 
 export class CityDrive {
@@ -54,7 +55,7 @@ export class CityDrive {
   goTo(spot, pose) {
     this.spot = spot;
     this.errand = null;
-    this.place = describe(spot);
+    this.place = describe(spot, pose);
     this.session = new Session({ mode: 'any', par: Infinity }, spot, this.spec);
     this.faults = 0;
     this.wait = 0;
@@ -73,15 +74,19 @@ export class CityDrive {
     this.goTo(pickSpot(this.free.filter((s) => s !== this.spot), pose), pose);
   }
 
+  /** To some address in the other city. */
+  goAcross(pose) {
+    this.goTo(pickSpot(this.free, pose, Math.random, 1 - townOf(pose.x)), pose);
+  }
+
   goNear(x, z, pose) {
-    for (const [kind, p, r] of [['wash', WASH_SPOT, 11], ['service', SERVICE, 9]]) if (Math.hypot(x - p.x, z - p.z) < r) return this.goErrand(kind, pose);
+    for (const [kind, p, r] of [['wash', WASH_SPOT, 11], ...SERVICES.map((s) => ['service', s, 9])]) if (Math.hypot(x - p.x, z - p.z) < r) return this.goErrand(kind, pose, { x, z });
     this.goTo(nearestSpot(this.free, x, z), pose);
   }
 
   /** An errand is a place the player drives to for the car's sake; nobody pays for the way. @param kind 'service', 'wash' or 'fuel' */
-  goErrand(kind, pose) {
-    const pumps = () => this.free.filter((s) => s.kind === 'pump').reduce((a, b) => (Math.hypot(b.x - pose.x, b.z - pose.z) < Math.hypot(a.x - pose.x, a.z - pose.z) ? b : a));
-    this.goTo({ service: SERVICE, wash: WASH_SPOT }[kind] || pumps(), pose);
+  goErrand(kind, pose, near = pose) {
+    this.goTo(kind === 'wash' ? WASH_SPOT : nearestOf(kind === 'service' ? SERVICES : this.free.filter((s) => s.kind === 'pump'), near), pose);
     this.errand = kind;
   }
 
@@ -97,7 +102,7 @@ export class CityDrive {
 
   /** Does the car stand in front of the workshop? */
   atService(pose) {
-    return Math.abs(pose.speed) < 0.15 && Math.abs(pose.x - SERVICE.x) < 3 && Math.abs(pose.z - SERVICE.z) < 1.6;
+    return Math.abs(pose.speed) < 0.15 && SERVICES.some((s) => Math.abs(pose.x - s.x) < 3 && Math.abs(pose.z - s.z) < 1.6);
   }
 
   plan(pose) {

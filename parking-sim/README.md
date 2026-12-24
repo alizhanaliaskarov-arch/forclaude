@@ -12,7 +12,8 @@ stage 14 (styling), stage 15 (fourteen cars), stage 16 (duels, a knockout, a rac
 stage 17 (better graphics: soft shade, glow, a colour grade, new trees, blades of grass, woods and hills)
 stage 18 (finer car bodies, lamps and paint; free tuning), stage 19 (free styling, rims and tints)
 stage 20 (new cabins with their own materials, a centre screen with the map, a rear camera)
-and stage 21 (skid marks, tyre smoke, a horn).
+stage 21 (skid marks, tyre smoke, a horn)
+and stage 22 (a highway and a second city by the sea).
 
 ## Run
 
@@ -66,6 +67,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - In the city a yellow route leads to an address: a place by the kerb, a car park or the filling station. Park there and the next
   address follows; any other place can be picked on the map. Hitting something or running a red light is a fault. The game
   counts the trips without faults in a row.
+- «Приморское шоссе» (1.1 km, two lanes each way, 90 km/h) leads to the second city, «Белая Бухта». The map shows either city or both;
+  «В другой город» picks an address there. The nearest filling station and workshop are used; the car wash is in the first city only.
 - Crashes dent the car where it was hit. In the city the damage stays: a hard frontal crash weakens the engine, a hit at a
   front wheel makes the car pull to one side. The workshop next to the filling station repairs it: drive there and stop, or
   call the tow truck from the pause screen. Tasks always start with a whole car.
@@ -143,6 +146,9 @@ src/game/money.js             what tasks and trips pay, what repairs cost
 src/game/upkeep.js            what petrol and washing cost, how fast a car gets dirty; no rendering
 src/game/                     Session (rules), Progress (saved results, wallet, purchases), Marker (what glows), Obstacles (cones, barriers)
 src/city/plan.js              the city as plain numbers: streets, blocks, buildings, places to park, trees, lamps
+src/city/highway.js           the highway between the cities: a curve, places along it and across it
+src/city/HighwayScene.js, Coast.js, Palms.js   bridge, barriers, gantries; promenade, pier, sea; palm trees
+src/world/regions.js          the parts of the world that share the lamp map and the lawn map
 src/city/                     network (lanes, lights), Traffic (who drives how), TrafficBodies (physics), TrafficCars (looks),
                               CityDrive (trips and faults), places, route, TownGround, Buildings, TownProps,
                               CarWash (building and gantry), Hose (from the pump to the car)

@@ -4,9 +4,10 @@ import { ARROW, TURN_ARROW } from '../world/Roads.js';
 import { flatShape, roundedRect } from '../world/geometry.js';
 import { streetUV } from '../world/groundMaps.js';
 import { KERB, pathsOf } from '../world/layout.js';
+import { HIGHWAY } from './highway.js';
 import {
-  BAY, BLOCK, BOX, BUILDINGS, CORNER, DIR, EDGES, FUEL, HALF, ISLANDS, LANE, LAWNS, LAWN_Y, NODES, PARK_PATHS, PAVEMENT, POND, SPOTS, STOP_LINE, TOWN, WASHING, ZEBRA,
-  blockOutline, cornerPlates, cutRect, notchRect, outerKerb, townAsphalt,
+  BAY, BLOCK, BOX, BUILDINGS, COAST, CORNER, DIR, EDGES, HALF, ISLANDS, LANE, LAWNS, LAWN_Y, NODES, PARK_PATHS, PAVEMENT, PLAZA, POND, SEA_PATHS, SPOTS, STATIONS, STOP_LINE, TOWNS, WASHING, ZEBRA,
+  blockOutline, blocksOf, cornerPlates, cutRect, gateCorners, notchRect, outerKerb, townAsphalt,
 } from './plan.js';
 
 const SLAB = KERB.height - 0.02;
@@ -45,16 +46,16 @@ const lawnGeometry = (g) => {
 const rectShape = ([x0, z0, x1, z1], y) => lawnGeometry(flatShape([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y));
 
 /** @returns lawns inside the blocks, to be drawn with the rest of the grass */
-export function buildTownGround(paving) {
+export function buildTownGround(paving, town = 0) {
   const soil = [];
   const { solids } = paving;
 
-  for (const { rect, x, z, alongX, wide = 1 } of townAsphalt()) {
+  for (const { rect, x, z, alongX, wide = 1 } of townAsphalt(town)) {
     paving.age(rect);
     paving.asphalt(rect, alongX ? (px, pz) => streetUV(px, (pz - z) * wide) : (px, pz) => streetUV(pz, (px - x) * wide));
   }
 
-  for (const b of Object.values(BLOCK)) {
+  for (const b of blocksOf(town)) {
     const line = blockOutline(b);
     paving.kerb(line, true);
     const lawns = LAWNS[b.id];
@@ -68,31 +69,43 @@ export function buildTownGround(paving) {
     for (const pts of cornerPlates(b)) solids.push({ type: 'prism', pts, h: KERB.height, slope: 0.12 });
   }
 
-  // the far side of the ring road
-  const outer = outerKerb();
-  paving.kerb(outer, true);
-  paving.walk([...outer, outer[0]]);
-  const o = [TOWN.x0 - HALF, TOWN.z0 - HALF, TOWN.x1 + HALF, TOWN.z1 + HALF];
+  // the far side of the ring road, with a gap where the highway comes in
+  const t = TOWNS[town];
+  const outer = outerKerb(t);
+  paving.kerb(outer);
+  paving.walk(outer);
+  const o = [t.x0 - HALF, t.z0 - HALF, t.x1 + HALF, t.z1 + HALF];
   const w = PAVEMENT;
   paving.step(o[0] - w, o[1] - w, o[2] + w, o[1]);
   paving.step(o[0] - w, o[3], o[2] + w, o[3] + w);
-  paving.step(o[0] - w, o[1], o[0], o[3]);
-  paving.step(o[2], o[1], o[2] + w, o[3]);
-  for (let k = 0; k < 4; k++) {
-    const arc = outer.slice(k * 13, k * 13 + 13);
-    const corner = [k === 0 || k === 1 ? o[0] : o[2], k === 0 || k === 3 ? o[1] : o[3]];
-    soil.push(lawnGeometry(flatShape([corner, ...arc.map(([x, z]) => [x + Math.sign(corner[0]) * 0.8, z + Math.sign(corner[1] - 100) * 0.8])], 0.03)));
-    for (let i = 0; i < 12; i += 3) solids.push({ type: 'prism', pts: [corner, ...arc.slice(i, i + 4)], h: KERB.height, slope: 0.05 });
+  for (const [side, x0, x1] of [['w', o[0] - w, o[0]], ['e', o[2], o[2] + w]]) {
+    if (t.gate.side !== side) paving.step(x0, o[1], x1, o[3]);
+    else {
+      paving.step(x0, o[1], x1, t.gate.z - BOX);
+      paving.step(x0, t.gate.z + BOX, x1, o[3]);
+    }
+  }
+  const [mx, mz] = [(o[0] + o[2]) / 2, (o[1] + o[3]) / 2];
+  for (const corner of [[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]]) {
+    const bend = outer.filter(([x, z]) => Math.abs(x - corner[0]) < 18.01 && Math.abs(z - corner[1]) < 18.01);
+    soil.push(lawnGeometry(flatShape([corner, ...bend.map(([x, z]) => [x + Math.sign(corner[0] - mx) * 0.8, z + Math.sign(corner[1] - mz) * 0.8])], 0.03)));
+    for (let i = 0; i < bend.length - 1; i += 3) solids.push({ type: 'prism', pts: [corner, ...bend.slice(i, i + 4)], h: KERB.height, slope: 0.05 });
+  }
+  for (const pts of gateCorners(t)) {
+    solids.push({ type: 'prism', pts, h: KERB.height, slope: 0.05 });
+    const [[cx, cz], ...bend] = pts;
+    const shape = [[cx, cz], ...bend.map(([x, z]) => [cx + (x - cx) * 0.93, cz + (z - cz) * 0.93])];
+    paving.slabGeometry(flatShape(shape, SLAB - 0.004));
   }
 
-  for (const i of ISLANDS) {
+  for (const i of ISLANDS.filter((q) => q.town === town)) {
     const line = roundedRect(i.x, i.z, i.halfW, i.halfL, 1.6);
     paving.kerb(line, true);
     soil.push(lawnGeometry(flatShape(inset(line, 0.25), LAWN_Y + 0.02)));
     paving.step(i.x - i.halfW, i.z - i.halfL, i.x + i.halfW, i.z + i.halfL);
   }
 
-  for (const h of BUILDINGS) {
+  for (const h of BUILDINGS.filter((q) => BLOCK[q.block].town === town)) {
     if (h.kind === 'flats') for (const [x0, z0, x1, z1] of pathsOf(h)) paving.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], LAWN_Y + 0.02);
     if (h.kind === 'house') { // from the garden gate to the door
       const [nx, nz] = DIR[h.side];
@@ -106,10 +119,16 @@ export function buildTownGround(paving) {
       paving.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], LAWN_Y + 0.02);
     }
   }
-  for (const [x0, z0, x1, z1] of PARK_PATHS()) paving.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], LAWN_Y + 0.02);
-  paving.slabGeometry(ring(POND.x, POND.z, POND.a, POND.b, 1.8, LAWN_Y + 0.025));
+  for (const [x0, z0, x1, z1] of town ? SEA_PATHS : PARK_PATHS()) paving.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], LAWN_Y + 0.02);
+  if (town) {
+    paving.slabGeometry(ring(PLAZA.x, PLAZA.z, 3, 3, PLAZA.r - 3, LAWN_Y + 0.025));
+    // the promenade between the ring road and the beach
+    const [x0, x1, z0, z1] = [o[2] + w - 0.05, COAST.walk, o[1] - w, o[3] + w];
+    paving.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], SLAB + 0.002);
+    paving.step(x0, z0, x1, z1);
+  } else paving.slabGeometry(ring(POND.x, POND.z, POND.a, POND.b, 1.8, LAWN_Y + 0.025));
 
-  markings(paving);
+  markings(paving, town);
   return soil;
 }
 
@@ -125,9 +144,9 @@ function ring(x, z, a, b, w, y) {
   return g.toNonIndexed();
 }
 
-function markings(p) {
+function markings(p, town) {
   // a bar in the frame of a street: `s` metres from the junction, `q` metres to the right of an arriving driver
-  for (const n of NODES) {
+  for (const n of NODES.filter((q) => q.town === town)) {
     for (const [leg, id] of Object.entries(n.legs)) {
       const d = DIR[leg]; // away from the junction
       const r = [d[1], -d[0]];
@@ -137,10 +156,21 @@ function markings(p) {
         if (d[0]) p.bar('white', x, z, along, across);
         else p.bar('white', x, z, across, along);
       };
+      const wide = EDGES[id].highway;
       const site = EDGES[id].alongX && n.z === 161 && EDGES[id].length === 300;
       const heading = Math.atan2(d[0], d[1]); // an arrow for heading 0 points north, that is, at the junction from the south
       if (n.lights) {
-        for (let i = 0; i < 9; i++) bar(ZEBRA, -4.4 + i * 1.1, 0.55, 3.4);
+        const stripes = wide ? 15 : 9;
+        for (let i = 0; i < stripes; i++) bar(ZEBRA, (i - (stripes - 1) / 2) * 1.1, 0.55, 3.4);
+        if (wide) {
+          bar(STOP_LINE, 4.3, 7, 0.4);
+          const [left, slow] = HIGHWAY.lanes;
+          for (const far of [8, 26]) {
+            p.shape('white', TURN_ARROW.map(([a, b]) => [-a, b]), ...at(STOP_LINE + far, left), heading);
+            p.shape('white', ARROW, ...at(STOP_LINE + far, slow), heading);
+          }
+          continue;
+        }
         bar(STOP_LINE, LANE, 4.4, 0.4);
         bar(STOP_LINE + 6.2, 0, 0.12, 12);
         // what the lane is for
@@ -164,7 +194,7 @@ function markings(p) {
     }
   }
 
-  for (const s of SPOTS) {
+  for (const s of SPOTS.filter((q) => q.town === town)) {
     const [fx, fz] = [Math.sin(s.yaw), Math.cos(s.yaw)];
     const alongX = Math.abs(fx) > 0.5;
     const line = (along, across, l, w) => {
@@ -179,7 +209,7 @@ function markings(p) {
       if (s.index === 0) line(0, 1.3, 5, 0.1);
     }
   }
-  for (const b of Object.values(BLOCK)) {
+  for (const b of blocksOf(town)) {
     for (const n of b.notches) {
       if (!n.count) continue;
       const [x, z] = { n: [n.at, b.z0 + 0.05], s: [n.at, b.z1 - 0.05], w: [b.x0 + 0.05, n.at], e: [b.x1 - 0.05, n.at] }[n.side];
@@ -188,11 +218,13 @@ function markings(p) {
       for (let k = -l / 2 + 0.5; k < l / 2; k += 2) p.bar('white', x + (alongX ? k : 0), z + (alongX ? 0 : k), alongX ? 1 : 0.1, alongX ? 0.1 : 1);
     }
   }
+  const FUEL = STATIONS[town ? 'A2' : 'W2'];
   for (const q of FUEL.pumps) {
     for (const s of [-1, 1]) for (const k of [-1.25, 1.25]) p.bar('yellow', q.x + s * 2.15 + k, q.z, 0.1, 5.6);
   }
   const shop = FUEL.wash;
   p.bar('yellow', shop.x + shop.w / 2 + 3, shop.z, 5, 0.1);
+  if (town) return;
   // the way through the car wash: in from the street, round at the back, out by the second gate
   const { x, z, l } = WASHING;
   for (const at of [x + l / 2 + 9, x + l / 2 + 3.5]) p.shape('white', ARROW, at, z, -Math.PI / 2);

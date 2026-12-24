@@ -9,7 +9,7 @@ import { KERB, WALK } from './layout.js';
 import { wettable } from './WetGround.js';
 
 export const PAINT_Y = 0.012;
-const SLAB_Y = KERB.height - 0.02;
+export const SLAB_Y = KERB.height - 0.02;
 const KERB_PROFILE = [[0, 0], [0.012, 0.115], [0.045, 0.15], [KERB.width, 0.15], [KERB.width, SLAB_Y - 0.03]];
 
 export class Paving {
@@ -33,11 +33,13 @@ export class Paving {
     for (const [kind, m] of Object.entries(this.materials)) wettable(m, { asphalt: { puddles: 1, darker: 0.6 }, slabs: { puddles: 0.45, darker: 0.6 }, kerbs: { darker: 0.62 } }[kind] || { puddles: 0.6, darker: 0.8 });
     this.meshes = [];
     this.lists = {};
+    this.zones = [];
+    this.zone = 'first'; // what follows belongs to this part of the world: drawn on its own
     this.solids = [];
   }
 
   add(kind, geo) {
-    (this.lists[kind] ||= []).push(geo.index ? geo.toNonIndexed() : geo);
+    ((this.lists[this.zone] ||= {})[kind] ||= []).push(geo.index ? geo.toNonIndexed() : geo);
   }
 
   /** Asphalt rectangle; `wear` maps (x, z) to the wear map. */
@@ -132,15 +134,18 @@ export class Paving {
   }
 
   build(group) {
-    for (const [kind, list] of Object.entries(this.lists)) {
-      const mesh = new THREE.Mesh(mergeGeometries(list), this.materials[kind]);
-      mesh.name = kind;
-      mesh.receiveShadow = true;
-      mesh.castShadow = kind === 'kerbs';
-      mesh.matrixAutoUpdate = false;
-      group.add(mesh);
-      this.meshes.push(mesh);
-      list.forEach((g) => g.dispose());
+    for (const [zone, lists] of Object.entries(this.lists)) {
+      for (const [kind, list] of Object.entries(lists)) {
+        const mesh = new THREE.Mesh(mergeGeometries(list), this.materials[kind]);
+        mesh.name = kind;
+        mesh.receiveShadow = true;
+        mesh.castShadow = kind === 'kerbs';
+        mesh.matrixAutoUpdate = false;
+        group.add(mesh);
+        this.meshes.push(mesh);
+        this.zones.push({ zone, kind, mesh });
+        list.forEach((g) => g.dispose());
+      }
     }
     this.lists = {};
   }
