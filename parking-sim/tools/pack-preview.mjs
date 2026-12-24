@@ -34,7 +34,8 @@ writeFileSync(
     if (!name) return netFetch(req, init);
     const data = (await import('./assets/' + name + '.model.js')).default;
     const zipped = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const body = window.DecompressionStream
+    const body = zipped[0] !== 0x1f ? zipped // a copy from an older version, kept by the browser
+      : window.DecompressionStream
       ? new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'))
       : (await import('./assets/fflate.js')).gunzipSync(zipped);
     return new Response(body, { headers: { 'Content-Type': 'model/gltf-binary' } });
