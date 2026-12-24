@@ -1,7 +1,7 @@
 {
   "name": "realistic-car-parking-simulator",
   "private": true,
-  "version": "0.19.0",
+  "version": "0.19.1",
   "type": "module",
   "description": "Realistic Car Parking Simulator: 3D scene, car and physics (Three.js + Vite + Rapier)",
   "scripts": {

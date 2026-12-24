@@ -201,7 +201,7 @@ export class Menu {
     const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
     const tab = (name, text) => `<button type="button" class="tab" data-act="tab:${name}" aria-pressed="${this.tab === name}">${text}</button>`;
     const spec = p.specOf(id);
-    const page = { tuning: () => this.tuning(car), style: () => this.styling(id, trial), look: () => this.wardrobe(id, trial) };
+    const page = { tuning: () => this.tuning(car), style: () => this.styling(id), look: () => this.wardrobe(id, trial) };
     this.show('garage', `<div class="panel">
       <header>${button('home', 'Назад', 'small')}<h1>Гараж</h1><span class="total">${roubles(p.money)}</span></header>
       <div class="row">${CARS.map(stall).join('')}</div>
@@ -247,18 +247,18 @@ export class Menu {
   }
 
   /** Ride height, spoilers and stickers. */
-  styling(id, trial) {
-    const p = this.progress;
-    const look = trial ? { ...p.looks[id], [trial.key]: trial.item.id } : p.looks[id];
-    const part = (key, title, list, verb) => {
-      const pick = (x) => `<button type="button" class="tint" data-act="${key}:${x.id}" aria-pressed="${look[key] === x.id}" aria-label="${title}: ${nameOn(id, x)}${p.has(x) ? '' : `, ${roubles(x.price)}`}">${nameOn(id, x)}${p.has(x) ? '' : `<span class="need">${roubles(x.price)}</span>`}</button>`;
-      return `<h3>${title}</h3><div class="tints${list.length === 4 ? ' pairs' : ''}">${list.map(pick).join('')}</div>${trial?.key === key ? this.offer(trial.item.price, 'buy', verb) : ''}`;
+  styling(id) {
+    const look = this.progress.looks[id];
+    const part = (key, title, list) => {
+      const pick = (x) => `<button type="button" class="tint" data-act="${key}:${x.id}" aria-pressed="${look[key] === x.id}" aria-label="${title}: ${nameOn(id, x)}">${nameOn(id, x)}</button>`;
+      return `<h3>${title}</h3><div class="tints${list.length === 4 ? ' pairs' : ''}">${list.map(pick).join('')}</div>`;
     };
     const dots = WRAP_COLORS.map((c) => `<button type="button" class="dot" data-act="wrapColor:${c.id}" aria-pressed="${look.wrapColor === c.id}" aria-label="Цвет наклеек: ${c.name}" title="${c.name}" style="--c:${css(c.color)}"></button>`).join('');
-    return `${part('stance', 'Посадка', stancesOf(id), 'Поставить')}
-      ${part('spoiler', 'Спойлер', SPOILERS, 'Поставить')}
-      ${part('wrap', 'Рисунок на кузове', WRAPS, 'Наклеить')}
-      ${part('banner', 'Надпись на стёклах', BANNERS, 'Наклеить')}
+    return `<p class="free">Весь стайлинг бесплатный</p>
+      ${part('stance', 'Посадка', stancesOf(id))}
+      ${part('spoiler', 'Спойлер', SPOILERS)}
+      ${part('wrap', 'Рисунок на кузове', WRAPS)}
+      ${part('banner', 'Надпись на стёклах', BANNERS)}
       <h3>Цвет наклеек</h3><div class="dots">${dots}</div>`;
   }
 

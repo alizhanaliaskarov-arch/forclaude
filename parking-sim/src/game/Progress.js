@@ -9,7 +9,7 @@ import { NEAT, clean as isClean } from './upkeep.js';
 
 const KEY = 'parking-sim';
 const CHOICE = { paint: PAINTS, rim: RIMS, rimColor: RIM_COLORS, tint: TINTS, spoiler: SPOILERS, wrap: WRAPS, wrapColor: WRAP_COLORS, banner: BANNERS };
-const GOODS = [...CARS, ...RIMS, ...TINTS, ...STANCES, ...SPOILERS, ...WRAPS, ...BANNERS].filter((x) => x.price);
+const GOODS = [...CARS, ...RIMS, ...TINTS].filter((x) => x.price);
 // before there was money, stars opened these: whoever had them keeps them
 const ONCE_FOR_STARS = { aero: 6, suv: 12, multi: 18, van: 25, turbine: 32, coupe: 45, mesh: 55 };
 const OLD_TRIP = 700;
@@ -155,7 +155,7 @@ export class Progress {
     return Object.values(this.levels).reduce((a, r) => a + r.stars, 0);
   }
 
-  /** Does this car, rim, tint or spoiler belong to the player? */
+  /** Does this car, rim, tint or spoiler (those are free) belong to the player? */
   has(item) {
     return !item.price || this.owned.has(item.id);
   }

@@ -7,7 +7,7 @@ import { loadModel } from './models.mjs';
 import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 import { spoilersFor } from '../src/vehicle/Spoilers.js';
-import { CARS, carById, lookOf } from '../src/vehicle/specs.js';
+import { CARS, RIMS, TINTS, carById, lookOf } from '../src/vehicle/specs.js';
 import { BANNERS, FITTING, SPOILERS, STANCES, WRAPS, WRAP_COLORS, stancesOf } from '../src/vehicle/styling.js';
 import { tune } from '../src/vehicle/tuning.js';
 
@@ -109,13 +109,9 @@ const { Progress } = await import('../src/game/Progress.js');
 const p = new Progress(60);
 check('every car can be styled', CARS.every((c) => c.id in FITTING));
 check('nothing is put on at first', CARS.every((c) => p.looks[c.id].stance === 'factory' && p.looks[c.id].spoiler === 'none'));
-p.money = 10000;
 const wing = SPOILERS.find((s) => s.id === 'wing');
 const floor = STANCES.find((s) => s.id === 'floor');
-check('a spoiler has to be bought', !p.has(wing) && p.buy(wing) && p.has(wing) && p.money === 10000 - wing.price);
-p.buy(floor);
-p.buy(WRAPS[5]);
-p.buy(BANNERS[2]);
+check('all styling is free', [...STANCES, ...SPOILERS, ...WRAPS, ...BANNERS].every((x) => p.has(x)) && p.money === 0);
 for (const [k, v] of [['spoiler', 'wing'], ['stance', 'floor'], ['wrap', 'flames'], ['banner', 'lower'], ['wrapColor', 'yellow']]) p.dress('u70', k, v);
 const again = new Progress(60);
 check('and is kept', JSON.stringify(again.looks.u70) === JSON.stringify(p.looks.u70) && again.has(wing));
@@ -123,17 +119,17 @@ check('the stance reaches the springs', again.specOf('u70').suspension.drop === 
 const look = lookOf(again.looks.u70);
 check('the look can be drawn', look.banner === 'Ниже некуда' && look.wrapColor === WRAP_COLORS.find((c) => c.id === 'yellow').color);
 const forged = JSON.parse(store['parking-sim']);
-Object.assign(forged.looks, { u70: { spoiler: 'bigwing', stance: 'lift' }, sedan: { spoiler: 'wing', stance: 'low' } });
-forged.owned.push('lift');
+Object.assign(forged.looks, { u70: { spoiler: 'bigwing', stance: 'lift', wrap: 'nonsense' }, sedan: { spoiler: 'wing', stance: 'low' } });
+forged.owned.push('lift', 'wing'); // bought when styling still cost money
 store['parking-sim'] = JSON.stringify(forged);
 const f = new Progress(60);
-check('what is not bought or not for this car stays off', f.looks.u70.spoiler === 'none' && f.looks.u70.stance === 'factory' && f.looks.sedan.spoiler === 'wing' && f.looks.sedan.stance === 'factory');
+check('what is not for this car stays off, the rest stays on', f.looks.u70.spoiler === 'bigwing' && f.looks.u70.stance === 'factory' && f.looks.u70.wrap === 'plain' && f.looks.sedan.spoiler === 'wing' && f.looks.sedan.stance === 'low');
 delete forged.looks.u70;
 delete forged.looks.sedan;
 for (const k of Object.keys(forged.looks)) for (const key of ['stance', 'spoiler', 'wrap', 'wrapColor', 'banner']) delete forged.looks[k][key];
 store['parking-sim'] = JSON.stringify(forged);
 check('a save from before still opens', lookOf(new Progress(60).looks.u09).spoiler === 'none');
-const ids = [...CARS, ...SPOILERS, ...WRAPS, ...BANNERS, ...STANCES].filter((x) => x.price).map((x) => x.id);
+const ids = [...CARS, ...RIMS, ...TINTS].filter((x) => x.price).map((x) => x.id);
 check('no two goods share a name in the save', new Set(ids).size === ids.length);
 
 console.log(failed ? `${failed} FAILED` : 'all passed');

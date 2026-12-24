@@ -413,7 +413,7 @@ export class Game {
     const item = list.find((x) => x.id === id);
     const { yaw } = this.car.sim.pose();
     const side = { spoiler: [Math.PI - 0.6, 0.3], banner: [0.35, 0.22], wrap: [id === 'stripes' ? 0.5 : 1.15, id === 'stripes' ? 0.5 : 0.2], stance: [1.3, 0.1] }[key];
-    if (item.price) this.cameraController.face(yaw + side[0], side[1]);
+    if (item !== list[0]) this.cameraController.face(yaw + side[0], side[1]);
     this.pick(key, item);
   }
 

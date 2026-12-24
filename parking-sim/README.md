@@ -106,7 +106,7 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - **Rivals.** Real cars with the same physics as the player's, driven along a computed racing line. They pass, keep off, wait
   before bends, and ease off a little when they are far ahead. For the drift the player's car is lowered and gets slippery rear tyres.
 - **Money.** A new star pays 1000 ₽, a trip pays by its length: more without faults, half with one. Repairs and the tow truck
-  cost money, but never more than there is. It buys cars, rims, tints and styling; tuning is free.
+  cost money, but never more than there is. It buys cars, rims and tints; tuning and styling are free.
 - **Tuning.** Engine, brakes, suspension with tyres, and weight, three steps each, free and reversible. It changes the numbers of the physics;
   the figures in the garage are computed from the same numbers. Saves from before keep every car and rim, old stars turn into money.
 - **Damage.** Place, direction and force of a crash come from the physics. All parts of the body follow one smooth field, so
@@ -172,7 +172,7 @@ tests/rules.test.mjs          what counts as parked and as a crash, stars, openi
 tests/traffic.test.mjs        ten minutes of traffic: no touch, no red light, no endless waiting
 tests/city.test.mjs           free lanes and places, routes, drives through the traffic, accidents, trips
 tests/race.test.mjs           every contest is driven with several cars; rules, medals, prizes
-tests/styling.test.mjs        spoilers fit the bodywork, lowered cars drive, the garage sells and keeps the styling
+tests/styling.test.mjs        spoilers fit the bodywork, lowered cars drive, the garage keeps the styling
 tests/tuning.test.mjs         each step of tuning is felt, the garage's figures are true, no car tips over
 tests/upkeep.test.mjs         petrol, dirt, the wash, saves, and doors beside a wall
 tests/cabin.test.mjs          the driver's head and the dice under the mirror: right direction, never outside the cabin

@@ -1,35 +1,35 @@
 // What the garage can add to a car: how high they sit, spoilers, stickers and words on the
-// glass. Only data; Spoilers.js and Stickers.js make the things you see.
+// glass. All of it is free. The first of each list is how the factory made it. Only data; Spoilers.js and Stickers.js make the things you see.
 
 // drop: metres the body comes down (a lift is a drop below zero)
 export const STANCES = [
-  { id: 'factory', name: 'Заводская', price: 0, drop: 0 },
-  { id: 'low', name: 'Занижена', price: 1500, drop: 0.04 },
-  { id: 'floor', name: 'В пол', price: 3000, drop: 0.07 },
-  { id: 'lift', name: 'Лифт', price: 2000, drop: -0.05 },
+  { id: 'factory', name: 'Заводская', drop: 0 },
+  { id: 'low', name: 'Занижена', drop: 0.04 },
+  { id: 'floor', name: 'В пол', drop: 0.07 },
+  { id: 'lift', name: 'Лифт', drop: -0.05 },
 ];
 export const SPOILERS = [
-  ['none', 'Без спойлера', 0],
-  ['lip', 'Накладка', 1000],
-  ['wing', 'Антикрыло', 2500],
-  ['bigwing', 'Двойное крыло', 4500],
-].map(([id, name, price]) => ({ id, name, price }));
+  ['none', 'Без спойлера'],
+  ['lip', 'Накладка'],
+  ['wing', 'Антикрыло'],
+  ['bigwing', 'Двойное крыло'],
+].map(([id, name]) => ({ id, name }));
 export const WRAPS = [
-  ['plain', 'Без рисунка', 0],
-  ['stripes', 'Две полосы', 1000],
-  ['sport', 'Марка на дверях', 1000],
-  ['checker', 'Шашки', 1500],
-  ['rally', 'Номер в круге', 1500],
-  ['flames', 'Пламя', 3000],
-].map(([id, name, price]) => ({ id, name, price }));
+  ['plain', 'Без рисунка'],
+  ['stripes', 'Две полосы'],
+  ['sport', 'Марка на дверях'],
+  ['checker', 'Шашки'],
+  ['rally', 'Номер в круге'],
+  ['flames', 'Пламя'],
+].map(([id, name]) => ({ id, name }));
 export const BRAND = '@'; // stands for the make of the car
 export const BANNERS = [
-  ['clear', 'Без надписи', 0],
-  ['own', 'Название марки', 500],
-  ['lower', 'Ниже некуда', 500],
-  ['mine', 'Своя в доску', 500],
-  ['parker', 'Паркуюсь как умею', 500],
-].map(([id, name, price]) => ({ id, name, price, text: price ? (id === 'own' ? BRAND : name) : '' }));
+  ['clear', 'Без надписи'],
+  ['own', 'Название марки'],
+  ['lower', 'Ниже некуда'],
+  ['mine', 'Своя в доску'],
+  ['parker', 'Паркуюсь как умею'],
+].map(([id, name]) => ({ id, name, text: id === 'clear' ? '' : id === 'own' ? BRAND : name }));
 export const WRAP_COLORS = [
   ['white', 'Белый', 0xf0f0ec],
   ['black', 'Чёрный', 0x0c0d0f],
