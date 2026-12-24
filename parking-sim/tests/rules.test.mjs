@@ -73,7 +73,7 @@ for (const c of CARS) {
   const over = Math.max(...(await bodyPoints(c.id)).map(beyond));
   check(`${c.id}: nothing sticks out of the crash outline`, over < 0.025, `${(over * 100).toFixed(1)} cm`);
   const look = firstLook(c.id);
-  check(`${c.id}: first look exists and is free`, PAINTS.some((q) => q.id === look.paint) && RIM_COLORS.some((q) => q.id === look.rimColor) && RIMS.find((q) => q.id === look.rim)?.price === 0);
+  check(`${c.id}: first look exists and is free`, PAINTS.some((q) => q.id === look.paint) && RIM_COLORS.some((q) => q.id === look.rimColor) && RIMS.some((q) => q.id === look.rim));
 }
 
 const store = {};
@@ -85,7 +85,6 @@ p.record(1, { stars: 3, time: 25 });
 p.record(1, { stars: 3, time: 26 });
 check('the best result stays, the next task opens', p.levels[1].stars === 3 && p.levels[1].time === 20 && p.isOpen(2) && !p.isOpen(3));
 const suv = CARS.find((c) => c.id === 'suv');
-const mesh = RIMS.find((r) => r.id === 'mesh');
 check('three new stars bring 3000, doing it again brings little', p.money === 3000 + 300, p.money);
 check('no money, no car', !p.has(suv) && !p.buy(suv) && p.money === 3300);
 for (let i = 2; i <= 4; i++) p.record(i, { stars: 3, time: 20 });
@@ -105,16 +104,17 @@ check('trips: longer and cleaner pays more', tripPay(800, true, 0) === 1000 && t
 check('money reads well', roubles(1234567) === '1\u00a0234\u00a0567\u00a0₽' && roubles(0) === '0\u00a0₽');
 store['parking-sim'] = JSON.stringify({ levels: {}, car: 'coupe', money: -5, owned: 'x', tuning: { sedan: { engine: 99 } }, looks: { sedan: { paint: 'nonsense', rim: 'mesh' } } });
 const forged = new Progress(LEVELS.length);
-check('a broken save does not break the garage', forged.car === 'sedan' && forged.looks.sedan.paint === 'cherry' && forged.looks.sedan.rim === 'twin' && forged.money === 0 && forged.tuning.sedan.engine === 0);
+check('a broken save does not break the garage', forged.car === 'sedan' && forged.looks.sedan.paint === 'cherry' && forged.looks.sedan.rim === 'mesh' && forged.money === 0 && forged.tuning.sedan.engine === 0);
 store['parking-sim'] = JSON.stringify({ levels: { 1: { stars: 3, time: 9 } }, settings: { sound: false } });
 const older = new Progress(LEVELS.length);
 check('progress from before the garage is kept', older.stars === 3 && older.car === 'sedan' && older.settings.sound === false);
 const twenty = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, { stars: 3, time: 9 }]));
 store['parking-sim'] = JSON.stringify({ levels: twenty, car: 'coupe', trips: { done: 2, clean: 2, best: 2 }, looks: { coupe: { rim: 'mesh' } } });
 const veteran = new Progress(LEVELS.length);
-check('cars and rims opened with stars stay, the stars turn into money', veteran.car === 'coupe' && ['sedan', 'hatch', 'suv', 'van', 'coupe'].every((id) => veteran.has(CARS.find((c) => c.id === id))) && veteran.looks.coupe.rim === 'mesh' && veteran.money === 61400, veteran.money);
-veteran.buy(TINTS[1]);
-check('that happens once', new Progress(LEVELS.length).money === 60400 && new Progress(LEVELS.length).has(mesh));
+check('cars opened with stars and their rims stay, the stars turn into money', veteran.car === 'coupe' && ['sedan', 'hatch', 'suv', 'van', 'coupe'].every((id) => veteran.has(CARS.find((c) => c.id === id))) && veteran.looks.coupe.rim === 'mesh' && veteran.money === 61400, veteran.money);
+check('rims and tints are free', [...RIMS, ...TINTS].every((x) => veteran.has(x)));
+veteran.buy(CARS.find((c) => c.id === 'u01'));
+check('that happens once', new Progress(LEVELS.length).money === 57400 && new Progress(LEVELS.length).looks.coupe.rim === 'mesh');
 check('ten chapters of six, every title once', CHAPTERS.length === 10 && CHAPTERS.every((c) => c.levels.length === 6) && new Set(LEVELS.map((l) => l.title)).size === LEVELS.length);
 check('no more cones and barriers than the game can show', LEVELS.every((l) => { const s = sceneryOf(l, 0); return s.cones.length <= 60 && s.barriers.filter((_, i) => i % 2).length <= 60 && s.barriers.length <= 120; }));
 check('the weather of a task exists', LEVELS.every((l) => !l.sky || (TIMES.some((t) => t.id === l.sky.time) && WEATHERS.some((w) => w.id === l.sky.weather))));

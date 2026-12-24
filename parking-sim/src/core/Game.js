@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PhysicsWorld, STEP } from '../physics/PhysicsWorld.js';
 import { Vehicle } from '../vehicle/Vehicle.js';
 import { CarModel } from '../vehicle/CarModel.js';
-import { RIMS, TINTS, carById, lookOf, modelOf } from '../vehicle/specs.js';
+import { carById, lookOf, modelOf } from '../vehicle/specs.js';
 import { DriveInput } from '../controls/DriveInput.js';
 import { CameraController, VIEWS } from '../controls/CameraController.js';
 import { Debris } from '../vehicle/Debris.js';
@@ -123,14 +123,13 @@ export class Game {
       garage: () => this.goGarage(),
       car: (id) => this.viewCar(id),
       paint: (v) => this.dress('paint', v),
-      rim: (v) => this.pick('rim', RIMS.find((r) => r.id === v)),
-      tint: (v) => this.pick('tint', TINTS.find((t) => t.id === v)),
+      rim: (v) => this.dress('rim', v),
+      tint: (v) => this.dress('tint', v),
       stance: (v) => this.style('stance', STANCES, v),
       spoiler: (v) => this.style('spoiler', SPOILERS, v),
       wrap: (v) => this.style('wrap', WRAPS, v),
       banner: (v) => this.style('banner', BANNERS, v),
       wrapColor: (v) => this.dress('wrapColor', v),
-      buy: () => this.buyTrial(),
       buycar: (id) => this.buyCar(id),
       upgrade: (kind) => this.upgrade(kind),
       stock: (kind) => this.upgrade(kind, 0),
@@ -268,7 +267,6 @@ export class Game {
 
   goHome() {
     const bill = this.mode === 'free' ? this.settleRepair() : null;
-    this.trial = null;
     this.leave();
     this.freshSky();
     this.setScenery(FREE);
@@ -276,7 +274,7 @@ export class Game {
     this.menu.setAjar(false);
     this.menu.home();
     if (bill !== null) this.menu.notice(`Машину починили. Ремонт: ${roubles(bill)}`);
-    this.applyLook(this.car.model, this.lookFor(this.car.spec.id));
+    this.applyLook(this.car.model, this.progress.looks[this.car.spec.id]);
     this.applyStance();
     this.showLobby();
     this.showCar(this.progress.car); // after a look at a closed one
@@ -374,7 +372,6 @@ export class Game {
 
   goGarage() {
     if (this.mode !== 'menu') this.goHome();
-    this.trial = null;
     this.menu.garage(this.progress.car);
     this.cameraController.showcase(GARAGE);
   }
@@ -382,7 +379,6 @@ export class Game {
   /** Puts a car on show; an open one is also the car to drive from now on. */
   viewCar(id) {
     if (this.mode !== 'menu') this.goGarage(); // straight from the result of a task
-    this.dropTrial();
     if (this.progress.has(carById(id))) this.progress.choose(id);
     this.menu.garage(id);
     return this.showCar(id);
@@ -393,60 +389,30 @@ export class Game {
     this.refreshGarage();
   }
 
-  /** What the car wears: the saved look and, on top of it, what is being tried on. */
-  lookFor(id) {
-    const { car, looks } = this.progress;
-    return this.trial && id === car ? { ...looks[id], [this.trial.key]: this.trial.item.id } : looks[id];
-  }
-
   refreshGarage() {
     const { car } = this.progress;
     if (this.car.spec.id === car) {
-      this.applyLook(this.car.model, this.lookFor(car));
+      this.applyLook(this.car.model, this.progress.looks[car]);
       this.applyStance();
     }
-    this.menu.garage(car, this.trial);
+    this.menu.garage(car);
   }
 
   /** Something from the styling tab: turns the car to where it can be seen. */
   style(key, list, id) {
-    const item = list.find((x) => x.id === id);
     const { yaw } = this.car.sim.pose();
     const side = { spoiler: [Math.PI - 0.6, 0.3], banner: [0.35, 0.22], wrap: [id === 'stripes' ? 0.5 : 1.15, id === 'stripes' ? 0.5 : 0.2], stance: [1.3, 0.1] }[key];
-    if (item !== list[0]) this.cameraController.face(yaw + side[0], side[1]);
-    this.pick(key, item);
-  }
-
-  /** Rims and tints: what is owned goes on at once, the rest may be tried on first. */
-  pick(key, item) {
-    const own = this.progress.has(item);
-    this.trial = own ? null : { key, item };
-    if (own) this.dress(key, item.id);
-    else this.refreshGarage();
-  }
-
-  dropTrial() {
-    if (!this.trial) return;
-    this.trial = null;
-    this.applyLook(this.car.model, this.lookFor(this.car.spec.id));
-    this.applyStance();
+    if (id !== list[0].id) this.cameraController.face(yaw + side[0], side[1]);
+    this.dress(key, id);
   }
 
   /** Sets the car on the springs it wears now. */
   applyStance() {
     const { id, suspension } = this.car.spec;
-    const spec = this.progress.specOf(id, this.lookFor(id));
+    const spec = this.progress.specOf(id);
     if (spec.suspension.drop === suspension.drop) return;
     this.car.retune(spec);
     this.settle();
-  }
-
-  buyTrial() {
-    const { trial } = this;
-    if (!trial || !this.progress.buy(trial.item)) return;
-    this.trial = null;
-    this.sound.gate();
-    this.dress(trial.key, trial.item.id);
   }
 
   buyCar(id) {
@@ -469,7 +435,6 @@ export class Game {
   }
 
   showTab(name) {
-    this.dropTrial();
     this.menu.tab = name;
     this.refreshGarage();
   }
@@ -518,7 +483,7 @@ export class Game {
     const spec = this.progress.specOf(id); // work may have been done on it while it was loading
     model.setReflections(this.reflections);
     this.showLights(model);
-    this.applyLook(model, this.lookFor(id)); // it may have changed while loading
+    this.applyLook(model, this.progress.looks[id]); // it may have changed while loading
     old.dispose();
     this.car = new Vehicle(this.physics, model, spec, old.sim.spawn);
     this.car.sim.grip = this.air.grip;

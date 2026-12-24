@@ -186,8 +186,8 @@ export class Menu {
     }
   }
 
-  /** @param id the car on show; it is the chosen one only when it is owned @param trial {key, item} being tried on */
-  garage(id, trial = null) {
+  /** @param id the car on show; it is the chosen one only when it is owned */
+  garage(id) {
     const p = this.progress;
     const car = carById(id);
     const own = p.has(car);
@@ -201,7 +201,7 @@ export class Menu {
     const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
     const tab = (name, text) => `<button type="button" class="tab" data-act="tab:${name}" aria-pressed="${this.tab === name}">${text}</button>`;
     const spec = p.specOf(id);
-    const page = { tuning: () => this.tuning(car), style: () => this.styling(id), look: () => this.wardrobe(id, trial) };
+    const page = { tuning: () => this.tuning(car), style: () => this.styling(id), look: () => this.wardrobe(id) };
     this.show('garage', `<div class="panel">
       <header>${button('home', 'Назад', 'small')}<h1>Гараж</h1><span class="total">${roubles(p.money)}</span></header>
       <div class="row">${CARS.map(stall).join('')}</div>
@@ -230,20 +230,17 @@ export class Menu {
       <div class="acts">${p.levels[LEVELS.length] ? button('levels', 'К заданиям', 'main') : button(`level:${p.next}`, `К заданию ${p.next}`, 'main')}</div>`;
   }
 
-  wardrobe(id, trial) {
-    const p = this.progress;
-    const look = trial ? { ...p.looks[id], [trial.key]: trial.item.id } : p.looks[id];
+  wardrobe(id) {
+    const look = this.progress.looks[id];
     const dot = (key, c) => `<button type="button" class="dot" data-act="${key}:${c.id}" aria-pressed="${look[key] === c.id}" aria-label="${c.name}" title="${c.name}" style="--c:${css(c.color)}"></button>`;
-    const label = (x) => `aria-label="${x.name}${p.has(x) ? '' : `, ${roubles(x.price)}`}" title="${x.name}"`;
-    const price = (x) => (p.has(x) ? '' : `<span class="need">${roubles(x.price)}</span>`);
+    const label = (x) => `aria-label="${x.name}" title="${x.name}"`;
     const metal = css(RIM_COLORS.find((c) => c.id === look.rimColor).color);
-    const rim = (r) => `<button type="button" class="rimpick" data-act="rim:${r.id}" aria-pressed="${look.rim === r.id}" ${label(r)}>${rimSvg(r.id)}${price(r)}</button>`;
-    const tint = (t) => `<button type="button" class="tint" data-act="tint:${t.id}" aria-pressed="${look.tint === t.id}" ${label(t)}>${t.name}${price(t)}</button>`;
-    const offer = (key, verb) => (trial?.key === key ? this.offer(trial.item.price, 'buy', verb) : '');
-    return `<h3>Цвет кузова</h3><div class="dots">${PAINTS.map((c) => dot('paint', c)).join('')}</div>
-      <h3>Диски</h3><div class="rims${look.rimColor === 'black' ? ' dark' : ''}" style="color:${metal}">${RIMS.map(rim).join('')}</div>${offer('rim', 'Купить диски')}
+    const rim = (r) => `<button type="button" class="rimpick" data-act="rim:${r.id}" aria-pressed="${look.rim === r.id}" ${label(r)}>${rimSvg(r.id)}</button>`;
+    const tint = (t) => `<button type="button" class="tint" data-act="tint:${t.id}" aria-pressed="${look.tint === t.id}" ${label(t)}>${t.name}</button>`;
+    return `<p class="free">Цвета, диски и тонировка бесплатные</p><h3>Цвет кузова</h3><div class="dots">${PAINTS.map((c) => dot('paint', c)).join('')}</div>
+      <h3>Диски</h3><div class="rims${look.rimColor === 'black' ? ' dark' : ''}" style="color:${metal}">${RIMS.map(rim).join('')}</div>
       <div class="dots">${RIM_COLORS.map((c) => dot('rimColor', c)).join('')}</div>
-      <h3>Стёкла</h3><div class="tints">${TINTS.map(tint).join('')}</div>${offer('tint', 'Затонировать')}`;
+      <h3>Стёкла</h3><div class="tints">${TINTS.map(tint).join('')}</div>`;
   }
 
   /** Ride height, spoilers and stickers. */

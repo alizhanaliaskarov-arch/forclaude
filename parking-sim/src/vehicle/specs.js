@@ -468,20 +468,20 @@ export const PAINTS = [
 ].map(([id, name, color]) => ({ id, name, color }));
 
 export const RIMS = [
-  ['twin', 'Двойные спицы', 0],
-  ['star', 'Пять лучей', 0],
-  ['steel', 'Штампованные', 0],
-  ['aero', 'Обтекаемые', 2000],
-  ['eight', 'Восемь спиц', 2500],
-  ['multi', 'Тонкие спицы', 3500],
-  ['turbine', 'Турбина', 5000],
-  ['mesh', 'Сетка', 7000],
-].map(([id, name, price]) => ({ id, name, price }));
+  ['twin', 'Двойные спицы'],
+  ['star', 'Пять лучей'],
+  ['steel', 'Штампованные'],
+  ['aero', 'Обтекаемые'],
+  ['eight', 'Восемь спиц'],
+  ['multi', 'Тонкие спицы'],
+  ['turbine', 'Турбина'],
+  ['mesh', 'Сетка'],
+].map(([id, name]) => ({ id, name }));
 
 export const TINTS = [
-  { id: 'factory', name: 'Заводские', price: 0, color: 0x0b1117, opacity: 0.8, metalness: 0.1 },
-  { id: 'dark', name: 'Чёрные', price: 1000, color: 0x040506, opacity: 0.97, metalness: 0.1 },
-  { id: 'mirror', name: 'Зеркальные', price: 3000, color: 0x8fa3b3, opacity: 0.97, metalness: 0.95 },
+  { id: 'factory', name: 'Заводские', color: 0x0b1117, opacity: 0.8, metalness: 0.1 },
+  { id: 'dark', name: 'Чёрные', color: 0x040506, opacity: 0.97, metalness: 0.1 },
+  { id: 'mirror', name: 'Зеркальные', color: 0x8fa3b3, opacity: 0.97, metalness: 0.95 },
 ];
 
 export const RIM_COLORS = [

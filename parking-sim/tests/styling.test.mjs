@@ -7,7 +7,7 @@ import { loadModel } from './models.mjs';
 import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 import { spoilersFor } from '../src/vehicle/Spoilers.js';
-import { CARS, RIMS, TINTS, carById, lookOf } from '../src/vehicle/specs.js';
+import { CARS, carById, lookOf } from '../src/vehicle/specs.js';
 import { BANNERS, FITTING, SPOILERS, STANCES, WRAPS, WRAP_COLORS, stancesOf } from '../src/vehicle/styling.js';
 import { tune } from '../src/vehicle/tuning.js';
 
@@ -129,8 +129,8 @@ delete forged.looks.sedan;
 for (const k of Object.keys(forged.looks)) for (const key of ['stance', 'spoiler', 'wrap', 'wrapColor', 'banner']) delete forged.looks[k][key];
 store['parking-sim'] = JSON.stringify(forged);
 check('a save from before still opens', lookOf(new Progress(60).looks.u09).spoiler === 'none');
-const ids = [...CARS, ...RIMS, ...TINTS].filter((x) => x.price).map((x) => x.id);
-check('no two goods share a name in the save', new Set(ids).size === ids.length);
+const ids = CARS.map((x) => x.id);
+check('no two cars share a name in the save', new Set(ids).size === ids.length);
 
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

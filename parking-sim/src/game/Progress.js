@@ -9,9 +9,9 @@ import { NEAT, clean as isClean } from './upkeep.js';
 
 const KEY = 'parking-sim';
 const CHOICE = { paint: PAINTS, rim: RIMS, rimColor: RIM_COLORS, tint: TINTS, spoiler: SPOILERS, wrap: WRAPS, wrapColor: WRAP_COLORS, banner: BANNERS };
-const GOODS = [...CARS, ...RIMS, ...TINTS].filter((x) => x.price);
+const GOODS = CARS.filter((c) => c.price); // everything else in the garage is free
 // before there was money, stars opened these: whoever had them keeps them
-const ONCE_FOR_STARS = { aero: 6, suv: 12, multi: 18, van: 25, turbine: 32, coupe: 45, mesh: 55 };
+const ONCE_FOR_STARS = { suv: 12, van: 25, coupe: 45 };
 const OLD_TRIP = 700;
 const whole = (n) => Number.isSafeInteger(n) && n >= 0;
 
@@ -155,7 +155,7 @@ export class Progress {
     return Object.values(this.levels).reduce((a, r) => a + r.stars, 0);
   }
 
-  /** Does this car, rim, tint or spoiler (those are free) belong to the player? */
+  /** Does this car belong to the player? */
   has(item) {
     return !item.price || this.owned.has(item.id);
   }
@@ -176,9 +176,9 @@ export class Progress {
     return true;
   }
 
-  /** The numbers of a car with everything that was done to it. @param look when another one is being tried on */
-  specOf(id, look = this.looks[id]) {
-    return tune(CARS.find((c) => c.id === id), this.tuning[id], STANCES.find((s) => s.id === look.stance).drop);
+  /** The numbers of a car with everything that was done to it. */
+  specOf(id) {
+    return tune(CARS.find((c) => c.id === id), this.tuning[id], STANCES.find((s) => s.id === this.looks[id].stance).drop);
   }
 
   choose(id) {

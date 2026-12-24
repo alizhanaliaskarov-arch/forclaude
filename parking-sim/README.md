@@ -72,8 +72,7 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   a better medal pays the difference. A cone costs 2 s, a touched car 5 s. Afterwards the car is repaired for free.
 - The garage («Гараж») has fourteen cars. The saloon, the hatchback and the Ugra 70 are yours from the start. The Ugra 01 costs 4,000 ₽,
   the Ugra 09 6,000 ₽, the Ugra 24 8,000 ₽, the Ugra 4×4 10,000 ₽, the SUV 15,000 ₽, the pickup 20,000 ₽,
-  the minivan 25,000 ₽, the off-roader on a frame 35,000 ₽, the business saloon 40,000 ₽, the coupé 45,000 ₽ and the supercar 90,000 ₽. Paint is free; five of the eight rim designs and two window tints cost money
-  and can be tried on first. The «Тюнинг» tab improves the chosen car.
+  the minivan 25,000 ₽, the off-roader on a frame 35,000 ₽, the business saloon 40,000 ₽, the coupé 45,000 ₽ and the supercar 90,000 ₽. Paint, rims and window tints are free. The «Тюнинг» tab improves the chosen car.
   The «Стайлинг» tab changes its looks: how high they sit, spoilers, stickers and words on the glass. Every car keeps its own look and tuning.
 - «Погода» sets the hour (day, sunset, night) and the weather (clear, cloudy, rain, fog), from the start screen or from the pause;
   it can also change before every drive. In the rain tyres and brakes hold 14% less, contests against the clock allow 8% more time.
@@ -106,7 +105,7 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - **Rivals.** Real cars with the same physics as the player's, driven along a computed racing line. They pass, keep off, wait
   before bends, and ease off a little when they are far ahead. For the drift the player's car is lowered and gets slippery rear tyres.
 - **Money.** A new star pays 1000 ₽, a trip pays by its length: more without faults, half with one. Repairs and the tow truck
-  cost money, but never more than there is. It buys cars, rims and tints; tuning and styling are free.
+  cost money, but never more than there is. It buys cars; everything else in the garage is free.
 - **Tuning.** Engine, brakes, suspension with tyres, and weight, three steps each, free and reversible. It changes the numbers of the physics;
   the figures in the garage are computed from the same numbers. Saves from before keep every car and rim, old stars turn into money.
 - **Damage.** Place, direction and force of a crash come from the physics. All parts of the body follow one smooth field, so
@@ -152,7 +151,7 @@ src/physics/PhysicsWorld.js   Rapier world built from the scenery's list of soli
 src/vehicle/                  VehiclePhysics + Drivetrain (simulation), CarModel + materials (looks),
                               Damage (what a crash does, no rendering), bodywork (shows it), Panels (what opens), coat (shader parts for panels, dirt, foam), Debris (bits, smoke),
                               Instruments, Mirrors, Headlights, Wipers, Sensors, Vehicle (joins both), tuning (upgrades), styling (stances, spoilers, stickers: data), Spoilers, Stickers, specs (all numbers of the cars,
-                              colours, rims, tints and their prices)
+                              colours, rims, tints)
 src/world/layout.js           the plan: stalls, aisles, roads, kerbs, buildings. Plain numbers, no rendering
 src/world/World.js            builds everything below from the plan
   Paving, ParkingLot, Roads     asphalt, kerbs, sidewalks, markings

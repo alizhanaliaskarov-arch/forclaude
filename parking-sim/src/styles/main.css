@@ -517,7 +517,6 @@ body:not(.race-mode) .race-only { display: none; }
 .dot::before { content: ''; width: 32px; height: 32px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(242, 240, 232, 0.4); }
 .dot[aria-pressed='true']::before { box-shadow: 0 0 0 3px var(--asphalt), 0 0 0 6px var(--accent); }
 .rims { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
-.rims .need { font-size: 16px; white-space: nowrap; }
 .rims + .acts, .short + .acts { margin-bottom: 12px; }
 .rimpick { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 4px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
 .rimpick .wheel { width: 100%; max-width: 54px; border-radius: 50%; }
@@ -525,7 +524,6 @@ body:not(.race-mode) .race-only { display: none; }
 .rims.dark { --behind: #8f949b; } /* black rims need something light behind them */
 .rimpick .behind { fill: var(--behind); }
 .rimpick .gap { stroke: var(--behind); }
-.rimpick .need { color: var(--paint); }
 .rimpick[aria-pressed='true'] .wheel { box-shadow: 0 0 0 3px var(--accent); }
 .tints { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tints.pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
