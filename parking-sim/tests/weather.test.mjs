@@ -48,7 +48,7 @@ check('a damaged save falls back to a clear day', odd.sky.time === 'day' && odd.
 store.set(key, JSON.stringify({ levels: { 1: { stars: 3, time: 9 } } }));
 check('a save from before has a clear day', new Progress(30).sky.weather === 'clear' && new Progress(30).stars === 3);
 
-check('more time for medals in the rain, but not more points', EVENTS.filter((e) => e.medals).every((e) => (e.kind === 'drift' ? inRain(e) === e : inRain(e).medals.every((t, i) => t > e.medals[i]))));
+check('more time for medals in the rain, but not more points', EVENTS.filter((e) => e.medals).every((e) => (e.kind === 'clock' ? inRain(e).medals === e.medals && inRain(e).clock.first > e.clock.first : e.kind === 'drift' ? inRain(e) === e : inRain(e).medals.every((t, i) => t > e.medals[i]))));
 
 function stop(spec, grip) {
   const world = new PhysicsWorld(RAPIER, [{ type: 'box', x: 0, z: 0, w: 2000, d: 2000, h: 1, y: -1 }]);

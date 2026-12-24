@@ -318,6 +318,7 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 body:not(.driving) .hud,
 body.in-menu .hud { visibility: hidden; }
 body:not(.task-mode) .task-only,
+#timer.hurry { color: #ff8a70; }
 body:not(.task-mode) #timer,
 .task-mode .free-only,
 body:not(.race-mode) .race-only { display: none; }
@@ -589,6 +590,11 @@ body:not(.race-mode) .race-only { display: none; }
 .event .course { grid-column: 1 / -1; width: 100%; height: 104px; }
 .event b { font: 800 24px/1.05 var(--sign-font); }
 .event span { grid-column: 1 / -1; font-size: 14px; color: #cfd2d4; }
+.event:has(.trio) { grid-column: 1 / -1; }
+.event .trio { display: grid; grid-template-columns: repeat(3, 1fr); }
+.event .trio .course { grid-column: auto; }
+.terms .lead { margin: 0; }
+.standings small { font-size: 0.8em; opacity: 0.75; }
 .course .road { fill: none; stroke: var(--paint); stroke-width: 3.4; stroke-linejoin: round; stroke-linecap: round; }
 .course .cone { fill: #ff7a3c; }
 .course .go { fill: var(--accent); stroke: var(--asphalt); stroke-width: 1.6; }

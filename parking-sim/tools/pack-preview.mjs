@@ -24,7 +24,7 @@ const body = html.match(/<body>([\s\S]*)<\/body>/)[1];
 writeFileSync(
   `${OUT}/index.html`,
   `<title>Парковка: симулятор</title>
-<meta name="claude:search" content="Парковка: 3D car parking simulator, a game in Russian. 60 parking tasks, an open city with traffic and trips by address, driving trials, drift and street races. Day, sunset or night; clear, cloudy, rain with wet roads, or fog; headlights and wipers. Crashes dent cars, a workshop repairs them. Filling station, car wash, opening doors, bonnet and boot. Earn money, buy fourteen cars, rims, spoilers, stickers, tuning. Stars, parking sensors, engine sound, living cabin view, automatic or manual gearbox. Keyboard on a computer, on-screen wheel and pedals on a phone. Progress is saved.">
+<meta name="claude:search" content="Парковка: 3D car parking simulator, a game in Russian. 60 parking tasks, an open city with traffic and trips by address, driving trials, drift, street races, duels, knockout and a cup. Day, sunset or night; clear, cloudy, rain with wet roads, or fog; headlights and wipers. Crashes dent cars, a workshop repairs them. Filling station, car wash, opening doors, bonnet and boot. Earn money, buy fourteen cars, rims, spoilers, stickers, tuning. Stars, parking sensors, engine sound, living cabin view, automatic or manual gearbox. Keyboard on a computer, on-screen wheel and pedals on a phone.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script>
   // answers the game's request for models/*.glb from the bundled modules

@@ -11,7 +11,7 @@ import { Rivals } from '../src/race/Rivals.js';
 import { Pilot } from '../src/race/Pilot.js';
 import { boardsOf, boardSolids } from '../src/race/boards.js';
 import { WET_GRIP } from '../src/world/atmosphere.js';
-import { inRain, layoutOf, setup } from '../src/race/events.js';
+import { inRain, LANES, layoutOf, setup } from '../src/race/events.js';
 import { chainOf } from '../src/race/track.js';
 import { along } from '../src/city/route.js';
 import { Traffic } from '../src/city/Traffic.js';
@@ -56,6 +56,7 @@ export const ALL = { engine: 3, brakes: 3, chassis: 3, weight: 3 };
  * @returns the contest and what happened
  */
 export function race(site, event, o = {}) {
+  o.wet ??= event.sky?.weather === 'rain';
   const grip = o.wet ? WET_GRIP : 1;
   if (o.wet) event = inRain(event);
   const parked = townCars(130);
@@ -68,10 +69,10 @@ export function race(site, event, o = {}) {
   const car = new VehiclePhysics(physics, spec, layout.start);
   car.grip = grip;
   const rivals = new Rivals(physics);
-  if (!o.alone) rivals.start(event, layout, grip);
+  if (!o.alone) rivals.start(event, layout, grip, spec);
   const contest = new Contest(event, layout, spec);
   const { line } = layout;
-  const pilot = new Pilot(line, spec, { skill: o.skill ?? 0.9, s: event.route ? line.locate(layout.start.x, layout.start.z, line.from - 12, 25).s : 0, back: !!event.back, top: o.top, wet: grip, room: event.route ? 2.6 : 0 });
+  const pilot = new Pilot(line, spec, { skill: o.skill ?? 0.9, s: event.route ? line.locate(layout.start.x, layout.start.z, line.from - 12, 25).s : 0, back: !!event.back, top: o.top, wet: grip, room: event.route ? 2.6 : 0, base: event.side ? -LANES : 0 });
   let lane = null;
   let step = () => {};
   if (event.kind === 'rush') {
@@ -113,6 +114,7 @@ export function race(site, event, o = {}) {
     wasHit = !!hit;
     rivals.after(running ? contest.time : null);
     const e = contest.update(STEP, car.pose(), { slip: car.slip, hit, cones: fallen(cones), rivals: rivals.cars });
+    if (e === 'out') rivals.retire(contest.gone, contest.round - 1);
     if (e && e !== 'gate') log.events.push(e);
     // like the button in the game: past a gate, or stuck for long
     still = running && Math.abs(pose.speed) < 1 && !layout.target ? still + STEP : 0;
@@ -126,6 +128,7 @@ export function race(site, event, o = {}) {
     log.apart = Math.max(log.apart, Math.abs(pilot.side || 0));
   }
   const cars = rivals.cars.map((c) => ({ car: c.spec.id, done: c.done, s: c.pilot.s }));
+  const { gone } = rivals;
   physics.world.free();
-  return { contest, result: contest.result, log, rivals: cars, gate: contest.gate, pose: car.pose };
+  return { gone, contest, result: contest.result, log, rivals: cars, gate: contest.gate, pose: car.pose };
 }

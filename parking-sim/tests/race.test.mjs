@@ -1,13 +1,13 @@
 // Proves that every contest can be driven: real cars, rivals and traffic, the rules, the medals and the prizes.
 // Run: npm run test:race          node tests/race.test.mjs rules drift park     (only these parts)
 import { fork } from 'node:child_process';
-import { EVENTS, eventById, layoutOf, medalOf } from '../src/race/events.js';
+import { CUP_POINTS, EVENTS, eventById, layoutOf, medalOf, score, stageOf } from '../src/race/events.js';
 import { CARS } from '../src/vehicle/specs.js';
 
 const parts = process.argv.slice(2);
 if (!parts.length) {
   // the longest first, four at a time
-  const jobs = ['ring', 'quarters', 'across', 'rush', 'drift', 'park', 'trials', 'rules', 'wet', 'wetpark'];
+  const jobs = ['ring', 'night', 'knockout', 'cup1', 'cup2', 'quarters', 'across', 'storm', 'cup0', 'duel', 'clock', 'straight', 'rush', 'drift', 'park', 'trials', 'rules', 'wet', 'wetpark'];
   let bad = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (jobs.length) bad += await new Promise((done) => fork(new URL(import.meta.url), [jobs.shift()]).on('exit', (c) => done(c ? 1 : 0)));
@@ -76,12 +76,12 @@ for (const part of parts) {
     }
     check('and nobody gets gold for just rolling along', times.some((t) => t > eventById('rush').medals[0]));
   } else if (part === 'rules') {
-    for (const event of EVENTS.filter((e) => e.route)) {
+    for (const event of EVENTS.flatMap((e) => (e.stages ? e.stages.map((s, i) => ({ ...stageOf(e, i), id: `cup${i}` })) : e.route ? [e] : []))) {
       const { line, start, gates, grid } = layoutOf(event);
       let least = Infinity;
       for (let s = line.from; s <= line.to; s += 1) least = Math.min(least, toKerb(line.at(s).x, line.at(s).z));
       check(`${event.id}: the line stays on the street`, least > 1.1 && toKerb(start.x, start.z) > 1.2, `${least.toFixed(1)} m to the kerb, ${gates.length} gates`);
-      check(`${event.id}: the grid is not crowded`, grid.every((a, i) => grid.every((b, k) => i === k || Math.hypot(a.x - b.x, a.z - b.z) > 5)));
+      check(`${event.id}: the grid is not crowded`, grid.every((a, i) => grid.every((b, k) => i === k || Math.hypot(a.x - b.x, a.z - b.z) > (event.side ? 4 : 5))));
     }
     const event = eventById('snake');
     const layout = layoutOf(event);
@@ -97,6 +97,13 @@ for (const part of parts) {
     check('the finish does not count without the gates', contest.state === 'drive' && contest.gate === 0);
     check('medals follow the time', medalOf(event, { time: 20 }) === 3 && medalOf(event, { time: 20.5 }) === 2 && medalOf(event, { time: 29 }) === 1 && medalOf(event, { time: 29.5 }) === 0);
 
+    const duel = eventById('duel');
+    check('against one rival the medal follows the gap', [[1, 0], [2, 2], [2, 6], [2, 6.5]].map(([place, gap]) => medalOf(duel, { place, gap })).join() === '3,2,1,0');
+    const table = score(score(score([], [0, 'me', 1, 2]), ['me', 0, 2, 1]), [1, 2, 'me', 0]);
+    check('a cup adds up the points', table.map((r) => `${r.id}:${r.points}`).join() === 'me:10,0:9,1:8,2:6' && CUP_POINTS.length === 4, table.map((r) => `${r.id}:${r.points}`).join());
+    const even = score(score([], ['me', 0]), [0, 'me']);
+    check('equal points: the last race decides', even[0].id === 0 && even[0].points === even[1].points);
+
     const store = {};
     globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = v) };
     store['parking-sim'] = JSON.stringify({ levels: { 1: { stars: 3, time: 9 } }, money: 500 });
@@ -109,16 +116,45 @@ for (const part of parts) {
     check('no medal, no money', p.compete(eventById('ring'), { medal: 0, time: 200 }).pay === 0);
     p.compete(eventById('drift'), { medal: 2, points: 3300, time: 75 });
     p.compete(eventById('drift'), { medal: 1, points: 1600, time: 75 });
+    p.compete(eventById('clock'), { medal: 1, points: 12, time: 60 });
+    p.compete(eventById('clock'), { medal: 2, points: 22, time: 90 });
     const q = new Progress(30);
-    check('medals and records are kept', q.medals === 2 && q.events.snake.best === 19 && q.events.drift.best === 3300 && q.events.drift.medal === 2 && q.money === p.money, JSON.stringify(q.events));
-  } else {
+    check('more gates are a better record', q.events.clock.best === 22 && q.events.clock.medal === 2);
+    check('medals and records are kept', q.medals === 3 && q.events.snake.best === 19 && q.events.drift.best === 3300 && q.events.drift.medal === 2 && q.money === p.money, JSON.stringify(q.events));
+  } else if (part === 'straight' || part === 'duel') {
+    // the rival is as quick as the player's car, whatever that is
     const event = eventById(part);
+    for (const { id: car } of CARS) {
+      const r = race(site, event, { car, skill: ['coupe', 'exec', 'super'].includes(car) ? 0.8 : 0.92 });
+      check(`${part} with the ${car}: a medal for a good driver`, r.result?.medal >= 1, `${told(r)}, ${r.rivals[0].done ? `${r.result.gap.toFixed(1)} s behind` : `ahead`}`);
+      if (car === 'sedan') check(`${part}: it can be won`, r.result?.place === 1);
+    }
+    const slow = race(site, event, { skill: 0.42, top: 17 });
+    check(`${part}: a slow driver gets nothing`, slow.result?.medal === 0, told(slow));
+  } else if (part === 'knockout') {
+    const event = eventById(part);
+    for (const [car, skill] of [['sedan', 0.9], ['u01', 0.9], ['van', 0.8], ['super', 0.75]]) {
+      const r = race(site, event, { car, skill });
+      check(`knockout with the ${car}: can be won, one goes out per lap`, r.result?.place === 1 && r.gone.map((g) => g.lap).join() === '2,3,4', told(r));
+    }
+    const slow = race(site, event, { skill: 0.42, top: 14 });
+    check('knockout: a slow driver is the first to go, after two laps', slow.result?.place === 5 && slow.contest.lap === 2 && slow.result.medal === 0, told(slow));
+  } else if (part === 'clock') {
+    const event = eventById(part);
+    for (const [car, skill, least] of [['sedan', 0.9, 3], ['coupe', 0.75, 3], ['van', 0.8, 2], ['u01', 0.9, 1], ['sedan', 0.6, 1]]) {
+      const r = race(site, event, { car, skill });
+      check(`clock with the ${car} (skill ${skill}): medal ${least} or better, and it ends`, r.result?.medal >= least, `${r.result?.points} gates in ${r.result?.time.toFixed(0)} s`);
+    }
+    const slow = race(site, event, { skill: 0.42, top: 14 });
+    check('clock: rolling along brings nothing', slow.result?.medal === 0, `${slow.result?.points} gates`);
+  } else {
+    const event = /^cup/.test(part) ? stageOf(eventById('cup'), +part[3]) : eventById(part);
     const runs = [['sedan', 0.9, {}], ['van', 0.9, {}], ['coupe', 0.75, {}], ['hatch', 0.75, ALL]];
     const all = runs.map(([car, skill, tuning]) => [car, skill, race(site, event, { car, skill, tuning })]);
     for (const [car, skill, r] of all) check(`${part} with the ${car} (skill ${skill}): arrives`, !!r.result, told(r));
     check(`${part}: a good driver wins`, all.some(([, , r]) => r.result?.place === 1));
     const slow = race(site, event, { skill: 0.42, top: 17 });
-    check(`${part}: a slow driver does not`, slow.result?.place >= 3 && slow.rivals.every((c) => c.done || c.s > 0), told(slow));
+    check(`${part}: a slow driver does not`, slow.result?.place >= Math.min(3, slow.rivals.length) && slow.rivals.every((c) => c.done || c.s > 0), told(slow));
     check(`${part}: the rivals reach the finish themselves`, slow.rivals.filter((c) => c.done).length >= 2, slow.rivals.map((c) => `${c.car} ${c.done ? c.done.toFixed(1) : 'at ' + c.s.toFixed(0)}`).join(', '));
   }
 }

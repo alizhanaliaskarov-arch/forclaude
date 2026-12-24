@@ -7,7 +7,8 @@ stage 5 (a city with traffic, trips from address to address and a map),
 stage 6 (damage: dents, scuffs, broken lamps, a weaker engine, and a workshop),
 stage 7 (money and tuning), stage 8 (driving trials and races), stage 9 (night and weather),
 stage 10 (petrol, a car wash, doors, bonnet and boot that open), stage 11 (gears by hand),
-stage 12 (four plain domestic cars) and stage 13 (60 tasks, a living view from the cabin).
+stage 12 (four plain domestic cars), stage 13 (60 tasks, a living view from the cabin),
+stage 14 (styling), stage 15 (fourteen cars) and stage 16 (duels, a knockout, a race against the clock, a cup).
 
 ## Run
 
@@ -62,8 +63,10 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - Crashes dent the car where it was hit. In the city the damage stays: a hard frontal crash weakens the engine, a hit at a
   front wheel makes the car pull to one side. The workshop next to the filling station repairs it: drive there and stop, or
   call the tow truck from the pause screen. Tasks always start with a whole car.
-- «Испытания и гонки»: ten contests on closed streets. Four trials against the clock (slalom, stop box, reversing, figure of eight),
-  a drift for points, four races against three rivals, and a drive through open traffic. Gold, silver and bronze pay a prize once,
+- «Испытания и гонки»: seventeen contests on closed streets. Four trials against the clock (slalom, stop box, reversing, figure of eight),
+  a drift for points, six races against three to five rivals (one in the rain, one at night), and a drive through open traffic.
+  With rules of their own: a quarter mile and a duel against one rival, a knockout where the last of every lap is out, gates that add
+  seconds to a clock. The rivals of the first three are matched to the player's car. A cup adds up the points of three races. Gold, silver and bronze pay a prize once,
   a better medal pays the difference. A cone costs 2 s, a touched car 5 s. Afterwards the car is repaired for free.
 - The garage («Гараж») has fourteen cars. The saloon, the hatchback and the Ugra 70 are yours from the start. The Ugra 01 costs 4,000 ₽,
   the Ugra 09 6,000 ₽, the Ugra 24 8,000 ₽, the Ugra 4×4 10,000 ₽, the SUV 15,000 ₽, the pickup 20,000 ₽,
@@ -137,7 +140,7 @@ src/city/plan.js              the city as plain numbers: streets, blocks, buildi
 src/city/                     network (lanes, lights), Traffic (who drives how), TrafficBodies (physics), TrafficCars (looks),
                               CityDrive (trips and faults), places, route, TownGround, Buildings, TownProps,
                               CarWash (building and gantry), Hose (from the pump to the car)
-src/race/events.js            the ten contests: courses, medals, prizes, rivals. Add one here
+src/race/events.js            the seventeen contests: courses, medals, prizes, rivals. Add one here
 src/race/                     track (racing line), Pilot (drives along it), Rivals, Contest (rules), Course, boards, cones
 src/audio/Sound.js            engine, tyres, sensors, crash; all synthesised
 src/ui/                       Hud (instruments), Menu (all screens), races (screens of the contests), Radar (parking sensors picture), CityMap,

@@ -36,6 +36,13 @@ const follow = (car, throttle) => {
 for (const spec of CARS) {
   const say = (t) => `${spec.id}: ${t}`;
   {
+    const { car, run } = setup(spec, false);
+    run(4, { throttle: 1, reverse: true });
+    const back = car.speed;
+    run(4, { throttle: 1, reverse: false });
+    check(say('the lever on D while rolling back: gas stops the car and drives on'), back < -4 && car.speed > 3, `${back.toFixed(1)} to ${car.speed.toFixed(1)} m/s`);
+  }
+  {
     const { car, run, box } = setup(spec);
     const t = run(30, { throttle: 1 }, () => { follow(car, 1); return car.speed < 27.78; });
     check(say('whoever follows the arrow is as quick as the automatic'), Math.abs(t - spec.zeroToHundred) < 0.8, `${t.toFixed(1)} s, automatic ${spec.zeroToHundred}`);

@@ -2,7 +2,7 @@
 import { CARS, PAINTS, RIMS, RIM_COLORS, TINTS, firstLook } from '../vehicle/specs.js';
 import { BANNERS, SPOILERS, STANCES, WRAPS, WRAP_COLORS, stancesOf } from '../vehicle/styling.js';
 import { STEPS, UPGRADES, stock, tune } from '../vehicle/tuning.js';
-import { EVENTS } from '../race/events.js';
+import { EVENTS, counts } from '../race/events.js';
 import { FIRST_SKY, TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
 import { NEW_STAR, prizePay, taskPay, tripPay } from './money.js';
 import { NEAT, clean as isClean } from './upkeep.js';
@@ -90,8 +90,8 @@ export class Progress {
   /** A contest: keeps the medal and the best time (or points). @returns {pay, within, record} */
   compete(event, { medal, time, points }) {
     const old = this.events[event.id];
-    const mark = event.kind === 'drift' ? points : time;
-    const better = !old || (event.kind === 'drift' ? mark > old.best : mark < old.best);
+    const mark = counts(event) ? points : time;
+    const better = !old || (counts(event) ? mark > old.best : mark < old.best);
     if (mark > 0) this.events[event.id] = { medal: Math.max(medal, old?.medal || 0), best: better ? mark : old.best };
     return { ...this.earn(prizePay(event.prize, medal, old?.medal)), record: !!old && better };
   }

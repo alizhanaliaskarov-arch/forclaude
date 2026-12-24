@@ -2,33 +2,53 @@
 import { VehiclePhysics } from '../vehicle/VehiclePhysics.js';
 import { carById } from '../vehicle/specs.js';
 import { stock, tune } from '../vehicle/tuning.js';
+import { LANES } from './events.js';
 import { Pilot } from './Pilot.js';
 
 const MODEL = { hatch: 0, suv: 1, sedan: 2 }; // see TYPES in ParkedCars
-const PAINT = [0xc8501e, 0x2f6fb5, 0xe9e6dc];
+const PAINT = [0x6d3a96, 0x2f6fb5, 0xe9e6dc, 0x2c7a4b, 0x2b2d31];
 const HOLD = { throttle: 0, brake: 0, steer: 0, handbrake: true, autoReverse: false };
+
+/** The same car with an engine, brakes and tyres that make it as quick as the player's. */
+export function match(spec, me) {
+  const k = (spec.mass * spec.wheelRadius) / (me.mass * me.wheelRadius);
+  return {
+    ...spec,
+    drive: me.drive,
+    engine: { ...me.engine, torque: me.engine.torque.map(([rpm, t]) => [rpm, t * k]), braking: me.engine.braking * k },
+    gearbox: me.gearbox,
+    drag: (me.drag * spec.mass) / me.mass,
+    brakes: { ...spec.brakes, max: (me.brakes.max * spec.mass) / me.mass },
+    grip: me.grip,
+  };
+}
 
 export class Rivals {
   /** @param physics PhysicsWorld @param shapes of the parked cars, for their sizes */
   constructor(physics) {
     this.physics = physics;
     this.cars = [];
+    this.gone = []; // knocked out: [{id, lap}]
   }
 
-  /** @param event with rivals [[car, pace, tuning], ...] @param layout from layoutOf(event) @param grip of the road, 1 = dry */
-  start(event, layout, grip = 1) {
+  /** @param event with rivals [[car, pace, tuning], ...] @param layout from layoutOf(event) @param grip of the road, 1 = dry
+   * @param me the player's car, for events that match the rivals to it */
+  start(event, layout, grip = 1, me = null) {
     this.clear();
     this.line = layout.line;
     this.laps = layout.laps;
+    this.chase = event.chase;
     this.cars = (event.rivals || []).map(([id, pace, work], i) => {
-      const spec = tune(carById(id), { ...stock(), ...work });
+      const own = tune(carById(id), { ...stock(), ...work });
+      const spec = event.match && me ? match(own, me) : own;
+      const tyres = event.match && me ? Math.min(1.15, me.grip.front) : 1;
       const spot = layout.grid[i];
       const sim = new VehiclePhysics(this.physics, spec, spot);
       for (const c of sim.colliders) this.physics.kinds.set(c.handle, 'rival');
       sim.grip = grip;
       const s = this.line.locate(spot.x, spot.z, this.line.from - 10, 25).s;
       const car = {
-        id: i, type: MODEL[id], sim, body: sim.body, spec, pilot: new Pilot(this.line, spec, { pace, s, top: 36, wet: grip }),
+        id: i, type: MODEL[id], sim, body: sim.body, spec, pilot: new Pilot(this.line, spec, { pace, s, top: event.side ? 70 : 36, wet: grip * tyres, base: event.side ? LANES : 0, gas: event.gas }),
         length: spec.length, halfWidth: Math.max(...spec.outline.map(([, w]) => w)), paint: PAINT[i], path: {}, left: 0, right: 0, stuck: 0, done: null, v: 0, state: 'race',
       };
       this.show(car);
@@ -44,6 +64,17 @@ export class Rivals {
       c.sim.dispose();
     }
     this.cars = [];
+    this.gone = [];
+  }
+
+  /** Takes somebody out of the race and off the street. */
+  retire(id, lap) {
+    const car = this.cars.find((c) => c.id === id);
+    if (!car) return;
+    for (const k of car.sim.colliders) this.physics.kinds.delete(k.handle);
+    car.sim.dispose();
+    this.cars = this.cars.filter((c) => c !== car);
+    this.gone.push({ id, lap });
   }
 
   /** Copies the state of the body to where the drawing and the map read it. */
@@ -69,6 +100,7 @@ export class Rivals {
         continue;
       }
       pilot.ease = 1 - 0.1 * Math.max(0, Math.min(1, (pilot.s - reached - 25) / 60));
+      if (this.chase) pilot.ease += 0.07 * Math.max(0, Math.min(1, (reached - pilot.s - 8) / 30));
       const others = [player, ...this.cars.filter((o) => o !== car).map((o) => ({ x: o.x, z: o.z, yaw: o.yaw, speed: o.v }))];
       // after the finish they roll on slowly; where the course ends, they stop
       const left = this.line.closed ? Infinity : this.line.length - pilot.s - 6;

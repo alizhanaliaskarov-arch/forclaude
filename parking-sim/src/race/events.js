@@ -39,11 +39,24 @@ export const PARK = { id: 'park', start: [112, 430], corners: [[0, 430], [0, 300
 const EIGHT = { id: 'quarters', start: [-30, 300], corners: [[-150, 300], [-150, 430], [150, 430], [150, 300]] };
 const ACROSS = { id: 'across', start: [-300, -110], corners: [[-300, -10], [-150, -10], [-150, 161], [150, 161], [150, 300], [0, 300], [0, 430], [300, 430]], finish: [300, 335] };
 const RING = { id: 'ring', start: [40, -180], corners: [[300, -180], [300, 430], [-300, 430], [-300, -180]] };
+const NORTHERN = { id: 'northern', start: [-60, -180], corners: [[150, -180], [150, 161], [-150, 161], [-150, -180]] };
+const BACK = { id: 'back', start: [92, 300], corners: [[150, 300], [150, 430], [-150, 430], [-150, 300]] };
+const EASTERN = { id: 'eastern', start: [205, -10], corners: [[300, -10], [300, 161], [150, 161], [150, -10]] };
+const WESTERN = { id: 'western', start: [-245, -180], corners: [[-150, -180], [-150, -10], [-300, -10], [-300, -180]] };
+const SUBURB = { id: 'suburb', start: [-300, 372], corners: [[-300, 161], [-150, 161], [-150, 430], [-300, 430]] };
+const STRAIGHT = { id: 'straight', start: [-270, -180], corners: [], finish: [132, -180] };
+const ZIGZAG = { id: 'zigzag', start: [300, -110], corners: [[300, -10], [150, -10], [150, 161], [300, 161], [300, 300], [0, 300], [0, 430], [-150, 430], [-150, 300], [-300, 300]], finish: [-300, 200] };
+const NIGHT = { id: 'night', start: [-300, 60], corners: [[-300, 161], [-150, 161], [-150, 300], [0, 300], [0, 430], [300, 430], [300, 161], [150, 161], [150, -180]], finish: [-60, -180] };
 const RUSH = { id: 'rush', start: [-60, -180], corners: [[-150, -180], [-150, 161], [150, 161], [150, 430], [-150, 430], [-150, 300]], finish: [-35, 300] };
 
 /**
  * kind: 'trial' against the clock, 'drift' for points, 'race' against others, 'rush' through the traffic.
- * medals: [gold, silver, bronze] in seconds, or points; in a race the first three places count.
+ * 'clock' as many gates as possible before the time is up, 'knockout' the last one of every lap is out,
+ * 'cup' several races with points.
+ * medals: [gold, silver, bronze] in seconds, or points or gates; in a race the first three places count,
+ * with `gaps` it is the seconds behind the only rival.
+ * lead: the player starts in front. chase: the only rival tries harder while it is behind. gas: how far the rivals press the pedal.
+ * match: the rivals get engines and tyres like those of the player's car. sky: its own hour and weather.
  * prize: roubles for gold.
  */
 export const EVENTS = [
@@ -74,6 +87,25 @@ export const EVENTS = [
     tip: 'Очки дают за занос: чем боком и быстрее, тем больше. Заденете что-нибудь — занос не засчитают.',
   },
   {
+    id: 'straight', kind: 'race', title: 'Четверть мили', where: 'Северная улица', prize: 4000, route: STRAIGHT, laps: 1, side: true, match: true, gaps: [0.6, 2],
+    tip: 'Прямая, 402 метра, один соперник рядом. Газ в пол по сигналу и держите свою половину дороги.',
+    gas: 0.92, rivals: [['sedan', 1]],
+  },
+  {
+    id: 'duel', kind: 'race', title: 'Дуэль', where: 'Квартал у Новой улицы', prize: 6000, route: WESTERN, laps: 2, match: true, gaps: [2, 6],
+    tip: 'Два круга один на один. Обгоняйте на прямых, в поворотах места на двоих нет.',
+    gas: 1, chase: true, rivals: [['hatch', 0.97]],
+  },
+  {
+    id: 'knockout', kind: 'knockout', title: 'На вылет', where: 'Круг у парка', prize: 8000, route: PARK, laps: 5, match: true, lead: true,
+    tip: 'Вы стартуете первым. Первый круг спокойный. Потом последний на каждом круге выбывает, и так, пока не останется один.',
+    rivals: [['sedan', 0.95], ['hatch', 0.91], ['suv', 0.88], ['hatch', 0.84]],
+  },
+  {
+    id: 'clock', kind: 'clock', title: 'Успеть до нуля', where: 'Кольцо у супермаркета', prize: 7000, route: NORTHERN, medals: [28, 20, 10], clock: { start: 12, first: 5.5, less: 0.12, least: 1 },
+    tip: 'Каждые ворота добавляют секунды, и с каждым разом всё меньше. Касания тормозят сильнее, чем кажется.',
+  },
+  {
     id: 'park', kind: 'race', title: 'Круг у парка', where: 'Центральная, Садовая, Южная и Короткая улицы', prize: 5000, route: PARK, laps: 2,
     tip: 'Два коротких круга и четыре правых поворота. Соперники едут аккуратно.',
     rivals: [['hatch', 0.7, {}], ['suv', 0.74, {}], ['sedan', 0.77, {}]],
@@ -88,6 +120,11 @@ export const EVENTS = [
     rivals: [['suv', 0.77, {}], ['hatch', 0.8, {}], ['sedan', 0.82, {}]],
   },
   {
+    id: 'storm', kind: 'race', title: 'Ливень', where: 'Западная и Парковая улицы', prize: 8000, route: SUBURB, laps: 2, sky: { time: 'sunset', weather: 'rain' },
+    tip: 'Мокрый асфальт и сумерки. Тормозите раньше, чем привыкли, соперники тоже осторожничают.',
+    rivals: [['hatch', 0.88, { engine: 1, chassis: 1 }], ['sedan', 0.92, { engine: 1, chassis: 1 }], ['suv', 0.95, { engine: 1, chassis: 1 }]],
+  },
+  {
     id: 'across', kind: 'race', title: 'Через весь город', where: 'От Западной улицы до Восточной', prize: 9000, route: ACROSS, laps: 1,
     tip: 'Полтора километра без кругов: восемь поворотов в обе стороны.',
     rivals: [['hatch', 0.83, { engine: 2, chassis: 1 }], ['suv', 0.86, { engine: 2, chassis: 1 }], ['sedan', 0.88, { engine: 1 }]],
@@ -97,9 +134,35 @@ export const EVENTS = [
     tip: 'Почти два с половиной километра по внешнему кольцу. Соперники на доработанных машинах, стандартной будет тяжело.',
     rivals: [['suv', 0.9, { engine: 3, chassis: 2 }], ['hatch', 0.93, { engine: 3, chassis: 2 }], ['sedan', 0.95, { engine: 3, chassis: 2, brakes: 2 }]],
   },
+  {
+    id: 'night', kind: 'race', title: 'Ночной заезд', where: 'От Западной улицы до Северной', prize: 15000, route: NIGHT, laps: 1, sky: { time: 'night', weather: 'clear' },
+    tip: 'Два километра ночью, девять поворотов и пять соперников. Вы стартуете последним.',
+    rivals: [['hatch', 0.84, { engine: 1, chassis: 1 }], ['suv', 0.88, { engine: 2, chassis: 1 }], ['sedan', 0.9, { engine: 2, chassis: 2 }], ['hatch', 0.93, { engine: 3, chassis: 2 }], ['sedan', 0.96, { engine: 3, chassis: 3, brakes: 2 }]],
+  },
+  {
+    id: 'cup', kind: 'cup', title: 'Кубок города', where: 'Три гонки подряд', prize: 20000,
+    tip: 'За места дают 5, 3, 2 и 1 очко. У кого после трёх этапов больше, тот забирает кубок.',
+    stages: [
+      { title: 'Восточный квартал', where: 'Новая, Восточная, Магазинная и Садовая улицы', route: EASTERN, laps: 2, sky: { time: 'day', weather: 'clear' }, tip: 'Два круга и четыре правых поворота.', rivals: [['suv', 0.8, {}], ['hatch', 0.88, { engine: 1 }], ['sedan', 0.84, { engine: 1 }]] },
+      { title: 'Два квартала наоборот', where: 'Парк и торговая улица', route: BACK, laps: 2, sky: { time: 'sunset', weather: 'clear' }, tip: 'Знакомая трасса, но повороты теперь правые, а солнце садится.', rivals: [['suv', 0.74, {}], ['hatch', 0.77, {}], ['sedan', 0.82, {}]] },
+      { title: 'Зигзаг', where: 'От Восточной улицы до Западной', route: ZIGZAG, laps: 1, sky: { time: 'night', weather: 'clear' }, tip: 'Финал ночью: полтора километра и десять поворотов в обе стороны.', rivals: [['suv', 0.86, { engine: 1, chassis: 1 }], ['hatch', 0.83, { engine: 1, chassis: 1 }], ['sedan', 0.86, { engine: 1, chassis: 1 }]] },
+    ],
+  },
 ];
 export const eventById = (id) => EVENTS.find((e) => e.id === id);
-export const RIVAL_NAMES = ['Марат', 'Лена', 'Тимур'];
+export const RIVAL_NAMES = ['Марат', 'Лена', 'Тимур', 'Аня', 'Глеб'];
+/** What is counted instead of seconds: more is better. */
+export const counts = (e) => ['drift', 'clock', 'cup'].includes(e.kind);
+
+export const CUP_POINTS = [5, 3, 2, 1];
+/** One race of a cup, as an event of its own. */
+export const stageOf = (cup, i) => ({ id: cup.id, kind: 'race', prize: cup.prize, ...cup.stages[i], stage: i, cup });
+/**
+ * Adds the points of a stage. @param table [{id: 'me' or number of the rival, points, last}]
+ * @param order ids as they arrived @returns the new table, best first; with equal points the last stage decides
+ */
+export const score = (table, order) =>
+  order.map((id, i) => ({ id, points: (table.find((r) => r.id === id)?.points || 0) + CUP_POINTS[i], won: CUP_POINTS[i], last: i })).sort((a, b) => b.points - a.points || a.last - b.last);
 
 const legFree = (c) => ({ x: c.node.x, z: c.node.z });
 const direction = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
@@ -132,13 +195,14 @@ function gatesOf(route) {
   return gates.filter((g, i) => g.finish || Math.hypot(gates[i + 1].x - g.x, gates[i + 1].z - g.z) > 18);
 }
 
-/** Starting places behind the line, two by two; the player starts last. */
-function gridOf(route, count) {
+export const LANES = 2.3; // metres from the middle, for a start side by side
+/** Starting places behind the line, two by two or side by side; the player starts last. */
+function gridOf(route, count, side) {
   const [a, b] = chainOf(route);
   const yaw = direction(a, b);
   return Array.from({ length: count }, (_, i) => {
-    const [back, side] = [3.4 + i * 4.6, i % 2 ? -2 : 2];
-    return { x: a[0] - Math.sin(yaw) * back + Math.cos(yaw) * side, z: a[1] - Math.cos(yaw) * back - Math.sin(yaw) * side, yaw };
+    const [back, off] = side ? [3.4, i ? -LANES : LANES] : [3.4 + i * 4.6, i % 2 ? -2 : 2];
+    return { x: a[0] - Math.sin(yaw) * back + Math.cos(yaw) * off, z: a[1] - Math.cos(yaw) * back - Math.sin(yaw) * off, yaw };
   });
 }
 
@@ -147,9 +211,10 @@ export function layoutOf(event) {
   if (event.route) {
     const { route } = event;
     const open = event.kind === 'rush';
-    const grid = gridOf(route, 1 + (event.rivals?.length || 0));
+    const grid = gridOf(route, 1 + (event.rivals?.length || 0), event.side);
+    if (event.lead) grid.push(grid.shift()); // the player's place is the last in the list
     return {
-      line: lineOf(route), grid, start: open ? inRightLane(route, grid.at(-1)) : grid.at(-1), gates: gatesOf(route), laps: event.laps || (event.kind === 'drift' ? Infinity : 1),
+      line: lineOf(route), grid, start: open ? inRightLane(route, grid.at(-1)) : grid.at(-1), gates: gatesOf(route), laps: event.laps || (event.kind === 'drift' || event.kind === 'clock' ? Infinity : 1),
       cones: [], barriers: open ? [] : closings(route).flatMap(fenceAcross), turns: open ? [] : turnsOf(route),
       arch: { x: route.start[0], z: route.start[1], yaw: grid[0].yaw }, goal: route.finish ? gatesOf(route).at(-1) : null,
     };
@@ -174,15 +239,16 @@ function inRightLane({ start: [x, z] }, at) {
   return { ...at, x: x + s * back - c * 2.5, z: z + c * back + s * 2.5 };
 }
 
-/** 3 = gold, 0 = nothing. @param r {time} or {points} or {place} */
+/** 3 = gold, 0 = nothing. @param r {time} or {points} or {place, gap: seconds behind the winner} */
 export function medalOf(event, r) {
-  if (event.kind === 'race') return Math.max(0, 4 - r.place);
-  const i = event.medals.findIndex((m) => (event.kind === 'drift' ? r.points >= m : r.time <= m + 0.005));
+  if (event.gaps && r.place > 1) return r.gap <= event.gaps[0] ? 2 : r.gap <= event.gaps[1] ? 1 : 0;
+  if (!event.medals) return Math.max(0, 4 - r.place);
+  const i = event.medals.findIndex((m) => (counts(event) ? r.points >= m : r.time <= m + 0.005));
   return i < 0 ? 0 : 3 - i;
 }
 
 /** The car as it starts: for drifting it is lowered and gets slippery tyres at the back and more steering lock. */
 export const setup = (spec, event) => (event.kind === 'drift' ? { ...spec, comHeight: Math.min(0.4, spec.comHeight), slides: { limit: 0.55, stiffness: 14, damping: 1.6 }, grip: { front: 1.05, rear: 0.8, handbrakeRear: 0.38 }, steer: { ...spec.steer, max: 0.78, lateralLimit: 16 } } : spec);
 
-/** On a wet road everybody is slower: the medals of contests against the clock allow for it. */
-export const inRain = (event) => (event.medals && event.kind !== 'drift' ? { ...event, medals: event.medals.map((s) => Math.round(s * WET_TIME * 2) / 2) } : event);
+/** On a wet road everybody is slower: the medals of contests against the clock, and the seconds that gates bring, allow for it. */
+export const inRain = (event) => (event.clock ? { ...event, clock: Object.fromEntries(Object.entries(event.clock).map(([k, s]) => [k, s * WET_TIME])) } : event.medals && !counts(event) ? { ...event, medals: event.medals.map((s) => Math.round(s * WET_TIME * 2) / 2) } : event);

@@ -156,8 +156,10 @@ export class VehiclePhysics {
         this.reverse = !this.reverse;
         this.stopTime = 0;
       }
-    } else if (input.reverse !== undefined && input.reverse !== this.reverse && abs < 1.2) {
-      this.reverse = input.reverse;
+    } else if (input.reverse !== undefined && input.reverse !== this.reverse) {
+      // the lever was moved while the car rolls the other way: the gas pedal stops it first
+      if (abs < 1.2) this.reverse = input.reverse;
+      else [throttle, brake] = [0, Math.max(brake, throttle)];
     }
     if (this.dry) throttle *= abs < CRAWL ? 0.45 : 0;
     this.braking = brake > 0.02;

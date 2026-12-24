@@ -8,14 +8,15 @@ export class Pilot {
    * @param line from track.js @param spec of the car
    * @param skill 1 = everything the tyres give @param pace below 1: slower than it could, everywhere
    * @param s where on the line it starts @param room metres it may leave the line for passing
+   * @param base metres beside the line where it drives by itself
    */
-  constructor(line, spec, { skill = 0.9, pace = 1, s = 0, back = false, top = 70, grip = 8.6, wet = 1, room = 2.6 } = {}) {
-    Object.assign(this, { line, spec, s, back, room, skill });
+  constructor(line, spec, { skill = 0.9, pace = 1, s = 0, back = false, top = 70, grip = 8.6, wet = 1, room = 2.6, base = 0, gas } = {}) {
+    Object.assign(this, { line, spec, s, back, room, skill, base });
     const tall = spec.comHeight > 0.55 ? 0.85 : 1;
     this.speeds = line.speeds(grip * wet * tall * skill ** 1.5, 7.4 * wet * skill, top).map((v) => v * pace);
-    this.gas = pace === 1 ? 1 : 0.2 + 0.7 * pace; // of the pedal
+    this.gas = gas ?? (pace === 1 ? 1 : 0.2 + 0.7 * pace); // of the pedal
     this.ease = 1; // set from outside to let somebody catch up
-    this.offset = 0; // metres beside the line, + = left
+    this.offset = base; // metres beside the line, + = left
     this.stuck = this.away = 0;
   }
 
@@ -39,7 +40,7 @@ export class Pilot {
     // nobody starts passing just before a bend or in it: there everybody needs the whole street
     let tight = false;
     for (let d = 0; d < 10 + v * 1.1 && !tight; d += 4) tight = Math.abs(line.at(this.s + d).bend) > 0.016;
-    let want = 0;
+    let want = this.base;
     let slow = Infinity;
     for (const o of others) {
       const [dx, dz] = [o.x - pose.x, o.z - pose.z];

@@ -1,5 +1,5 @@
 // The screens of the contests: the list with the drawn courses, the card before the start, the result.
-import { EVENTS, RIVAL_NAMES } from '../race/events.js';
+import { CUP_POINTS, EVENTS, RIVAL_NAMES, counts } from '../race/events.js';
 import { CONE, TOUCH } from '../race/Contest.js';
 import { chainOf } from '../race/track.js';
 import { roubles } from '../game/money.js';
@@ -13,11 +13,15 @@ export const lap = (s) => {
 };
 export const medal = (n) => `<svg class="medal m${n}" viewBox="0 0 24 24" role="img" aria-label="${n ? NAMES[n] : 'Без медали'}"><path d="M7 2h4l2.500 7h-4zM17 2h-4l-2.500 7h4z"/><circle cx="12" cy="15" r="7.500"/>${n ? `<text x="12" y="18.800">${4 - n}</text>` : ''}</svg>`;
 const button = (act, text, kind = '') => `<button type="button" class="act ${kind}" data-act="${act}">${text}</button>`;
-const mark = (e, v) => (e.kind === 'drift' ? `${v} очков` : lap(v));
 const plural = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : many);
+
+const unit = (e, n) => (e.kind === 'clock' ? plural(n, 'ворота', 'ворот', 'ворот') : plural(n, 'очко', 'очка', 'очков'));
+const mark = (e, v) => (counts(e) ? `${v} ${unit(e, v)}` : lap(v));
+const PLACES = ['1-е место', '2-е место', '3-е место'];
 
 /** The course from above, drawn like on a map, with the start marked. */
 export function courseSvg(e) {
+  if (e.stages) return `<span class="trio">${e.stages.map(courseSvg).join('')}</span>`;
   const pts = e.route ? chainOf(e.route) : [[e.start.x, e.start.z], ...e.gates.map((g) => [g.x, g.z]), e.target ? [e.target.x, e.target.z] : [e.finish.x, e.finish.z]];
   const dots = e.route ? [] : e.cones;
   const all = [...pts, ...dots];
@@ -41,7 +45,7 @@ export function courseSvg(e) {
 }
 
 /** What each medal takes, best first. */
-const steps = (e) => (e.kind === 'race' ? ['1-е место', '2-е место', '3-е место'] : e.medals.map((m) => (e.kind === 'drift' ? `от ${m}` : `до ${lap(m).replace(',0', '')}${m < 60 ? ' с' : ''}`)));
+const steps = (e) => (e.gaps ? ['Победа', ...e.gaps.map((g) => `До ${comma(g).replace(',0', '')} с позади`)] : !e.medals ? PLACES : e.medals.map((m) => (counts(e) ? `от ${m}${e.kind === 'clock' ? ` ${unit(e, m)}` : ''}` : `до ${lap(m).replace(',0', '')}${m < 60 ? ' с' : ''}`)));
 
 export function eventsScreen(p) {
   const card = (e) => {
@@ -50,17 +54,32 @@ export function eventsScreen(p) {
       ${courseSvg(e)}<b>${e.title}</b>${medal(r?.medal || 0)}
       <span>${r ? `Лучший результат: ${mark(e, r.best)}` : `За золото ${roubles(e.prize)}`}</span></button>`;
   };
-  const group = (title, about, kinds) => `<section><h2>${title}</h2><p>${about}</p><div class="events">${EVENTS.filter((e) => kinds.includes(e.kind)).map(card).join('')}</div></section>`;
+  const group = (title, about, which) => `<section><h2>${title}</h2><p>${about}</p><div class="events">${EVENTS.filter(which).map(card).join('')}</div></section>`;
   const golds = Object.values(p.events).filter((r) => r.medal === 3).length;
   return `<header>${button('home', 'Назад', 'small')}<h1>Испытания и гонки</h1><span class="total">${roubles(p.money)}</span></header>
-    <div class="contests">${group('Испытания', 'Улицы закрыты, на трассе только вы.', ['trial', 'drift'])}
-    ${group('Гонки', 'Трое соперников, медали за первые три места. В «Часе пик» вместо соперников обычные машины.', ['race', 'rush'])}
+    <div class="contests">${group('Испытания', 'Улицы закрыты, на трассе только вы.', (e) => e.kind === 'trial' || e.kind === 'drift')}
+    ${group('Особые правила', 'Соперники подстраиваются под вашу машину, поэтому победить можно на любой.', (e) => e.match || e.kind === 'clock')}
+    ${group('Гонки', 'Медали за первые три места. В «Часе пик» вместо соперников обычные машины.', (e) => (e.kind === 'race' && !e.match) || e.kind === 'rush')}
+    ${group('Кубок', 'Три трассы подряд, очки складываются.', (e) => e.kind === 'cup')}
     <p class="lead">Медалей ${p.medals} из ${EVENTS.length}, золотых ${golds}. После заезда машину чинят бесплатно.</p></div>`;
 }
 
-export function eventCard(e, p, car) {
+/** How a cup stands. @param table from score() */
+const cupTable = (table, won) => `<ol class="standings">${table.map((r, i) => `<li class="${r.id === 'me' ? 'me' : ''}"><b>${i + 1}</b><span>${r.id === 'me' ? 'Вы' : RIVAL_NAMES[r.id]}${won ? ` <small>+${r.won}</small>` : ''}</span><b>${r.points} ${plural(r.points, 'очко', 'очка', 'очков')}</b></li>`).join('')}</ol>`;
+
+/** @param cup {event, stage, table} for a race of a cup */
+export function eventCard(e, p, car, cup) {
   const best = p.events[e.id];
-  const what = { race: 'Трое соперников', rush: 'Без соперников', trial: 'На время', drift: `${e.limit} секунд` }[e.kind];
+  const n = e.rivals?.length;
+  const crowd = n === 1 ? 'Один соперник' : n === 5 ? 'Пять соперников' : n === 4 ? 'Четыре соперника' : 'Трое соперников';
+  const what = { race: crowd, knockout: crowd, clock: 'Без соперников', rush: 'Без соперников', trial: 'На время', drift: `${e.limit} секунд` }[e.kind];
+  if (cup) {
+    const { stages } = cup.event;
+    return `<div class="panel"><p class="where">${cup.event.title}, этап ${cup.stage + 1} из ${stages.length}</p><h1>${e.title}</h1>${cup.stage ? `<div class="terms">${courseSvg(e)}<p class="lead">${e.tip}</p></div>${cupTable(cup.table)}` : `<p class="lead">${cup.event.tip} Первый этап: ${e.tip.toLowerCase()}</p>
+    <div class="terms">${courseSvg(e)}<ol>${PLACES.map((s, i) => `<li>${medal(3 - i)}<span>${s}</span><b>${roubles(cup.event.prize * [1, 0.6, 0.3][i])}</b></li>`).join('')}</ol></div>`}
+    <p class="lead">${crowd}${e.laps > 1 ? `, ${e.laps} круга` : ''}. Едете на машине «${car.name}»${best && !cup.stage ? `, ваш рекорд ${mark(cup.event, best.best)}` : ''}.</p>
+    <div class="acts">${button('go', 'На старт', 'main')}${cup.stage ? '' : button('garage', 'Сменить машину')}${button('events', cup.stage ? 'Выйти из кубка' : 'Все испытания')}</div></div>`;
+  }
   return `<div class="panel"><p class="where">${e.where}</p><h1>${e.title}</h1><p class="lead">${e.tip}</p>
     <div class="terms">${courseSvg(e)}<ol>${steps(e).map((s, i) => `<li>${medal(3 - i)}<span>${s}</span><b>${roubles(Math.round((e.prize * [1, 0.6, 0.3][i]) / 50) * 50)}</b></li>`).join('')}</ol></div>
     <p class="lead">${what}${e.laps > 1 ? `, ${e.laps} ${plural(e.laps, 'круг', 'круга', 'кругов')}` : ''}. Едете на машине «${car.name}»${best ? `, ваш рекорд ${mark(e, best.best)}` : ''}.${e.kind === 'drift' ? ' На неё поставят скользкие задние шины.' : ''}</p>
@@ -69,23 +88,45 @@ export function eventCard(e, p, car) {
 
 /** @param standings [{name, me, time, left}] of a race @param pay {pay, within, record} */
 export function eventResult(e, r, standings, { pay, within, record }, p) {
-  const title = e.kind === 'race' ? (r.place === 1 ? 'Победа' : `${r.place}-е место`) : r.medal ? NAMES[r.medal] : 'Без медали';
+  const placed = e.kind === 'race' || e.kind === 'knockout';
+  const title = placed ? (r.place === 1 ? 'Победа' : `${r.place}-е место`) : r.medal ? NAMES[r.medal] : 'Без медали';
   const next = EVENTS.slice(EVENTS.indexOf(e) + 1).find((x) => !p.events[x.id]?.medal);
   const list = standings.length
-    ? `<ol class="standings">${standings.map((s, i) => `<li class="${s.me ? 'me' : ''}"><b>${i + 1}</b><span>${s.name}</span><b>${s.time ? lap(s.time) : `ещё ${Math.max(10, Math.round(s.left / 10) * 10)} м`}</b></li>`).join('')}</ol>`
-    : `<dl class="marks"><div><dt>${e.kind === 'drift' ? 'Очки' : 'Время'}</dt><dd>${e.kind === 'drift' ? r.points : lap(r.time)}</dd></div>
+    ? `<ol class="standings">${standings.map((s, i) => `<li class="${s.me ? 'me' : ''}"><b>${i + 1}</b><span>${s.name}</span><b>${s.note || (s.time ? lap(s.time) : `ещё ${Math.max(10, Math.round(s.left / 10) * 10)} м`)}</b></li>`).join('')}</ol>`
+    : `<dl class="marks"><div><dt>${e.kind === 'clock' ? 'Ворота' : e.kind === 'drift' ? 'Очки' : 'Время'}</dt><dd>${counts(e) ? r.points : lap(r.time)}</dd></div>
       ${r.cones ? `<div><dt>Сбито конусов: ${r.cones}</dt><dd>+${r.cones * CONE} с</dd></div>` : ''}${r.touches ? `<div><dt>Задето машин: ${r.touches}</dt><dd>+${r.touches * TOUCH} с</dd></div>` : ''}
-      ${r.medal < 3 ? `<div><dt>${['До бронзы', 'До серебра', 'До золота'][r.medal]}</dt><dd>${e.kind === 'drift' ? e.medals[2 - r.medal] - r.points : `${comma(Math.max(0.1, r.time - e.medals[2 - r.medal]))} с`}</dd></div>` : ''}</dl>`;
+      ${r.medal < 3 ? `<div><dt>${['До бронзы', 'До серебра', 'До золота'][r.medal]}</dt><dd>${counts(e) ? e.medals[2 - r.medal] - r.points : `${comma(Math.max(0.1, r.time - e.medals[2 - r.medal]))} с`}</dd></div>` : ''}</dl>`;
   return `<div class="panel">${medal(r.medal)}<h1>${title}</h1>${list}
     ${record ? '<p class="lead">Новый личный рекорд.</p>' : ''}
     <p class="earned">${pay ? `<b>+${roubles(pay)}</b>` : ''}<span>${pay ? '' : 'Приз дают за медаль. '}Всего ${roubles(p.money)}${within.length ? `, хватает на ${within.map((c) => c.name.toLowerCase()).join(' и ')}` : ''}</span></p>
     <div class="acts">${r.medal === 3 && next ? button(`event:${next.id}`, `Дальше: ${next.title}`, 'main') + button('restart', 'Ещё раз') : button('restart', 'Ещё раз', 'main')}${within.length ? button(`car:${within.at(-1).id}`, 'Посмотреть в гараже') : ''}${button('events', 'Все испытания')}</div></div>`;
 }
 
+/** After a race of a cup. @param total {place, points, medal} so far @param pay after the last race, otherwise null */
+export function stageResult(cup, r, standings, total, pay, p) {
+  const { event, stage, table } = cup;
+  const place = r.place === 1 ? 'Победа на этапе' : `${r.place}-е место на этапе`;
+  if (!pay) {
+    return `<div class="panel"><p class="where">${event.title}, этап ${stage + 1} из ${event.stages.length}</p><h1>${place}</h1><p class="lead">Ваше время ${lap(r.time)}, очков за этап: ${CUP_POINTS[r.place - 1]}.</p>${cupTable(table, true)}
+      <div class="acts">${button('stage', `Дальше: ${event.stages[stage + 1].title}`, 'main')}${button('events', 'Выйти из кубка')}</div></div>`;
+  }
+  return `<div class="panel">${medal(total.medal)}<h1>${total.place === 1 ? 'Кубок ваш' : `${total.place}-е место в кубке`}</h1><p class="lead">Последний этап: ${r.place === 1 ? 'победа' : `${r.place}-е место`}, время ${lap(r.time)}.</p>${cupTable(table, true)}
+    <p class="earned">${pay.pay ? `<b>+${roubles(pay.pay)}</b>` : ''}<span>${pay.pay ? '' : 'Приз дают за медаль. '}Всего ${roubles(p.money)}</span></p>
+    <div class="acts">${button(`event:${event.id}`, 'Кубок ещё раз', 'main')}${button('events', 'Все испытания')}</div></div>`;
+}
+
 /** Everybody in the order of arrival, those on the way by the metres they have left. */
 export function standingsOf(contest, rivals) {
-  if (!rivals.cars.length) return [];
-  const list = rivals.cars.map((c) => ({ name: RIVAL_NAMES[c.id], time: c.done, left: rivals.distance - c.distance }));
-  list.push({ name: 'Вы', me: true, time: contest.result.time, left: 0 });
+  const { event, result, round } = contest;
+  if (!event.rivals) return [];
+  if (event.kind === 'knockout') {
+    // who is still in the race, then the others from the last to the first that went
+    const racing = rivals.cars.filter((c) => c.id !== contest.gone).sort((a, b) => b.distance - a.distance).map((c) => ({ id: c.id, name: RIVAL_NAMES[c.id], note: 'в гонке' }));
+    const gone = [...rivals.gone, ...(rivals.cars.some((c) => c.id === contest.gone) ? [{ id: contest.gone, lap: round - 1 }] : [])].reverse().map((g) => ({ id: g.id, name: RIVAL_NAMES[g.id], note: `до круга ${g.lap}` }));
+    const me = { id: 'me', name: 'Вы', me: true, note: result.place === 1 ? lap(result.time) : `до круга ${round - 1}` };
+    return result.place === 1 ? [me, ...racing.map((r) => ({ ...r, note: `до круга ${contest.laps}` })), ...gone] : [...racing, me, ...gone];
+  }
+  const list = rivals.cars.map((c) => ({ id: c.id, name: RIVAL_NAMES[c.id], time: c.done, left: rivals.distance - c.distance }));
+  list.push({ id: 'me', name: 'Вы', me: true, time: contest.result.time, left: 0 });
   return list.sort((a, b) => (a.time ?? 1e5 + a.left) - (b.time ?? 1e5 + b.left));
 }

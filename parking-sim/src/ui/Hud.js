@@ -4,6 +4,7 @@ import { Radar } from './Radar.js';
 import { CityMap } from './CityMap.js';
 import { streetAt } from '../city/plan.js';
 import { chainOf } from '../race/track.js';
+import { counts } from '../race/events.js';
 import { clock } from './Menu.js';
 import { lap } from './races.js';
 import { LOW } from '../game/upkeep.js';
@@ -87,13 +88,15 @@ export class Hud {
   /** @param cars rivals or traffic, for the small map */
   updateContest(dt, contest, view, pose, cars) {
     const { event, next, state } = contest;
-    const drift = event.kind === 'drift';
-    this.set('timer', this.timerEl, 'text', lap(drift ? Math.max(0, event.limit - contest.time) : contest.total));
+    const drift = counts(event); // points or gates against the clock
+    const clock = event.kind === 'clock';
+    this.set('timer', this.timerEl, 'text', lap(drift ? Math.max(0, clock ? contest.left : event.limit - contest.time) : contest.total));
+    if (clock) this.set('hurry', this.timerEl, 'class', contest.left < 5 ? 'hurry' : '');
     const d = Math.hypot(next.x - pose.x, next.z - pose.z);
     this.point(view, state === 'drive' && d > 7 && { dx: next.x - pose.x, dz: next.z - pose.z, d });
-    this.set('place', $('placeNow'), 'text', this.crowd ? `${contest.place} из ${this.crowd + 1}` : drift ? String(Math.round(contest.points)) : '');
+    this.set('place', $('placeNow'), 'text', this.crowd ? `${contest.place} из ${contest.field}` : drift ? String(Math.round(contest.points)) : '');
     const { laps } = contest;
-    const part = laps > 1 && laps < 99 ? `Круг ${contest.lap} из ${laps}` : drift ? 'очков' : `Ворота ${Math.min(contest.gate + 1, contest.gates.length)} из ${contest.gates.length}`;
+    const part = laps > 1 && laps < 99 ? `Круг ${contest.lap} из ${laps}` : clock ? 'ворот' : drift ? 'очков' : `Ворота ${Math.min(contest.gate + 1, contest.gates.length)} из ${contest.gates.length}`;
     this.set('lap', $('lapNow'), 'text', this.crowd && laps === 1 ? `${Math.max(0, Math.round((contest.layout.line.to - (contest.s ?? 0)) / 10) * 10)} м до финиша` : contest.gates.length ? part : '');
     this.set('race', $('race'), 'hidden', !this.crowd && !drift && !contest.gates.length);
     this.set('street', this.streetEl, 'text', this.course ? streetAt(pose.x, pose.z) || '' : '');

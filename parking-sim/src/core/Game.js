@@ -33,7 +33,7 @@ import { Contest } from '../race/Contest.js';
 import { Course } from '../race/Course.js';
 import { Rivals } from '../race/Rivals.js';
 import { fallen } from '../race/cones.js';
-import { eventById, inRain, layoutOf, setup } from '../race/events.js';
+import { RIVAL_NAMES, eventById, inRain, layoutOf, medalOf, score, setup, stageOf } from '../race/events.js';
 import { standingsOf } from '../ui/races.js';
 import { Hud } from '../ui/Hud.js';
 import { Care } from './Care.js';
@@ -87,6 +87,7 @@ export class Game {
       random: () => this.withCar(() => this.startLevel(randomLevel(1 + Math.floor(Math.random() * 1e6)))),
       events: () => this.goEvents(),
       event: (id) => this.withCar(() => this.startEvent(eventById(id))),
+      stage: () => this.withCar(() => this.startEvent(stageOf(this.cup.event, this.cup.stage + 1), this.cup)),
       free: () => this.withCar(() => this.startFree()),
       map: () => this.openMap(),
       place: (x, y) => this.choosePlace(x, y),
@@ -281,7 +282,7 @@ export class Game {
 
   /** The player's choice, unless the task has its own hour and weather. */
   get skyNow() {
-    return { ...this.progress.sky, ...this.level?.sky };
+    return { ...this.progress.sky, ...this.level?.sky, ...this.event?.sky };
   }
 
   /** Changes the sky when it is not the one that belongs here: before and after such a task. */
@@ -563,7 +564,7 @@ export class Game {
     this.city.stop();
     this.course.clear();
     this.rivals.clear();
-    this.event = null;
+    this.event = this.cup = null;
     this.cameraController.behind = 0;
     if (this.usualView) this.cameraController.setView(this.usualView);
     this.usualView = null;
@@ -579,9 +580,16 @@ export class Game {
     this.menu.events();
   }
 
-  startEvent(event) {
+  /** @param cup {event, stage, table}: how the cup stands, when this is not its first race */
+  startEvent(event, cup = null) {
+    if (event.kind === 'cup') {
+      cup = { event, stage: 0, table: [] };
+      event = stageOf(event, 0);
+    }
     this.leave();
-    this.varySky();
+    if (cup) this.cup = { ...cup, stage: event.stage };
+    this.event = event;
+    if (!event.sky) this.varySky();
     this.freshSky();
     // on a wet road everybody is slower
     if (this.air.rain) event = inRain(event);
@@ -604,7 +612,7 @@ export class Game {
     const { x, z, yaw } = this.layout.start;
     const { arch } = this.layout;
     this.cameraController.showcase(arch ? { x: (x + arch.x) / 2, z: (z + arch.z) / 2, yaw: yaw + Math.PI - 0.5, distance: 17, pitch: 0.27 } : { x, z, yaw: yaw + 2.5, distance: 13, pitch: 0.4 });
-    this.menu.event(event);
+    this.menu.event(event, this.cup);
   }
 
   /** The contest from its beginning: everybody on the grid, cones upright, the clock at zero. */
@@ -614,7 +622,7 @@ export class Game {
     this.setScenery({ ...FREE, cones: layout.cones, barriers: layout.barriers }, this.city.parked);
     this.cones = layout.cones.map(([x, z], i) => ({ x, z, body: this.obstacles.bodies[i] }));
     this.place(layout.start);
-    this.rivals.start(event, layout, this.air.grip);
+    this.rivals.start(event, layout, this.air.grip, this.car.spec);
     if (event.kind === 'rush') this.city.startTraffic(this.car.spec, this.car.sim.pose());
     else this.city.cars.group.visible = this.rivals.cars.length > 0;
     this.session = new Contest(event, layout, this.car.spec);
@@ -657,9 +665,18 @@ export class Game {
     const event = contest.update(h, sim.pose(), { slip: sim.slip, hit, cones: fallen(this.cones), rivals: this.rivals.cars });
     const say = {
       go: () => this.sound.signal(true),
-      gate: () => this.sound.gate(),
+      gate: () => {
+        this.sound.gate();
+        if (contest.last && this.event.kind === 'clock') this.hud.toast(`<b>+${contest.last.toFixed(1).replace('.', ',')} с</b>`, 900);
+      },
+      out: () => {
+        this.rivals.retire(contest.gone, contest.round - 1);
+        this.sound.signal(false);
+        this.hud.toast(`<b>${RIVAL_NAMES[contest.gone]}</b> вне гонки. Осталось машин: ${contest.field}`, 2600);
+      },
       lap: () => {
         this.sound.gate();
+        if (this.event.kind === 'clock') return say.gate();
         if (contest.laps < 99) this.hud.toast(contest.lap === contest.laps ? '<b>Последний круг</b>' : `<b>Круг ${contest.lap}</b>`, 2200);
       },
       missed: () => {
@@ -681,6 +698,7 @@ export class Game {
       },
       done: () => {
         const { result } = contest;
+        if (this.cup) return this.endStage(result);
         const pay = this.progress.compete(this.event, result);
         this.sound.success(result.medal);
         const standings = standingsOf(contest, this.rivals);
@@ -688,6 +706,19 @@ export class Game {
       },
     };
     say[event]?.();
+  }
+
+  /** A race of a cup is over: points for everybody, and after the last one the medal. */
+  endStage(result) {
+    const { cup } = this;
+    const standings = standingsOf(this.session, this.rivals);
+    cup.table = score(cup.table, standings.map((s) => s.id));
+    const place = 1 + cup.table.findIndex((r) => r.id === 'me');
+    const last = cup.stage === cup.event.stages.length - 1;
+    const total = { place, points: cup.table[place - 1].points, medal: medalOf({ kind: 'race' }, { place }) };
+    const pay = last ? this.progress.compete(cup.event, total) : null;
+    this.sound.success(last ? total.medal : Math.max(0, 4 - result.place));
+    this.finish(() => this.menu.stageResult(cup, result, standings, total, pay));
   }
 
   startFree() {

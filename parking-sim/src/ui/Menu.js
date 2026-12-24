@@ -4,7 +4,7 @@ import { PRECISE } from '../game/Session.js';
 import { TOWING, repairCost, roubles } from '../game/money.js';
 import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, TINTS, carById, power, turningCircle } from '../vehicle/specs.js';
 import { DELIVERY, CAN, PETROL, WASH, clean } from '../game/upkeep.js';
-import { eventCard, eventResult, eventsScreen } from './races.js';
+import { eventCard, eventResult, stageResult, eventsScreen } from './races.js';
 import { TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
 import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS, nameOn, stancesOf } from '../vehicle/styling.js';
 import { STEPS, UPGRADES, sprint, stopping, tune } from '../vehicle/tuning.js';
@@ -319,13 +319,19 @@ export class Menu {
     this.screen = 'events';
   }
 
-  event(event) {
-    this.show('card intro', eventCard(event, this.progress, carById(this.progress.car)));
+  event(event, cup) {
+    this.show('card intro', eventCard(event, this.progress, carById(this.progress.car), cup));
     this.screen = 'intro';
   }
 
   eventResult(event, result, standings, pay) {
     this.show('card result', eventResult(event, result, standings, pay, this.progress));
+    this.screen = 'result';
+  }
+
+  /** After a race of a cup. @param pay only after the last one */
+  stageResult(cup, result, standings, total, pay) {
+    this.show('card result', stageResult(cup, result, standings, total, pay, this.progress));
     this.screen = 'result';
   }
 
