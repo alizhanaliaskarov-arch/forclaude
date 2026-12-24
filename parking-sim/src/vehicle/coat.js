@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 export const PANELS = 7;
 // drawn from outside; the rest of the car never gets dirty
-const OUTSIDE = new Set(['paint', 'glass', 'frit', 'trim', 'chrome', 'grille', 'plate', 'headlight', 'lamp_glass', 'drl', 'amber', 'taillight', 'brake_light', 'tail_glass', 'reflector', 'reverse_light', 'mirror']);
+const OUTSIDE = new Set(['paint', 'glass', 'frit', 'trim', 'chrome', 'grille', 'plate', 'headlight', 'lens', 'lamp_glass', 'drl', 'amber', 'taillight', 'brake_light', 'tail_glass', 'reflector', 'reverse_light', 'mirror']);
 const WHEELS = new Set(['tire', 'tread', 'rim_dark', 'wheel']);
 const ALSO_IN_THE_CABIN = new Set(['trim', 'chrome', 'frit', 'mirror', 'rim_dark']);
 

@@ -201,6 +201,7 @@ PLAYER_COUPE = dict(
 
 PLAYER_VAN = dict(
     PLAYER_SEDAN,
+    groove=0.85,
     length=4.85, wheelbase=2.97, front_axle=0.94, wheel_r=0.345, track=0.81, cladding=0.290, glass_roof=False, frit=None,
     stations=[
         (0.00, 0.34, 0.78, 0.870, 0.72, 0.64, 0.010, "nose"),
@@ -375,6 +376,7 @@ PLAYER_U09 = dict(
 # short, tall and three doors: at home where the road ends
 PLAYER_U44 = dict(
     UGRA_OLD,
+    sharp_hood=True,
     length=3.63, wheelbase=2.20, front_axle=0.715, wheel_r=0.343, track=0.715, tyre_width=0.80, cladding=0.375,
     bumpers=dict(out=0.055, height=0.110, front=0.520, rear=0.520, wrap=0.22, caps=True, plate=True, mat="rim"),
     stations=[

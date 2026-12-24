@@ -29,6 +29,12 @@ def tyre():
     parts.append(lathe("tread", [(x, r) for x, r in tread], "tread", 72, angle=30))
     parts.append(lathe("barrel", [(0.092, 0.238), (0.080, 0.226), (-0.085, 0.222), (-0.095, 0.238)], "rim_dark", 64))
     parts.append(lathe("disc", [(-0.016, 0.075), (-0.016, 0.168), (-0.004, 0.168), (-0.004, 0.090), (0.030, 0.086), (0.034, 0.070), (0.034, 0.0)], "brake_disc", 56))
+    for i in range(12):  # drilled in curved rows
+        for k in range(3):
+            a, r = i * TURN / 12 + k * 0.11, 0.108 + k * 0.021
+            hole = lathe("hole", [(-0.0036, 0.0036), (-0.0036, 0.0)], "wheelwell", 6, outwards=True)
+            hole.data.transform(Matrix.Translation((0, math.sin(a) * r, math.cos(a) * r)))
+            parts.append(hole)
     parts.append(lathe("valve", [(0.0, 0.004), (0.022, 0.003), (0.022, 0.0)], "trim", 8, Matrix.Translation((0.094, math.sin(0.3) * 0.209, math.cos(0.3) * 0.209))))
     return join(parts, "tyre")
 

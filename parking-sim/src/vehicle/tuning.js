@@ -1,12 +1,12 @@
-// What the workshop can do to a car: four kinds of work, three steps each. A tuned car is a new set of
+// What the workshop can do to a car: four kinds of work, three steps each, all of it free. A tuned car is a new set of
 // numbers in the same form as in specs.js, so the physics does not know about tuning.
 import { Drivetrain } from './Drivetrain.js';
 
 export const UPGRADES = [
-  { id: 'engine', name: 'Двигатель', prices: [2000, 4000, 8000] },
-  { id: 'brakes', name: 'Тормоза', prices: [1000, 2000, 4000] },
-  { id: 'chassis', name: 'Подвеска и шины', prices: [1500, 3000, 6000] },
-  { id: 'weight', name: 'Облегчение', prices: [1500, 3000, 6000] },
+  { id: 'engine', name: 'Двигатель' },
+  { id: 'brakes', name: 'Тормоза' },
+  { id: 'chassis', name: 'Подвеска и шины' },
+  { id: 'weight', name: 'Облегчение' },
 ];
 export const STEPS = 3;
 export const stock = () => Object.fromEntries(UPGRADES.map((u) => [u.id, 0]));

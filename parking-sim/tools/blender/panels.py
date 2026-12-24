@@ -10,7 +10,7 @@ import json
 import math
 from mathutils import Vector, Matrix
 from mathutils.kdtree import KDTree
-from carlib import MATS, box, beveled, cylinder_x, interp, lathe, lettering, line, loft, new_object, path, smooth
+from carlib import MATS, box, beveled, cylinder_x, interp, lathe, lettering, line, loft, new_object, path, rounded_path, smooth
 
 IDS = dict(door_fl=1, door_fr=2, door_rl=3, door_rr=4, hood=5, boot=6)
 TO_Z = Matrix.Rotation(math.radians(-90), 4, "Y")
@@ -64,11 +64,15 @@ def door_outlines(sh, upper):
     return [front, rear]
 
 
-def bonnet_half(sh):
+def bonnet_half(sh, step=None):
     ws = station(sh, "windshield")[0]
+    step = step or sh.spec.get("hood_step", 0.05)  # another step helps where a cut fails
     ks, kx = (ws - 0.045) / 1.415, max(st[4] for st in sh.spec["stations"]) / 0.93
-    half = [(0, 0.115), (0.40, 0.130), (0.62, 0.175), (0.725, 0.27), (0.765, 0.60), (0.775, 1.00), (0.755, 1.32), (0.69, 1.375), (0.38, 1.405), (0, 1.415)]
-    return path([(x * kx, s * ks) for x, s in half])
+    half = [(0, 0.115), (0.40, 0.130), (0.60, 0.168), (0.705, 0.255), (0.752, 0.42), (0.770, 0.70), (0.775, 1.00), (0.762, 1.26), (0.725, 1.345), (0.60, 1.388), (0.38, 1.405), (0, 1.415)]
+    if sh.spec.get("sharp_hood"):  # straight lines suit the squarest shape, and its boot can then be cut
+        half = [(0, 0.115), (0.40, 0.130), (0.62, 0.175), (0.725, 0.27), (0.765, 0.60), (0.775, 1.00), (0.755, 1.32), (0.69, 1.375), (0.38, 1.405), (0, 1.415)]
+    half = (path if sh.spec.get("sharp_hood") else rounded_path)([(x * kx, s * ks) for x, s in half], step)
+    return half[:-1] + [(0.0, half[-1][1])]
 
 
 def lid_half(sh):

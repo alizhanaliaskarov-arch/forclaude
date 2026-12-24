@@ -206,7 +206,7 @@ export class CarModel {
   /** Shiny parts mirror the given surroundings instead of the bare sky. */
   setReflections({ map, intensity }) {
     const M = { ...this.materials, wheel: this.rimMaterials.rim };
-    for (const name of ['wheel', 'paint', 'glass', 'frit', 'trim', 'chrome', 'headlight', 'lamp_glass', 'tail_glass', 'rim', 'rim_dark', 'mirror', 'brake_disc']) {
+    for (const name of ['wheel', 'paint', 'glass', 'frit', 'trim', 'chrome', 'headlight', 'lens', 'lamp_glass', 'tail_glass', 'rim', 'rim_dark', 'mirror', 'brake_disc']) {
       M[name].envMap = map;
       M[name].userData.shine ??= M[name].envMapIntensity;
       M[name].envMapIntensity = M[name].userData.shine * intensity;
@@ -305,7 +305,8 @@ export class CarModel {
     this.wipers.dropColor.value.setScalar(a.time === 'night' ? 0.1 : a.time === 'sunset' ? 0.4 : 0.85);
     const murk = a.time === 'day' ? 0.35 : a.time === 'sunset' ? 0.6 : 1;
     this.headlights.set(a.dark, on, a.dark ? murk : 0.15);
-    this.materials.headlight.emissiveIntensity = on ? 3.2 : 0.12;
+    this.materials.headlight.emissiveIntensity = on ? 2.2 : 0.12;
+    this.materials.lens.emissiveIntensity = on ? 2.2 : 0;
     this.materials.drl.emissiveIntensity = on ? 2.6 : 1.8;
     // the stand-ins for light that bounces around the cabin go down with the daylight
     const inside = a.time === 'night' ? 0.1 : a.time === 'sunset' ? 0.5 : a.weather === 'clear' ? 1 : 0.75;

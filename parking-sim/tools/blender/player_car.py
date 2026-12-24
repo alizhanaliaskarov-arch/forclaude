@@ -61,15 +61,12 @@ def mirrored(h):
     return Vector((-h[0].x, h[0].y, h[0].z)), Vector((-h[1].x, h[1].y, h[1].z))
 
 
-def bonnet_line(sh, step=0.05, width=0.0045):
-    ws = next(st[0] for st in sh.spec["stations"] if st[7] == "windshield")
-    ks, kx = (ws - 0.045) / 1.415, max(st[4] for st in sh.spec["stations"]) / 0.93
-    half = [(0, 0.115), (0.40, 0.130), (0.62, 0.175), (0.725, 0.27), (0.765, 0.60), (0.775, 1.00), (0.755, 1.32), (0.69, 1.375), (0.38, 1.405), (0, 1.415)]
-    half = path([(x * kx, s * ks) for x, s in half], step)
+def bonnet_line(sh, step=0.05, width=0.006):
+    half = panels.bonnet_half(sh, step)
     sh.groove([sh.top(x, s) for x, s in half[:-1] + [(-x, s) for x, s in reversed(half[1:])]], closed=True, width=width)
 
 
-def rear_bumper_line(sh, z, step=0.05, width=0.0045):
+def rear_bumper_line(sh, z, step=0.05, width=0.006):
     """From wheel arch to wheel arch around the back."""
     sp = sh.spec
     axle, r = sp["front_axle"] + sp["wheelbase"], sp["wheel_r"] + 0.065
@@ -93,7 +90,7 @@ def cut_lines(sh):
     # fuel flap on the right rear wing
     fs, fz = sp["flap"]
     ring = [(fs + 0.062 * math.cos(a), fz + 0.062 * math.sin(a)) for a in (2 * math.pi * i / 28 for i in range(28))]
-    sh.groove([sh.side(s, z, -1) for s, z in ring], closed=True, width=0.0035)
+    sh.groove([sh.side(s, z, -1) for s, z in ring], closed=True, width=0.0045)
 
 
 def station(sh, tag):
@@ -188,7 +185,7 @@ def head_lamps(sh):
             at = Matrix.Translation(p + Vector((0, 0.034, 0)))
             sc = lambda pts: [(a, r * k) for a, r in pts]
             sh.add(lathe("bezel", sc([(-0.02, 0.043), (0.010, 0.043), (0.013, 0.040), (0.006, 0.036), (-0.012, 0.034)]), "chrome", 40, at @ TO_FRONT))
-            sh.add(lathe("lens", sc([(0.018, 0.0), (0.0165, 0.012), (0.0115, 0.022), (0.004, 0.030), (-0.006, 0.0345)]), "headlight", 36, at @ TO_FRONT))
+            sh.add(lathe("lens", sc([(0.018, 0.0), (0.0165, 0.012), (0.0115, 0.022), (0.004, 0.030), (-0.006, 0.0345)]), "lens", 36, at @ TO_FRONT))
             if sp["drl"] == "ring":
                 ring = lathe("drl", sc([(0.010, 0.052), (0.016, 0.051), (0.016, 0.045), (0.010, 0.044)]), "drl", 48, at @ TO_FRONT)
                 sh.add(ring)
@@ -408,11 +405,17 @@ def sides_and_roof(sh):
                 lip.data.flip_normals()
             sh.add(lip)
         door_mirror(sh, sgn)
+    modern = not (sp.get("old") or sp.get("bumpers") or sp.get("black_ends") or sp.get("black_arches"))
+    if modern:
+        side_skirts(sh)
+        front_lip(sh)
+    cowl(sh, ws[0])
+    window_ends(sh, lower, upper)
     # wipers, heated rear window, shark fin
     w0 = ws[0] - 1.46
     for pts in ([(0.70, 1.518 + w0), (0.10, 1.605 + w0)], [(0.02, 1.518 + w0), (-0.56, 1.605 + w0)]):
-        sh.strip("wiper", [sh.top(x, s) for x, s in path(pts)], 0.018, 0.012, "trim", lift=0.004)
-        sh.strip("wiper_arm", [sh.top(x, s) for x, s in path([(pts[0][0] - 0.02, 1.445 + w0), ((pts[0][0] + pts[1][0]) / 2, 1.555 + w0)])], 0.012, 0.010, "trim", lift=0.012)
+        sh.strip("wiper", [sh.top(x, s) for x, s in path(pts)], 0.011, 0.012, "trim", lift=0.004)
+        sh.strip("wiper_arm", [sh.top(x, s) for x, s in path([(pts[0][0] - 0.02, 1.445 + w0), ((pts[0][0] + pts[1][0]) / 2, 1.555 + w0)])], 0.009, 0.008, "trim", lift=0.014)
     k0 = (next(x[0] for x in sp["stations"] if x[0] > rg[0]) - rg[0]) / 0.66
     for i in range(10):
         s = rg[0] + 0.135 * k0 + 0.045 * k0 * i
@@ -433,6 +436,65 @@ def sides_and_roof(sh):
             for s in (a + 0.02, (a + b) / 2, b - 0.02):
                 z = sh.top(x, s)[0].z
                 sh.add(beveled(box("rail_foot", x - 0.013, x + 0.013, sh.Y(s) - 0.05, sh.Y(s) + 0.05, z - 0.012, z + 0.040, "trim"), 0.008, 2))
+
+
+def side_skirts(sh):
+    """Black blades along the bottom between the wheels."""
+    sp = sh.spec
+    a, b = sp["front_axle"] + sp["wheel_r"] + 0.10, sp["front_axle"] + sp["wheelbase"] - sp["wheel_r"] - 0.10
+    z = sp["cladding"] - 0.018
+    for sgn in (1, -1):
+        sh.strip("skirt", [(p, Vector((sgn, 0, 0))) for p, _ in (sh.side(s, z, sgn) for s, _ in path([(a, 0), (b, 0)], 0.08))], 0.040, 0.014, "trim", lift=-0.004)
+
+
+def front_lip(sh):
+    """A black lip under the front bumper, around both corners."""
+    sp = sh.spec
+    z = max(sp["cladding"] - 0.016, sp["stations"][1][1] + 0.022)
+    corner = 0.34
+    right = [sh.side(s, z) for s, _ in path([(max(corner, sp["front_axle"] - sp["wheel_r"] - 0.13), 0), (corner, 0)], 0.06)]
+    right += [sh.aim(0.50, corner, z, (-math.cos(a), math.sin(a), 0)) for a in (math.radians(7.5 * i) for i in range(1, 12))]
+    right += [sh.front(x, z) for x, _ in path([(0.45, 0), (0.0, 0)], 0.09)]
+    hits = right + [mirrored(h) for h in reversed(right[:-1])]
+    flat = [(p, Vector((n.x, n.y, 0)).normalized()) for p, n in hits]
+    sh.strip("lip", flat, 0.020, 0.013, "trim", lift=-0.003)
+
+
+def cowl(sh, ws):
+    """The black tray between bonnet and windscreen, where the wipers live."""
+    me = sh.body.data
+    names = [m.name for m in me.materials]
+    end = station(sh, "front_window")[0]
+    glass = [me.vertices[v].co for p in me.polygons if names[p.material_index] in ("glass", "frit") and p.normal.z > 0.2 and p.center.y < sh.Y(end) for v in p.vertices]
+    wide = max(abs(c.x) for c in glass if c.y < sh.Y(ws + 0.25)) - 0.01
+    starts = lambda x: min(c.y for c in glass if abs(c.x - x) < 0.06) + sh.L / 2
+    back = [p for p in panels.bonnet_half(sh, 0.04) if p[1] > ws - 0.16 and p[0] < wide]
+    back = sorted(back, key=lambda p: p[0])
+    back = [p for i, p in enumerate(back) if i == 0 or p[0] - back[i - 1][0] > 1e-4]
+    cols = []
+    for x, s in [(-x, s) for x, s in reversed(back[1:])] + back:
+        a, b = s + 0.012, starts(x) + 0.006
+        if b - a < 0.008:
+            a = b - 0.008
+        cols.append([sh.top(x, a + (b - a) * k / 8)[0] + UP * 0.0025 for k in range(9)])
+    sh.add(loft("cowl", cols, "underbody"))
+
+
+def window_ends(sh, lower, upper):
+    """Rubber at the front and rear end of the side windows, and the black corner that carries the mirror."""
+    sp = sh.spec
+    for sgn in (1, -1):
+        for i in (0, -1):
+            (s, za), (_, zb) = lower[i], upper[i]
+            k = 0.004 if i == 0 else -0.004
+            if zb - za > 0.02:
+                sh.strip("seal", [sh.side(s + k, z, sgn) for z, _ in path([(za, 0), (zb, 0)], 0.03)], 0.010, 0.003, "trim", lift=0.0005)
+        if not sp.get("old"):
+            a, b = lower[0][0] + 0.002, min(sp["mirror"][0] - 0.015, lower[0][0] + 0.20)
+            top = [p for p in upper if a <= p[0] <= b]
+            bottom = [p for p in lower if a <= p[0] <= b]
+            if len(top) > 1 and b - a > 0.04:
+                sh.patch("mirror_corner", top, bottom, "side", "trim", 0.0015, nu=8, nv=4, mirror=sgn < 0)
 
 
 def shark_fin(sh, rg):

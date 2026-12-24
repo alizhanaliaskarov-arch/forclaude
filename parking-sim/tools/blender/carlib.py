@@ -43,6 +43,7 @@ def reset_scene():
         ("grille", (0.015, 0.015, 0.018), 0.3, 0.4),
         ("plate", (0.95, 0.95, 0.95), 0.0, 0.4),
         ("headlight", (0.75, 0.78, 0.8), 0.6, 0.08),
+        ("lens", (0.3, 0.33, 0.36), 0.6, 0.05),
         ("lamp_glass", (0.8, 0.85, 0.9), 0.0, 0.02),
         ("drl", (1.0, 1.0, 1.0), 0.0, 0.3),
         ("amber", (0.7, 0.3, 0.02), 0.0, 0.2),
@@ -262,7 +263,7 @@ class Shell:
         g = zt - zs
         boxy = self.spec.get("boxy")
         edge = min(0.038 if boxy else 0.05, g * 0.3)
-        a1, a2, a3, a4, a5, belt = (0.975, 0.992, 0.984, 1, 0.996, 0.972) if boxy else (0.965, 0.986, 0.953, 1, 0.984, 0.955)
+        a1, a2, a3, a4, a5, belt = (0.975, 0.992, 0.984, 1, 0.996, 0.972) if boxy else (0.965, 0.988, 0.936, 1, 0.974, 0.948)
         rail = 1 - (edge + min(0.030 if boxy else 0.055, g * 0.3)) / g  # height share where the painted roof rail starts
         hood = tag in ("nose", "hood")
         half = [
@@ -316,7 +317,7 @@ class Shell:
         bm.edges.ensure_lookup_table()
         for j in range(1, len(rings) - 2):
             hood = st[j][7] == "hood"
-            creases = ((2, 0.55), (3, 0.5), (5, 0.8), (7, 0.7), (9, 0.45), (10, 0.5 if hood else 0.0), (11, 0.85 if hood else 0.0))
+            creases = ((2, 0.55), (3, 0.7), (5, 0.97), (7, 0.7), (9, 0.45), (10, 0.5 if hood else 0.0), (11, 0.85 if hood else 0.0))
             if self.spec.get("boxy"):  # crisp folds instead of soft swellings
                 creases = ((2, 0.55), (5, 0.9), (7, 0.85), (9, 0.75 if hood else 0.6), (11, 0.6 if hood else 0.0))
             for idx, val in creases:
@@ -329,11 +330,34 @@ class Shell:
         sub = ob.modifiers.new("subsurf", "SUBSURF")
         sub.levels = sub.render_levels = max(1, levels)
         apply_modifiers(ob)
+        if levels > 1 and not self.spec.get("boxy"):
+            self._flares(ob)
         if levels == 0:  # the plain cage, with its corners moved onto the smooth surface
             for v, smoothed in zip(cage.vertices, ob.data.vertices):
                 v.co = smoothed.co
             ob.data = cage
         return ob
+
+    def _flares(self, ob):
+        """Wings that swell over the wheels: around the arches the hollow in the sides fills up."""
+        sp = self.spec
+        st = sp["stations"]
+        widest = [(x[0], x[4]) for x in st]
+        r, zc = sp["wheel_r"], sp["wheel_r"] + 0.005
+        for v in ob.data.vertices:
+            s, z, x = v.co.y + self.L / 2, v.co.z, abs(v.co.x)
+            if x < 0.55 or not 0 < s < self.L:
+                continue
+            hw = interp(widest, s / self.L)[1]
+            row = interp([(q[0], q[1]) for q in st], s / self.L)[1]
+            if z < row + 0.06 or x < hw * 0.88:
+                continue
+            for sc in (sp["front_axle"], sp["front_axle"] + sp["wheelbase"]):
+                d = (math.hypot(s - sc, z - zc) - r - 0.07) / 0.20
+                w = 1 if d < 0 else max(0, 1 - d)
+                w = w * w * (3 - 2 * w) * min(1, (z - row - 0.06) / 0.10)
+                x += max(0, hw * 0.996 - x) * w
+            v.co.x = math.copysign(x, v.co.x)
 
     def _clad(self):
         """Black plastic below one straight line, and black borders on the glass."""
@@ -450,8 +474,9 @@ class Shell:
             print("WARNING: cutter", cutter.name, "removed nothing")
         bpy.data.objects.remove(cutter, do_unlink=True)
 
-    def groove(self, pts, closed=False, width=0.0045, depth=0.008, mat="trim"):
+    def groove(self, pts, closed=False, width=0.006, depth=0.008, mat="trim"):
         """A shut line along surface points."""
+        width *= self.spec.get("groove", 1)  # some shapes only take a certain width without tearing
         bm = bmesh.new()
         n = len(pts)
         rings = []
@@ -592,4 +617,16 @@ def path(points, step=0.05):
     for a, b in zip(points, points[1:]):
         n = max(1, int(math.dist(a, b) / step))
         out += line(a, b, n)[1:]
+    return out
+
+
+def rounded_path(points, step=0.05):
+    """A curve through all the points (Catmull-Rom) instead of straight pieces with corners."""
+    out = [points[0]]
+    ends = [tuple(2 * a - b for a, b in zip(points[0], points[1]))] + list(points) + [tuple(2 * a - b for a, b in zip(points[-1], points[-2]))]
+    for p0, p1, p2, p3 in zip(ends, ends[1:], ends[2:], ends[3:]):
+        n = max(2, int(math.dist(p1, p2) / step))
+        for i in range(1, n + 1):
+            t = i / n
+            out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(p0, p1, p2, p3)))
     return out

@@ -133,6 +133,7 @@ export class Game {
       buy: () => this.buyTrial(),
       buycar: (id) => this.buyCar(id),
       upgrade: (kind) => this.upgrade(kind),
+      stock: (kind) => this.upgrade(kind, 0),
       tab: (name) => this.showTab(name),
       rimColor: (v) => this.dress('rimColor', v),
       spin: (dx, dy) => this.cameraController.spin(dx, dy),
@@ -455,9 +456,9 @@ export class Game {
     this.menu.notice('Машина ваша. На ней уже можно ехать.');
   }
 
-  upgrade(kind) {
+  upgrade(kind, step) {
     const { car } = this.progress;
-    if (!this.progress.upgrade(car, kind)) return;
+    if (!this.progress.upgrade(car, kind, step)) return;
     this.sound.repaired();
     // a car that is still loading gets its numbers when it is put on the site
     if (this.car.spec.id === car) {

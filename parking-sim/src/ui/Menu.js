@@ -274,14 +274,13 @@ export class Menu {
     };
     const row = (u) => {
       const n = levels[u.id];
-      const price = u.prices[n];
-      const next = price && tune(car, { ...levels, [u.id]: n + 1 });
-      const missing = price > p.money;
-      return `<li><b>${u.name}</b><span class="steps" role="img" aria-label="Ступень ${n} из ${STEPS}">${u.prices.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>
+      const next = n < STEPS && tune(car, { ...levels, [u.id]: n + 1 });
+      return `<li><b>${u.name}</b><span class="steps" role="img" aria-label="Ступень ${n} из ${STEPS}">${Array.from({ length: STEPS }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>
         <p>${what[u.id](now, n)}${next ? `<br><span class="after">Станет: ${lower(what[u.id](next, n + 1))}</span>` : ''}</p>
-        ${price ? `<button type="button" class="act small" data-act="upgrade:${u.id}" ${missing ? 'aria-disabled="true"' : ''} aria-label="${u.name}: улучшить за ${roubles(price)}${missing ? ', не хватает денег' : ''}">${roubles(price)}</button>` : '<span class="full">Максимум</span>'}</li>`;
+        <div class="work">${next ? `<button type="button" class="act small" data-act="upgrade:${u.id}" aria-label="${u.name}: улучшить">Улучшить</button>` : '<span class="full">Максимум</span>'}
+        ${n ? `<button type="button" class="act small" data-act="stock:${u.id}" aria-label="${u.name}: вернуть заводское">Сбросить</button>` : ''}</div></li>`;
     };
-    return `<ul class="tuning">${UPGRADES.map(row).join('')}</ul>`;
+    return `<p class="free">Все доработки бесплатные</p><ul class="tuning">${UPGRADES.map(row).join('')}</ul>`;
   }
 
   /** A line at the bottom of the garage or start screen; empty text takes it away. */

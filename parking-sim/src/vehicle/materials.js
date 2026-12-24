@@ -258,7 +258,7 @@ export function carMaterials(paintColor, { plate, detail, gauges = null, screen 
   const seat = once('seat', seatNormal);
   const sidewall = once('sidewall', () => sidewallTexture(high ? 2048 : 1024));
   return {
-    paint: phys({ color: paintColor, metalness: 0.5, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.03 }),
+    paint: phys({ color: paintColor, metalness: 0.35, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.9 }),
     glass: phys({ color: 0x0b1117, metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.8 }),
     frit: std({ color: 0x050506, roughness: 0.08, metalness: 0.1 }),
     trim: std({ color: 0x0b0c0e, roughness: 0.38, metalness: 0.15 }),
@@ -268,6 +268,7 @@ export function carMaterials(paintColor, { plate, detail, gauges = null, screen 
     grille: std({ color: 0xffffff, roughness: 0.4, metalness: 0.35, map: once('honeycomb', honeycombTexture) }),
     plate: std({ color: 0xffffff, roughness: 0.45, map: once('plate' + plate, () => plateTexture(plate)) }),
     headlight: phys({ color: 0x9fb0c0, metalness: 0.9, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, emissive: 0xdfeaff, emissiveIntensity: 0.12, map: null }),
+    lens: phys({ color: 0x9fb0c0, metalness: 0.9, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, emissive: 0xdfeaff, emissiveIntensity: 0 }),
     lamp_glass: phys({ color: 0xdfe8ef, roughness: 0.02, transparent: true, opacity: 0.14, envMapIntensity: 2.2, depthWrite: false }),
     drl: std({ color: 0xffffff, emissive: 0xeaf3ff, emissiveIntensity: 1.8, roughness: 0.3 }),
     amber: phys({ color: 0x8a3b06, roughness: 0.18, clearcoat: 1, map: led }),

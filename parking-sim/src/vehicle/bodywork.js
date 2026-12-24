@@ -34,14 +34,33 @@ float wCracks(vec2 p) {
 const LOOKS = {
   // long scratches down to the primer, and bare spots where the dent is deep
   paint: {
-    color: `float wAlong = vWear.x * 2.0 + vWear.z * 2.0;
+    color: `diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.3)); // deep lacquer: colours stay colours under a bright sky
+      float wAlong = vWear.x * 2.0 + vWear.z * 2.0;
       float wLines = wNoise(vec2(wAlong * 1.5, vWear.y * 90.0 + wAlong * 2.0));
       float wSpots = wNoise(vec2(wAlong * 9.0, vWear.y * 22.0)) * 0.65 + wNoise(vec2(wAlong * 31.0, vWear.y * 60.0)) * 0.35;
       float wChip = smoothstep(1.0, 1.1, max(wLines, wSpots * 1.08) + vWear.w * 0.36) * step(0.02, vWear.w);
       vec3 wUnder = mix(diffuseColor.rgb * 0.25 + 0.1, vec3(0.05, 0.047, 0.045), smoothstep(0.6, 0.66, wSpots));
       diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.25 * vWear.w), wUnder, wChip * 0.9);`,
     rough: 'roughnessFactor = mix(roughnessFactor + 0.12 * vWear.w, 0.75, wChip);',
+    // metal flakes under the lacquer: every little cell leans its own way; gone before they get finer than a pixel
+    bump: `{
+      vec3 fP = vWear.xyz * 900.0;
+      float fSee = 1.0 - smoothstep(0.35, 0.9, length(fwidth(fP)));
+      if (fSee > 0.0) {
+        vec3 fC = floor(fP);
+        vec3 fR = vec3(wHash(fC.xy + fC.z * 7.0), wHash(fC.yz + fC.x * 5.0 + 3.0), wHash(fC.zx + fC.y * 3.0 + 9.0)) - 0.5;
+        normal = normalize(normal + fR * 0.22 * fSee);
+      }
+    }`,
     coat: 'material.clearcoat *= (1.0 - wChip) * (1.0 - 0.35 * vWear.w);',
+  },
+  // the ball of a projector lamp: glass, dark where you look straight in, a bright ring at the edge
+  lens: {
+    color: `float wOut = step(0.42, vWear.w);
+      float wRim = 1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
+      diffuseColor.rgb = mix(vec3(0.02, 0.026, 0.036), diffuseColor.rgb, smoothstep(0.35, 0.8, wRim)) * (1.0 - wOut * 0.8);`,
+    rough: 'roughnessFactor = mix(roughnessFactor, 0.8, wOut);',
+    glow: 'totalEmissiveRadiance *= 1.0 - wOut;',
   },
   lamp: {
     color: 'float wOut = step(0.42, vWear.w);\ndiffuseColor.rgb *= 1.0 - wOut * (0.75 + 0.2 * wNoise(vWear.xy * 60.0 + vWear.z * 40.0));',
@@ -60,7 +79,7 @@ const LOOKS = {
   },
 };
 const KIND = {
-  paint: 'paint', glass: 'glass', lamp_glass: 'cover', tail_glass: 'cover',
+  paint: 'paint', lens: 'lens', glass: 'glass', lamp_glass: 'cover', tail_glass: 'cover',
   ...Object.fromEntries(['headlight', 'drl', 'amber', 'taillight', 'brake_light', 'reverse_light', 'reflector', 'chrome'].map((n) => [n, 'lamp'])),
 };
 
@@ -81,6 +100,7 @@ export function wearable(materials) {
       after('color_fragment', look.color);
       after('roughnessmap_fragment', look.rough);
       after('emissivemap_fragment', look.glow);
+      after('normal_fragment_maps', look.bump);
       after('lights_physical_fragment', look.coat);
     };
     m.customProgramCacheKey = () => 'wear-' + kind;

@@ -8,8 +8,9 @@ stage 6 (damage: dents, scuffs, broken lamps, a weaker engine, and a workshop),
 stage 7 (money and tuning), stage 8 (driving trials and races), stage 9 (night and weather),
 stage 10 (petrol, a car wash, doors, bonnet and boot that open), stage 11 (gears by hand),
 stage 12 (four plain domestic cars), stage 13 (60 tasks, a living view from the cabin),
-stage 14 (styling), stage 15 (fourteen cars) stage 16 (duels, a knockout, a race against the clock, a cup)
-and stage 17 (better graphics: soft shade, glow, a colour grade, new trees, blades of grass, woods and hills).
+stage 14 (styling), stage 15 (fourteen cars), stage 16 (duels, a knockout, a race against the clock, a cup),
+stage 17 (better graphics: soft shade, glow, a colour grade, new trees, blades of grass, woods and hills)
+and stage 18 (finer car bodies, lamps and paint; free tuning).
 
 ## Run
 
@@ -105,8 +106,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - **Rivals.** Real cars with the same physics as the player's, driven along a computed racing line. They pass, keep off, wait
   before bends, and ease off a little when they are far ahead. For the drift the player's car is lowered and gets slippery rear tyres.
 - **Money.** A new star pays 1000 ₽, a trip pays by its length: more without faults, half with one. Repairs and the tow truck
-  cost money, but never more than there is. It buys cars, rims, tints and tuning.
-- **Tuning.** Engine, brakes, suspension with tyres, and weight, three steps each. It changes the numbers of the physics;
+  cost money, but never more than there is. It buys cars, rims, tints and styling; tuning is free.
+- **Tuning.** Engine, brakes, suspension with tyres, and weight, three steps each, free and reversible. It changes the numbers of the physics;
   the figures in the garage are computed from the same numbers. Saves from before keep every car and rim, old stars turn into money.
 - **Damage.** Place, direction and force of a crash come from the physics. All parts of the body follow one smooth field, so
   lamps, glass and bumpers stay together. Scratches, cracks and broken lamps are drawn by the shaders. Parked and driving cars

@@ -317,8 +317,8 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 /* ---------- while driving a task ---------- */
 body:not(.driving) .hud,
 body.in-menu .hud { visibility: hidden; }
-body:not(.task-mode) .task-only,
 #timer.hurry { color: #ff8a70; }
+body:not(.task-mode) .task-only,
 body:not(.task-mode) #timer,
 .task-mode .free-only,
 body:not(.race-mode) .race-only { display: none; }
@@ -566,6 +566,9 @@ body:not(.race-mode) .race-only { display: none; }
 .tuning li { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; padding: 13px 0; border-bottom: 1px solid rgba(242, 240, 232, 0.18); }
 .tuning li > b { font: 800 21px/1.1 var(--sign-font); }
 .tuning p { font-size: 14px; line-height: 1.35; color: #cfd2d4; }
+.tuning .work { display: grid; gap: 8px; align-self: start; }
+.tuning .work .act[data-act^="stock"] { background: none; border-color: rgba(242, 240, 232, 0.4); color: var(--paint); font-weight: 600; }
+.garage .free { margin-top: 12px; font-weight: 700; color: var(--accent); }
 .tuning .after { color: var(--paint); }
 .tuning .act { min-width: 96px; text-align: center; padding-inline: 10px; }
 .tuning .act:not([aria-disabled]) { background: var(--accent); border-color: var(--accent); color: #1d1a10; font-weight: 800; }
@@ -679,6 +682,8 @@ body:not(.race-mode) .race-only { display: none; }
   .touch .dash { left: calc(50% + 32px); width: max-content; }
 }
 @media (max-height: 460px) {
+  .compass { font-size: 23px; gap: 5px; left: calc(50% - 22px); }
+  .compass svg { width: 34px; height: 34px; }
   .home .acts { grid-template-columns: 1fr 1fr; }
   .home .act.main { grid-column: 1 / -1; }
   .touch .minimap { width: 100px; height: 100px; }

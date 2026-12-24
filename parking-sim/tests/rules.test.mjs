@@ -93,11 +93,11 @@ check('the result says which car is within reach, once', p.money === 12300 && p.
 check('buying takes the price, once', p.buy(suv) && p.has(suv) && p.money === 3300 && !p.buy(suv) && p.money === 3300);
 p.choose('suv');
 p.dress('suv', 'paint', 'navy');
-check('work on a car takes the price of the next step', p.upgrade('suv', 'engine') && p.money === 1300 && p.tuning.suv.engine === 1 && !p.upgrade('suv', 'engine') && p.money === 1300);
+check('work on a car is free and can be undone', p.upgrade('suv', 'brakes') && p.upgrade('suv', 'brakes', 0) && !p.upgrade('suv', 'brakes', 0) && p.upgrade('suv', 'engine') && p.money === 3300 && p.tuning.suv.engine === 1 && p.tuning.suv.brakes === 0);
 check('only this car gets stronger', power(p.specOf('suv')) > power(suv) && power(p.specOf('sedan')) === power(SEDAN));
 const again = new Progress(LEVELS.length);
-check('car, look, money and tuning are kept', again.car === 'suv' && again.looks.suv.paint === 'navy' && again.money === 1300 && again.has(suv) && again.tuning.suv.engine === 1);
-check('a bill takes no more than there is', again.pay(5000) === 1300 && again.money === 0);
+check('car, look, money and tuning are kept', again.car === 'suv' && again.looks.suv.paint === 'navy' && again.money === 3300 && again.has(suv) && again.tuning.suv.engine === 1);
+check('a bill takes no more than there is', again.pay(5000) === 3300 && again.money === 0);
 again.money = 1e6;
 for (let i = 0; i < 9; i++) for (const u of UPGRADES) again.upgrade('suv', u.id);
 check('three steps each, not more', UPGRADES.every((u) => again.tuning.suv[u.id] === STEPS));

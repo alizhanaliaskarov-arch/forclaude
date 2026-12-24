@@ -168,13 +168,10 @@ export class Progress {
     return true;
   }
 
-  /** The next step of an upgrade. */
-  upgrade(car, kind) {
-    const levels = this.tuning[car];
-    const price = UPGRADES.find((u) => u.id === kind).prices[levels[kind]];
-    if (!price || this.money < price) return false;
-    this.money -= price;
-    levels[kind]++;
+  /** One step up, or back to how the factory made it. Free. */
+  upgrade(car, kind, step = this.tuning[car][kind] + 1) {
+    if (step > STEPS || step === this.tuning[car][kind]) return false;
+    this.tuning[car][kind] = step;
     this.save();
     return true;
   }
