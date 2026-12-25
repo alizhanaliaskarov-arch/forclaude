@@ -94,7 +94,7 @@ export const EVENTS = [
   {
     id: 'duel', kind: 'race', title: 'Дуэль', where: 'Квартал у Новой улицы', prize: 6000, route: WESTERN, laps: 2, match: true, gaps: [2, 6],
     tip: 'Два круга один на один. Обгоняйте на прямых, в поворотах места на двоих нет.',
-    gas: 1, chase: true, rivals: [['hatch', 0.97]],
+    gas: 1, pull: 0.88, chase: true, rivals: [['hatch', 0.97]], // a little less power: otherwise nobody gets past on the short straights
   },
   {
     id: 'knockout', kind: 'knockout', title: 'На вылет', where: 'Круг у парка', prize: 8000, route: PARK, laps: 5, match: true, lead: true,

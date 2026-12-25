@@ -159,8 +159,39 @@ export const BMW = car({
   drag: 0.46,
 });
 
+export const MERCEDES = car({
+  id: 'mercedes',
+  tank: 80, // litres
+  range: 12, // kilometres with a full tank, scaled to a small town
+  flap: [3.95, 0.88], // fuel door on the right: metres behind the front bumper, height
+  name: 'Mercedes E-класс W212',
+  about: 'Большой спокойный седан: V6 на 306 сил, задний привод и мягкая подвеска. Четыре двери, кожа и дерево в салоне.',
+  credit: '3D-модель: <a href="https://sketchfab.com/3d-models/mercedes-e-class-w212-119c5e10733142b197aa53b86f6aeb04" target="_blank" rel="noopener">Mercedes E Class W212</a>, автор <a href="https://sketchfab.com/better_peter" target="_blank" rel="noopener">Peter_D</a>, лицензия <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, с изменениями.',
+  price: 0,
+  zeroToHundred: 6.5,
+  mass: 1790,
+  comHeight: 0.5,
+  comForward: 0.04,
+  wheelbase: 2.87,
+  axles: 0.14,
+  trackHalf: 0.803,
+  wheelRadius: 0.33,
+  length: 4.879,
+  outline: [[2.433, 0.26], [2.262, 0.718], [2.202, 0.805], [2.147, 0.846], [1.967, 0.904], [1.587, 0.934], [-1.539, 0.942], [-1.929, 0.891], [-2.165, 0.844], [-2.278, 0.798], [-2.356, 0.706], [-2.399, 0.571], [-2.428, 0.335]],
+  levels: [0.24, 0.34, 0.84, 1.0],
+  roof: { y: 1.17, z: -0.45, half: [0.54, 0.19, 0.9] },
+  glass: [0.95, 0.32, -1.2, -1.85],
+  suspension: { rest: 0.31, travel: 0.17, stiffness: 23, lean: 0.05, compression: 1.9, relaxation: 2.8 },
+  grip: { front: 1.04, rear: 1.1, handbrakeRear: 0.62 },
+  steer: { max: 36 * deg, wheelTurns: 1.3, lateralLimit: 10.2 },
+  brakes: { max: 17600, handbrake: 8400 },
+  engine: { idle: 750, redline: 6500, torque: [[750, 220], [1500, 300], [2500, 350], [3500, 370], [5250, 370], [6000, 350], [6500, 331], [6700, 260]], braking: 55, shake: 0.5 },
+  gearbox: { ratios: [4.38, 2.86, 1.92, 1.37, 1, 0.82, 0.73], reverse: 3.42, final: 3.07, shiftTime: 0.2, share: [0.82, 0.9] },
+  drag: 0.42,
+});
+
 // the garage: the first one is where everybody starts. A new car goes in here
-export const CARS = [BMW];
+export const CARS = [BMW, MERCEDES];
 // what the others drive in the races: only numbers, they look like the cars in the car park
 const RIVALS = [SEDAN, HATCH, SUV];
 export const carById = (id) => [...CARS, ...RIVALS].find((c) => c.id === id);
@@ -188,7 +219,8 @@ export const PAINTS = [
 ].map(([id, name, color]) => ({ id, name, color }));
 
 export const RIMS = [
-  ['m4', 'Кованые M'],
+  ['m4', 'Кованые M', 'bmw'], // comes with one car and fits no other
+  ['e', 'Заводские', 'mercedes'],
   ['twin', 'Двойные спицы'],
   ['star', 'Пять лучей'],
   ['steel', 'Штампованные'],
@@ -197,7 +229,8 @@ export const RIMS = [
   ['multi', 'Тонкие спицы'],
   ['turbine', 'Турбина'],
   ['mesh', 'Сетка'],
-].map(([id, name]) => ({ id, name }));
+].map(([id, name, only]) => ({ id, name, only }));
+export const rimsOf = (id) => RIMS.filter((r) => !r.only || r.only === id);
 
 export const TINTS = [
   { id: 'factory', name: 'Заводские', color: 0x0b1117, opacity: 0.8, metalness: 0.1 },
@@ -215,6 +248,7 @@ export const RIM_COLORS = [
 
 const FIRST_LOOK = {
   bmw: { paint: 'blue', rim: 'm4', rimColor: 'black' },
+  mercedes: { paint: 'silver', rim: 'e', rimColor: 'silver' },
 };
 export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 

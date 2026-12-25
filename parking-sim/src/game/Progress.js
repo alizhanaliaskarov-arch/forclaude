@@ -1,5 +1,5 @@
 // Stars, money, cars and settings, kept in this browser. Works without storage too, until the page closes.
-import { CARS, PAINTS, RIMS, RIM_COLORS, TINTS, firstLook } from '../vehicle/specs.js';
+import { CARS, PAINTS, RIM_COLORS, TINTS, firstLook, rimsOf } from '../vehicle/specs.js';
 import { BANNERS, SPOILERS, STANCES, WRAPS, WRAP_COLORS, stancesOf } from '../vehicle/styling.js';
 import { STEPS, UPGRADES, stock, tune } from '../vehicle/tuning.js';
 import { EVENTS, counts } from '../race/events.js';
@@ -8,7 +8,7 @@ import { NEW_STAR, prizePay, taskPay, tripPay } from './money.js';
 import { NEAT, clean as isClean } from './upkeep.js';
 
 const KEY = 'parking-sim';
-const CHOICE = { paint: PAINTS, rim: RIMS, rimColor: RIM_COLORS, tint: TINTS, spoiler: SPOILERS, wrap: WRAPS, wrapColor: WRAP_COLORS, banner: BANNERS };
+const CHOICE = { paint: PAINTS, rimColor: RIM_COLORS, tint: TINTS, spoiler: SPOILERS, wrap: WRAPS, wrapColor: WRAP_COLORS, banner: BANNERS };
 // before there was money, stars opened these: whoever had them keeps them
 const ONCE_FOR_STARS = { suv: 12, van: 25, coupe: 45 };
 const OLD_TRIP = 700;
@@ -59,7 +59,7 @@ export class Progress {
           const step = saved.tuning?.[id]?.[u.id];
           if (whole(step) && step <= STEPS) this.tuning[id][u.id] = step;
         }
-        for (const [key, list] of Object.entries({ ...CHOICE, stance: stancesOf(id) })) {
+        for (const [key, list] of Object.entries({ ...CHOICE, rim: rimsOf(id), stance: stancesOf(id) })) {
           const item = list.find((x) => x.id === saved.looks?.[id]?.[key]);
           if (item && this.has(item)) this.looks[id][key] = item.id;
         }

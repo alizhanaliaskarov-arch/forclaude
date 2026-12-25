@@ -48,7 +48,7 @@ export class CarModel {
     const tyres = ['tyre_front', 'tyre'].map((n) => scene.getObjectByName(n));
     const calipers = ['caliper_front', 'caliper'].map((n) => scene.getObjectByName(n));
     this.wheelSet = wheelSet;
-    this.ownRim = scene.getObjectByName('rim_m4');
+    this.ownRims = scene.children.filter((o) => o.name.startsWith('rim_'));
     this.rimFit = body.userData.rim_radius / RIM_RADIUS;
     // the rims have their own metal: its colour is the player's choice, the trim inside the car stays
     this.rimMaterials = { ...M, rim: M.rim.clone(), trim: M.trim };
@@ -104,7 +104,7 @@ export class CarModel {
     for (const o of [...tyres, ...calipers]) swap(o);
     swap(steering);
     this.root.add(body, steering);
-    this.own = [body, steering, ...tyres, ...calipers, this.ownRim];
+    this.own = [body, steering, ...tyres, ...calipers, ...this.ownRims];
     const part = (name) => {
       let found = null;
       body.traverse((m) => m.isMesh && m.userData.surface === name && (found ??= m));
@@ -375,8 +375,8 @@ export class CarModel {
   }
 
   setRims(name, color) {
-    const own = name === 'm4';
-    const src = (own ? this.ownRim : this.wheelSet.getObjectByName('rim_' + name)).clone();
+    const own = this.ownRims.find((o) => o.name === 'rim_' + name);
+    const src = (own ?? this.wheelSet.getObjectByName('rim_' + name)).clone();
     if (!own) {
       src.scale.set(1.12, this.rimFit, this.rimFit);
       src.add(this.barrel());
@@ -395,7 +395,7 @@ export class CarModel {
     rim.roughness = l > 0.45 ? 0.2 : 0.32;
   }
 
-  /** The inside of the wheel behind a shared rim; the BMW's own rim has one. */
+  /** The inside of the wheel behind a shared rim; a car's own rim has one. */
   barrel() {
     if (!this.well) {
       const g = new THREE.LatheGeometry([[0.237, 0.09], [0.224, 0.075], [0.219, -0.085], [0.236, -0.1]].map(([r, x]) => new THREE.Vector2(r, x)), 48);

@@ -5,7 +5,7 @@ import { Session, measure } from '../src/game/Session.js';
 import { Progress } from '../src/game/Progress.js';
 import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
-import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, TINTS, firstLook, power } from '../src/vehicle/specs.js';
+import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, TINTS, firstLook, power, rimsOf } from '../src/vehicle/specs.js';
 import { STEPS, UPGRADES } from '../src/vehicle/tuning.js';
 import { roubles, tripPay } from '../src/game/money.js';
 import { bodyPoints, loadModel } from './models.mjs';
@@ -62,9 +62,10 @@ check('passing a cone 10 cm away is not', drive([], [[SEDAN.outline[4][1] + 0.27
 
 // the cars: what the physics believes has to be what the player sees
 const wheels = await loadModel('wheels');
-const own = await loadModel('bmw'); // brings its own
-check('every rim design is in the model', RIMS.every((r) => (r.id === 'm4' ? own : wheels).getObjectByName('rim_' + r.id)));
+const own = Object.fromEntries(await Promise.all(CARS.map(async (c) => [c.id, await loadModel(c.id)]))); // each brings its own
+check('every rim design is in the model', RIMS.every((r) => (own[r.only] ?? wheels).getObjectByName('rim_' + r.id)));
 for (const c of CARS) {
+  check(`${c.id}: offers its own rims and those that fit everybody`, rimsOf(c.id).length === RIMS.length - CARS.length + 1 && rimsOf(c.id).some((r) => r.only === c.id));
   const ud = (await loadModel(c.id)).getObjectByName('body').userData;
   check(`${c.id}: wheels and length match the model`, [[ud.wheelbase, c.wheelbase], [ud.track_half, c.trackHalf], [ud.wheel_radius, c.wheelRadius], [ud.length, c.length], [ud.length / 2 - ud.front_axle, c.wheelbase / 2 + c.axles]].every(([a, b]) => Math.abs(a - b) < 0.006));
   // how far the visible body sticks out of the outline, measured square to its edges

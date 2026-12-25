@@ -49,6 +49,7 @@ const saloon = ['factory', 'low', 'floor'];
 // rear: rear window, height of its top, of its foot at x = 0 and 0.55, and its length along z
 export const FITTING = {
   bmw: { brand: 'BMW', number: '82', side: [0.42, 0.78, 0.36], stances: saloon, seat: { z: -2.18, y: [1.028, 1.024, 1.016, 1.011, 0.999] }, front: [1.236, 1.225, 0.994, 0.47], rear: [1.271, 1.093, 1.09, 0.555] },
+  mercedes: { brand: 'Mercedes', number: '12', side: [0.42, 0.78, 0.36], stances: saloon, seat: { z: -2.2, y: [1.042, 1.037, 1.028, 1.021, 1.012] }, front: [1.273, 1.265, 0.998, 0.46], rear: [1.352, 1.08, 1.071, 0.64] },
 };
 export const stancesOf = (id) => STANCES.filter((s) => FITTING[id].stances.includes(s.id));
 

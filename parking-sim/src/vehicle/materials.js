@@ -2,7 +2,8 @@
 // Blender exports every surface with a material name; the names below are that contract.
 import * as THREE from 'three';
 import { mulberry32, makeCanvas, normalFromHeight } from '../world/textures.js';
-import PICTURES from './bmwPictures.js';
+import BMW_PICTURES from './bmwPictures.js';
+import MERCEDES_PICTURES from './mercedesPictures.js';
 import { cabinOf } from './cabins.js';
 
 function canvasTexture(c, { srgb = true, repeat = false, anisotropy = 4 } = {}) {
@@ -316,10 +317,11 @@ export function boxUV(geo, metres) {
   });
 }
 
-const picture = (name, repeat = false) =>
+const PICTURES = { ...BMW_PICTURES, ...MERCEDES_PICTURES };
+const picture = (name, repeat = false, srgb = true) =>
   once('picture-' + name, () => {
     const t = new THREE.TextureLoader().load(PICTURES[name]);
-    t.colorSpace = THREE.SRGBColorSpace;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.flipY = false;
     t.anisotropy = 8;
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -400,8 +402,14 @@ export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' })
     rim_dark: std({ color: 0x1d1f22, roughness: 0.35, metalness: 0.75 }),
     brake_disc: std({ color: 0x8b8d90, roughness: 0.38, metalness: 1 }),
     caliper: std({ color: 0xb3241b, roughness: 0.4, metalness: 0.2 }),
-    // what only the BMW has
     plain: plainMaterial(),
+    ...(OWN[id] ?? OWN.bmw)({ std, phys, high, C, soft }),
+  };
+}
+
+/** What only one of the cars has; no other loads its pictures. */
+const OWN = {
+  bmw: ({ std, phys, high, C, soft }) => ({
     m_carbon: (high ? phys : std)({ color: 0xffffff, map: picture('carbon', true), roughness: 0.38, metalness: 0.5, ...(high ? { clearcoat: 1, clearcoatRoughness: 0.04 } : {}) }),
     m_badge: std({ color: 0xffffff, map: picture('badge'), roughness: 0.25, metalness: 0.2 }),
     m_leather: std({ color: C.seat, roughness: 0.56, ...soft }),
@@ -410,8 +418,19 @@ export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' })
     m_buttons: std({ color: 0xffffff, map: picture('buttons'), emissive: 0xffffff, emissiveMap: picture('buttons'), emissiveIntensity: 0.25, roughness: 0.3 }),
     m_laser: phys({ color: 0x16243a, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.55, clearcoat: 1 }),
     m_disc: std({ color: 0xffffff, map: picture('disc'), roughness: 0.32, metalness: 0.75 }),
-  };
-}
+  }),
+  mercedes: ({ std, phys, high }) => {
+    const hide = { map: picture('hide', true), ...(high ? { normalMap: picture('hideNormal', true, false), normalScale: new THREE.Vector2(0.8, -0.8) } : {}) };
+    return {
+      grille: std({ color: 0x4a4d50, roughness: 0.45, metalness: 0.3, map: once('honeycomb', honeycombTexture) }),
+      m_hide: std({ color: 0xffffff, roughness: 0.55, envMapIntensity: 0.75, ...hide }),
+      m_wood: (high ? phys : std)({ color: 0xffffff, map: picture('wood'), roughness: high ? 0.35 : 0.15, ...(high ? { clearcoat: 1, clearcoatRoughness: 0.05 } : {}) }),
+      m_engine: std({ color: 0xffffff, map: picture('engine'), roughness: 0.6, metalness: 0.2 }),
+      m_badge: std({ color: 0xffffff, map: picture('star'), roughness: 0.25, metalness: 0.5 }),
+      m_buttons: std({ color: 0xffffff, map: picture('buttons', true), emissive: 0xffffff, emissiveMap: picture('buttons', true), emissiveIntensity: 0.12, roughness: 0.4 }),
+    };
+  },
+};
 
 /** Prepares one exported mesh for its material: uvs and shadow flags. */
 const CASTERS = new Set(['paint', 'glass', 'frit', 'underbody', 'wheelwell', 'tire', 'm_carbon']); // the big surfaces are enough for a full shadow
@@ -429,7 +448,8 @@ export function dress(mesh, name, materials, extras = {}) {
       z > 0 ? [(x + 0.26) / 0.52, (y - f[0]) / (f[1] - f[0])] : [(0.26 - x) / 0.52, (y - r[0]) / (r[1] - r[0])],
     );
   } else if (name === 'grille') {
-    projectUV(geo, (x, y) => [x * 7.5, y * 7.5]);
+    const k = extras.mesh ?? 7.5;
+    projectUV(geo, (x, y) => [x * k, y * k]);
   } else if (['gauges', 'screen', 'climate'].includes(name)) {
     const [x0, x1, y0, y1] = extras[name];
     projectUV(geo, (x, y) => [(x1 - x) / (x1 - x0), (y - y0) / (y1 - y0)]);

@@ -9,13 +9,13 @@ const MODEL = { hatch: 0, suv: 1, sedan: 2 }; // see TYPES in ParkedCars
 const PAINT = [0x6d3a96, 0x2f6fb5, 0xe9e6dc, 0x2c7a4b, 0x2b2d31];
 const HOLD = { throttle: 0, brake: 0, steer: 0, handbrake: true, autoReverse: false };
 
-/** The same car with an engine, brakes and tyres that make it as quick as the player's. */
-export function match(spec, me) {
+/** The same car with an engine, brakes and tyres that make it as quick as the player's. @param pull share of the engine's force */
+export function match(spec, me, pull = 1) {
   const k = (spec.mass * spec.wheelRadius) / (me.mass * me.wheelRadius);
   return {
     ...spec,
     drive: me.drive,
-    engine: { ...me.engine, torque: me.engine.torque.map(([rpm, t]) => [rpm, t * k]), braking: me.engine.braking * k },
+    engine: { ...me.engine, torque: me.engine.torque.map(([rpm, t]) => [rpm, t * k * pull]), braking: me.engine.braking * k },
     gearbox: me.gearbox,
     drag: (me.drag * spec.mass) / me.mass,
     brakes: { ...spec.brakes, max: (me.brakes.max * spec.mass) / me.mass },
@@ -40,8 +40,9 @@ export class Rivals {
     this.chase = event.chase;
     this.cars = (event.rivals || []).map(([id, pace, work], i) => {
       const own = tune(carById(id), { ...stock(), ...work });
-      const spec = event.match && me ? match(own, me) : own;
-      const tyres = event.match && me ? Math.min(1.15, me.grip.front) : 1;
+      const spec = event.match && me ? match(own, me, event.pull) : own;
+      // a soft car cannot use all of its tyres in a bend: then neither does the rival
+      const tyres = event.match && me ? Math.min(1.15, me.grip.front, me.steer.lateralLimit / 10.35) : 1;
       const spot = layout.grid[i];
       const sim = new VehiclePhysics(this.physics, spec, spot);
       for (const c of sim.colliders) this.physics.kinds.set(c.handle, 'rival');

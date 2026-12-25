@@ -145,6 +145,90 @@ function arrow(g, x, y, side) {
   g.fill();
 }
 
+/** Three round faces next to each other: petrol and water, speed with a display in it, revs. */
+class TrioCluster {
+  constructor({ revs = 7, speed = 260, red = 6.3 }) {
+    Object.assign(this, { revs, speed });
+    this.s = { ...STYLES.digital, face: ['#0b0c0e', '#050607'], ring: '#c9ced3', needle: '#ff6a2a' };
+    [this.c, this.face] = [canvas(640, 233), canvas(640, 233)];
+    this.g = this.c.getContext('2d');
+    const f = this.face.getContext('2d');
+    f.fillStyle = '#050607';
+    f.fillRect(0, 0, 640, 233);
+    dial(f, this.s, ...TRIO.speed, speed, 20, '', Infinity);
+    dial(f, this.s, ...TRIO.revs, revs, 1, '×1000', red);
+    dial(f, this.s, ...TRIO.fuel, 0, 1, '', Infinity);
+    f.fillStyle = '#0a0b0d';
+    f.fillRect(TRIO.fuel[0] - 74, TRIO.fuel[1] - 74, 148, 148);
+    const [x, y] = TRIO.fuel;
+    for (let i = 0; i <= 4; i++) {
+      for (const side of [-1, 1]) {
+        const a = Math.PI / 2 + side * (0.55 + i * 0.5);
+        const at = (r) => [x - Math.cos(a) * r, y + Math.sin(a) * r];
+        f.strokeStyle = (side < 0 && i === 0) || (side > 0 && i === 4) ? '#ff4438' : this.s.mark;
+        f.lineWidth = i % 2 ? 2 : 4;
+        f.beginPath();
+        f.moveTo(...at(76));
+        f.lineTo(...at(i % 2 ? 68 : 62));
+        f.stroke();
+        if (i % 2 === 0) text(f, (side < 0 ? ['0', '½', '1'] : ['40', '80', '120'])[i / 2], ...at(47), '700 17px', this.s.digits);
+      }
+    }
+    pump(f, x - 18, y + 34, this.s.label);
+    text(f, '°C', x + 18, y + 34, '700 17px', this.s.label);
+    this.texture = texture(this.c);
+    this.shown = '';
+    this.update({ kmh: 0, rpm: 0, gear: 'D1', fuel: 1, lit: false });
+  }
+
+  update({ kmh, rpm, gear, fuel, lit, left = false, right = false }) {
+    const key = `${kmh.toFixed(0)}|${(rpm / 40).toFixed(0)}|${gear}|${(fuel * 50).toFixed(0)}|${lit}|${left}|${right}`;
+    if (key === this.shown) return;
+    this.shown = key;
+    const { g, s } = this;
+    g.drawImage(this.face, 0, 0);
+    needle(g, s, ...TRIO.speed, kmh / this.speed);
+    needle(g, s, ...TRIO.revs, rpm / 1000 / this.revs);
+    const [x, y] = TRIO.fuel;
+    for (const [side, share] of [[-1, fuel], [1, 0.5]]) {
+      const a = Math.PI / 2 + side * (0.55 + 2 * Math.min(1, Math.max(0, share)));
+      g.strokeStyle = s.needle;
+      g.lineWidth = 4;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(x + side * -4, y);
+      g.lineTo(x - Math.cos(a) * 64, y + Math.sin(a) * 64);
+      g.stroke();
+    }
+    g.fillStyle = '#20262d';
+    g.beginPath();
+    g.arc(x, y, 11, 0, 7);
+    g.fill();
+    // the display covers the foot of the big needle, as in the car
+    const [cx, cy] = TRIO.speed;
+    const bg = g.createLinearGradient(0, cy - 50, 0, cy + 50);
+    bg.addColorStop(0, '#1b2026');
+    bg.addColorStop(1, '#07090c');
+    g.fillStyle = bg;
+    g.beginPath();
+    g.arc(cx, cy, 54, 0, 7);
+    g.fill();
+    g.strokeStyle = '#6d747b';
+    g.lineWidth = 2;
+    g.stroke();
+    text(g, String(Math.round(kmh)), cx, cy - 12, '700 42px', '#f2f4f7');
+    text(g, 'км/ч', cx, cy + 14, '600 14px', s.label);
+    text(g, gear, cx, cy + 34, '700 22px', '#ffc928');
+    if (fuel < 0.15) pump(g, TRIO.fuel[0], TRIO.fuel[1] + 58, '#ff9a2a');
+    if (lit) beam(g, TRIO.revs[0] + 6, TRIO.revs[1] + 34, '#4fd08a');
+    if (left) arrow(g, cx - 30, cy + 82, 1);
+    if (right) arrow(g, cx + 30, cy + 82, -1);
+    this.texture.needsUpdate = true;
+  }
+}
+// middle and radius of each face; the holes in the dashboard of the model are there
+const TRIO = { fuel: [83, 149, 82], speed: [316, 116, 113], revs: [556, 149, 82] };
+
 class GaugeCluster {
   constructor({ dials, accent, revs = 7, speed = 240, red = 6.45 }) {
     Object.assign(this, { revs, speed });
@@ -352,7 +436,7 @@ export class Instruments {
   /** @param style from cabinOf() in cabins.js */
   constructor(style) {
     const old = style.dials === 'classic';
-    this.cluster = new GaugeCluster(style);
+    this.cluster = style.dials === 'trio' ? new TrioCluster(style) : new GaugeCluster(style);
     this.centre = new CentreScreen();
     this.letters = old ? null : new Letters(style.accent);
     this.panel = old ? radio() : climatePanel(style.accent);

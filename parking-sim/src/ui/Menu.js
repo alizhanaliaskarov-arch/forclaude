@@ -2,7 +2,7 @@
 import { CHAPTERS, LEVELS } from '../game/levels.js';
 import { PRECISE } from '../game/Session.js';
 import { TOWING, repairCost, roubles } from '../game/money.js';
-import { CARS, PAINTS, RIMS, RIM_COLORS, SEDAN, TINTS, carById, power, turningCircle } from '../vehicle/specs.js';
+import { CARS, PAINTS, RIM_COLORS, SEDAN, TINTS, carById, power, rimsOf, turningCircle } from '../vehicle/specs.js';
 import { DELIVERY, CAN, PETROL, WASH, clean } from '../game/upkeep.js';
 import { eventCard, eventResult, stageResult, eventsScreen } from './races.js';
 import { TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
@@ -50,6 +50,7 @@ function rimSvg(id) {
   const straight = 'M0-3V-16';
   const arms = {
     m4: () => ring(5, 'M-1.400-3L-2.700-10L-6-14.800M-2.700-10L-.800-15.800M1.400-3L2.700-10L6-14.800M2.700-10L.800-15.800', 1.3),
+    e: () => ring(5, 'M-1.800-3L-3.600-15.600M1.800-3L3.600-15.600', 2.3) + ring(5, 'M0-4V-9', 1, 36),
     twin: () => ring(5, straight, 1.9, -8) + ring(5, straight, 1.9, 8),
     star: () => ring(5, straight, 4.6),
     eight: () => ring(8, straight, 2.6),
@@ -250,7 +251,7 @@ export class Menu {
     const rim = (r) => `<button type="button" class="rimpick" data-act="rim:${r.id}" aria-pressed="${look.rim === r.id}" ${label(r)}>${rimSvg(r.id)}</button>`;
     const tint = (t) => `<button type="button" class="tint" data-act="tint:${t.id}" aria-pressed="${look.tint === t.id}" ${label(t)}>${t.name}</button>`;
     return `<p class="free">Цвета, диски и тонировка бесплатные</p><h3>Цвет кузова</h3><div class="dots">${PAINTS.map((c) => dot('paint', c)).join('')}</div>
-      <h3>Диски</h3><div class="rims${look.rimColor === 'black' ? ' dark' : ''}" style="color:${metal}">${RIMS.map(rim).join('')}</div>
+      <h3>Диски</h3><div class="rims${look.rimColor === 'black' ? ' dark' : ''}" style="color:${metal}">${rimsOf(id).map(rim).join('')}</div>
       <div class="dots">${RIM_COLORS.map((c) => dot('rimColor', c)).join('')}</div>
       <h3>Стёкла</h3><div class="tints">${TINTS.map(tint).join('')}</div>`;
   }
