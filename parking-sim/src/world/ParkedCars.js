@@ -8,7 +8,7 @@ import { contactShadowTexture, drawPlate } from '../vehicle/materials.js';
 import { mirrorsSurroundings } from './Surroundings.js';
 import { mulberry32 } from './random.js';
 
-export const TYPES = ['hatch', 'suv', 'sedan2'];
+export const TYPES = ['bmw', 'landcruiser', 'mercedes']; // made by tools/traffic/make.mjs from the player's models
 
 // colour, roughness, metalness, share of the paint colour
 export const LOOK = {
@@ -26,6 +26,7 @@ export const LOOK = {
   taillight: [0x860b0e, 0.12, 0.1, 0],
   reverse_light: [0xb9bec3, 0.15, 0.1, 0],
   mirror: [0xc4cbd2, 0.04, 1, 0],
+  amber: [0xc8661a, 0.2, 0.1, 0],
   tire: [0x171717, 0.93, 0, 0],
   rim: [0xaeb3b8, 0.3, 1, 0],
 };

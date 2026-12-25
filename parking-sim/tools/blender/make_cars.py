@@ -7,12 +7,11 @@ or only some of the files:  npm run model -- wheels
 Everything comes from numbers (car_specs.py), so the models can be rebuilt or tweaked without
 any binary source files. The brand is invented.
 
-wheels and parked are what the game uses. The former cars of the player (sedan, hatch, suv and so on, see
+wheels is what the game uses (parked.glb comes from tools/traffic/make.mjs). The former cars of the player (see
 car_specs.py) are not in the game any more; they are built only when asked for by name:
     body            all fixed parts, several materials; custom properties hold its measures
     steering_wheel  turns around its column (custom property "axis")
 wheels: "tyre", "caliper" and one "rim_NAME" for every design, shared by all cars.
-parked: cars that stand in the car park (NAME, NAME_far, NAME_low).
 Material names (see carlib.py) are the contract with the game, which swaps in its own materials.
 """
 import bpy
@@ -20,7 +19,6 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import parked_cars  # noqa: E402
 import player_car  # noqa: E402
 import wheels  # noqa: E402
 from car_specs import PLAYERS  # noqa: E402
@@ -41,8 +39,7 @@ def export(name):
 
 BUILD = {name: (lambda spec=spec: player_car.build(spec)) for name, spec in PLAYERS.items()}
 BUILD["wheels"] = wheels.build
-BUILD["parked"] = parked_cars.build
-for name in WANTED or ["wheels", "parked"]:
+for name in WANTED or ["wheels"]:
     reset_scene()
     BUILD[name]()
     export(name)

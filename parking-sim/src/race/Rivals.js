@@ -1,11 +1,12 @@
 // The other cars in a race: the same physics as the player's car, driven by a Pilot along the line.
 import { VehiclePhysics } from '../vehicle/VehiclePhysics.js';
-import { carById } from '../vehicle/specs.js';
+import { HATCH, SEDAN, SUV, carById } from '../vehicle/specs.js';
+import { TYPES } from '../world/ParkedCars.js';
 import { stock, tune } from '../vehicle/tuning.js';
 import { LANES } from './events.js';
 import { Pilot } from './Pilot.js';
 
-const MODEL = { hatch: 0, suv: 1, sedan: 2 }; // see TYPES in ParkedCars
+const FORM = { bmw: HATCH, landcruiser: SUV, mercedes: SEDAN }; // the cars of the rivals have milder engines and brakes than the player's
 const PAINT = [0x6d3a96, 0x2f6fb5, 0xe9e6dc, 0x2c7a4b, 0x2b2d31];
 const HOLD = { throttle: 0, brake: 0, steer: 0, handbrake: true, autoReverse: false };
 
@@ -39,7 +40,7 @@ export class Rivals {
     this.laps = layout.laps;
     this.chase = event.chase;
     this.cars = (event.rivals || []).map(([id, pace, work], i) => {
-      const own = tune(carById(id), { ...stock(), ...work });
+      const own = tune(match(carById(id), FORM[id]), { ...stock(), ...work });
       const spec = event.match && me ? match(own, me, event.pull) : own;
       // a soft car cannot use all of its tyres in a bend: then neither does the rival
       const tyres = event.match && me ? Math.min(1.15, me.grip.front, me.steer.lateralLimit / 10.35) : 1;
@@ -49,7 +50,7 @@ export class Rivals {
       sim.grip = grip;
       const s = this.line.locate(spot.x, spot.z, this.line.from - 10, 25).s;
       const car = {
-        id: i, type: MODEL[id], sim, body: sim.body, spec, pilot: new Pilot(this.line, spec, { pace, s, top: event.side ? 70 : 36, wet: grip * tyres, base: event.side ? LANES : 0, gas: event.gas }),
+        id: i, type: TYPES.indexOf(id), sim, body: sim.body, spec, pilot: new Pilot(this.line, spec, { pace, s, top: event.side ? 70 : 36, wet: grip * tyres, base: event.side ? LANES : 0, gas: event.gas }),
         length: spec.length, halfWidth: Math.max(...spec.outline.map(([, w]) => w)), paint: PAINT[i], path: {}, left: 0, right: 0, stuck: 0, done: null, v: 0, state: 'race',
       };
       this.show(car);

@@ -28,3 +28,6 @@ by Jean-llace cars™ (https://sketchfab.com/JeanWallace10), licensed under CC-B
 Changes: scaled, fewer triangles, materials merged and replaced, live instruments, screen, wipers, number plates and engine bay added,
 some parts left out. See `tools/landcruiser/convert.mjs`. Toyota and Land Cruiser are trademarks of their owner; this is a hobby
 project without any connection to the company.
+
+The parked cars, the traffic and the rivals in the races are lighter versions of these three models, made by `tools/traffic/make.mjs`.
+The same licences and credits apply to them.

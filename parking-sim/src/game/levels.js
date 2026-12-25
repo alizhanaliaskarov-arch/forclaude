@@ -9,7 +9,7 @@ const EAST = Math.PI / 2;
 const WEST = -Math.PI / 2;
 const NORTH = Math.PI;
 const SOUTH = 0;
-export const LENGTH = [4.15, 4.6, 4.7]; // hatch, suv, saloon; the tests compare them with the models
+export const LENGTH = [4.794, 4.99, 4.879]; // see TYPES in ParkedCars; the tests compare them with the models
 
 const cell = (id) => PLAN.cells.find((c) => c.id === id);
 const at = (id) => cell(id).x;

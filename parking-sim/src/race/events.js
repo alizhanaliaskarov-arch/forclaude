@@ -89,17 +89,17 @@ export const EVENTS = [
   {
     id: 'straight', kind: 'race', title: 'Четверть мили', where: 'Северная улица', prize: 4000, route: STRAIGHT, laps: 1, side: true, match: true, gaps: [0.6, 2],
     tip: 'Прямая, 402 метра, один соперник рядом. Газ в пол по сигналу и держите свою половину дороги.',
-    gas: 0.92, rivals: [['sedan', 1]],
+    gas: 0.92, rivals: [['mercedes', 1]],
   },
   {
     id: 'duel', kind: 'race', title: 'Дуэль', where: 'Квартал у Новой улицы', prize: 6000, route: WESTERN, laps: 2, match: true, gaps: [2, 6],
     tip: 'Два круга один на один. Обгоняйте на прямых, в поворотах места на двоих нет.',
-    gas: 1, pull: 0.88, chase: true, rivals: [['hatch', 0.97]], // a little less power: otherwise nobody gets past on the short straights
+    gas: 1, pull: 0.88, chase: true, rivals: [['bmw', 0.97]], // a little less power: otherwise nobody gets past on the short straights
   },
   {
     id: 'knockout', kind: 'knockout', title: 'На вылет', where: 'Круг у парка', prize: 8000, route: PARK, laps: 5, match: true, lead: true,
     tip: 'Вы стартуете первым. Первый круг спокойный. Потом последний на каждом круге выбывает, и так, пока не останется один.',
-    rivals: [['sedan', 0.95], ['hatch', 0.91], ['suv', 0.88], ['hatch', 0.84]],
+    rivals: [['mercedes', 0.95], ['bmw', 0.91], ['landcruiser', 0.88], ['bmw', 0.84]],
   },
   {
     id: 'clock', kind: 'clock', title: 'Успеть до нуля', where: 'Кольцо у супермаркета', prize: 7000, route: NORTHERN, medals: [28, 20, 10], clock: { start: 12, first: 5.5, less: 0.12, least: 1 },
@@ -108,7 +108,7 @@ export const EVENTS = [
   {
     id: 'park', kind: 'race', title: 'Круг у парка', where: 'Центральная, Садовая, Южная и Короткая улицы', prize: 5000, route: PARK, laps: 2,
     tip: 'Два коротких круга и четыре правых поворота. Соперники едут аккуратно.',
-    rivals: [['hatch', 0.7, {}], ['suv', 0.74, {}], ['sedan', 0.77, {}]],
+    rivals: [['bmw', 0.7, {}], ['landcruiser', 0.74, {}], ['mercedes', 0.77, {}]],
   },
   {
     id: 'rush', kind: 'rush', title: 'Час пик', where: 'Через весь город', prize: 6000, medals: [135, 165, 210], route: RUSH,
@@ -117,35 +117,35 @@ export const EVENTS = [
   {
     id: 'quarters', kind: 'race', title: 'Два квартала', where: 'Парк и торговая улица', prize: 7000, route: EIGHT, laps: 2,
     tip: 'Длинные прямые и четыре левых поворота. Здесь важны разгон и тормоза.',
-    rivals: [['suv', 0.77, {}], ['hatch', 0.8, {}], ['sedan', 0.82, {}]],
+    rivals: [['landcruiser', 0.77, {}], ['bmw', 0.8, {}], ['mercedes', 0.82, {}]],
   },
   {
     id: 'storm', kind: 'race', title: 'Ливень', where: 'Западная и Парковая улицы', prize: 8000, route: SUBURB, laps: 2, sky: { time: 'sunset', weather: 'rain' },
     tip: 'Мокрый асфальт и сумерки. Тормозите раньше, чем привыкли, соперники тоже осторожничают.',
-    rivals: [['hatch', 0.88, { engine: 1, chassis: 1 }], ['sedan', 0.92, { engine: 1, chassis: 1 }], ['suv', 0.95, { engine: 1, chassis: 1 }]],
+    rivals: [['bmw', 0.88, { engine: 1, chassis: 1 }], ['mercedes', 0.92, { engine: 1, chassis: 1 }], ['landcruiser', 0.95, { engine: 1, chassis: 1 }]],
   },
   {
     id: 'across', kind: 'race', title: 'Через весь город', where: 'От Западной улицы до Восточной', prize: 9000, route: ACROSS, laps: 1,
     tip: 'Полтора километра без кругов: восемь поворотов в обе стороны.',
-    rivals: [['hatch', 0.83, { engine: 2, chassis: 1 }], ['suv', 0.86, { engine: 2, chassis: 1 }], ['sedan', 0.88, { engine: 1 }]],
+    rivals: [['bmw', 0.83, { engine: 2, chassis: 1 }], ['landcruiser', 0.86, { engine: 2, chassis: 1 }], ['mercedes', 0.88, { engine: 1 }]],
   },
   {
     id: 'ring', kind: 'race', title: 'Большое кольцо', where: 'Вокруг города', prize: 12000, route: RING, laps: 1,
     tip: 'Почти два с половиной километра по внешнему кольцу. Соперники на доработанных машинах, стандартной будет тяжело.',
-    rivals: [['suv', 0.9, { engine: 3, chassis: 2 }], ['hatch', 0.93, { engine: 3, chassis: 2 }], ['sedan', 0.95, { engine: 3, chassis: 2, brakes: 2 }]],
+    rivals: [['landcruiser', 0.9, { engine: 3, chassis: 2 }], ['bmw', 0.93, { engine: 3, chassis: 2 }], ['mercedes', 0.95, { engine: 3, chassis: 2, brakes: 2 }]],
   },
   {
     id: 'night', kind: 'race', title: 'Ночной заезд', where: 'От Западной улицы до Северной', prize: 15000, route: NIGHT, laps: 1, sky: { time: 'night', weather: 'clear' },
     tip: 'Два километра ночью, девять поворотов и пять соперников. Вы стартуете последним.',
-    rivals: [['hatch', 0.84, { engine: 1, chassis: 1 }], ['suv', 0.88, { engine: 2, chassis: 1 }], ['sedan', 0.9, { engine: 2, chassis: 2 }], ['hatch', 0.93, { engine: 3, chassis: 2 }], ['sedan', 0.96, { engine: 3, chassis: 3, brakes: 2 }]],
+    rivals: [['bmw', 0.84, { engine: 1, chassis: 1 }], ['landcruiser', 0.88, { engine: 2, chassis: 1 }], ['mercedes', 0.9, { engine: 2, chassis: 2 }], ['bmw', 0.93, { engine: 3, chassis: 2 }], ['mercedes', 0.96, { engine: 3, chassis: 3, brakes: 2 }]],
   },
   {
     id: 'cup', kind: 'cup', title: 'Кубок города', where: 'Три гонки подряд', prize: 20000,
     tip: 'За места дают 5, 3, 2 и 1 очко. У кого после трёх этапов больше, тот забирает кубок.',
     stages: [
-      { title: 'Восточный квартал', where: 'Новая, Восточная, Магазинная и Садовая улицы', route: EASTERN, laps: 2, sky: { time: 'day', weather: 'clear' }, tip: 'Два круга и четыре правых поворота.', rivals: [['suv', 0.8, {}], ['hatch', 0.88, { engine: 1 }], ['sedan', 0.84, { engine: 1 }]] },
-      { title: 'Два квартала наоборот', where: 'Парк и торговая улица', route: BACK, laps: 2, sky: { time: 'sunset', weather: 'clear' }, tip: 'Знакомая трасса, но повороты теперь правые, а солнце садится.', rivals: [['suv', 0.74, {}], ['hatch', 0.77, {}], ['sedan', 0.82, {}]] },
-      { title: 'Зигзаг', where: 'От Восточной улицы до Западной', route: ZIGZAG, laps: 1, sky: { time: 'night', weather: 'clear' }, tip: 'Финал ночью: полтора километра и десять поворотов в обе стороны.', rivals: [['suv', 0.86, { engine: 1, chassis: 1 }], ['hatch', 0.83, { engine: 1, chassis: 1 }], ['sedan', 0.86, { engine: 1, chassis: 1 }]] },
+      { title: 'Восточный квартал', where: 'Новая, Восточная, Магазинная и Садовая улицы', route: EASTERN, laps: 2, sky: { time: 'day', weather: 'clear' }, tip: 'Два круга и четыре правых поворота.', rivals: [['landcruiser', 0.8, {}], ['bmw', 0.88, { engine: 1 }], ['mercedes', 0.84, { engine: 1 }]] },
+      { title: 'Два квартала наоборот', where: 'Парк и торговая улица', route: BACK, laps: 2, sky: { time: 'sunset', weather: 'clear' }, tip: 'Знакомая трасса, но повороты теперь правые, а солнце садится.', rivals: [['landcruiser', 0.74, {}], ['bmw', 0.77, {}], ['mercedes', 0.82, {}]] },
+      { title: 'Зигзаг', where: 'От Восточной улицы до Западной', route: ZIGZAG, laps: 1, sky: { time: 'night', weather: 'clear' }, tip: 'Финал ночью: полтора километра и десять поворотов в обе стороны.', rivals: [['landcruiser', 0.86, { engine: 1, chassis: 1 }], ['bmw', 0.83, { engine: 1, chassis: 1 }], ['mercedes', 0.86, { engine: 1, chassis: 1 }]] },
     ],
   },
 ];

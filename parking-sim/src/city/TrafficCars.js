@@ -181,7 +181,7 @@ export class TrafficCars {
         return {
           levels: [instanced(g, fine, n), instanced(g.clone(), coarse, n), instanced(g.clone(), coarse, n)],
           wheel: instanced(busWheel(), coarse, n * 4),
-          caster: this.caster(g.clone(), n), capacity: n, ...BUS, always: true, lamp: [1.0, 0.98, 1.4],
+          caster: this.caster(g.clone(), n), capacity: n, ...BUS, always: true, lamp: [1.0, 0.98, 1.4, BUS.length / 2, -BUS.length / 2, 1.0],
         };
       }
       const near = gltf.getObjectByName(name);
@@ -193,7 +193,7 @@ export class TrafficCars {
         wheel: instanced(w.geometry, coarse, capacity * 4),
         caster: this.caster(low.clone(), capacity),
         capacity, length: e.length, halfWidth: e.half_width, radius: w.radius, track: w.track, axles: w.axles,
-        lamp: [e.half_width - 0.2, 0.66, 0.84], // indicators: sideways, height in front and at the back
+        lamp: e.lamp, // sideways, height in front and at the back, then how far ahead, behind and sideways at the back
       };
     });
     const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -322,7 +322,7 @@ export class TrafficCars {
         for (const side of [1, -1]) {
           for (const [mesh, end, size] of [[this.white, 1, s * 1.15], [this.red, -1, s * (c.braking ? 0.95 : 0.6)]]) {
             q.setFromEuler(e.set(0, (end > 0 ? 0 : Math.PI) + side * end * 0.25, 0));
-            local.compose(p.set(side * set.lamp[0], set.lamp[end > 0 ? 1 : 2], end * (set.length / 2 + 0.06)), q, new THREE.Vector3(size, size, size)).premultiply(m);
+            local.compose(p.set(side * set.lamp[end > 0 ? 0 : 5], set.lamp[end > 0 ? 1 : 2], set.lamp[end > 0 ? 3 : 4] + end * 0.12), q, new THREE.Vector3(size, size, size)).premultiply(m);
             mesh.setMatrixAt(lamps + (side > 0 ? 0 : 1), local);
           }
         }
@@ -338,7 +338,7 @@ export class TrafficCars {
           for (const end of [1, -1]) {
             const s = 0.34 + Math.min(0.5, d * 0.006);
             q.setFromEuler(e.set(0, (end > 0 ? 0 : Math.PI) + side * end * 0.5, 0));
-            local.compose(p.set(side * (set.lamp[0] + 0.05), set.lamp[end > 0 ? 1 : 2], end * (set.length / 2 - (c.bus ? -0.06 : 0.12))), q, new THREE.Vector3(s, s, s)).premultiply(m);
+            local.compose(p.set(side * (set.lamp[end > 0 ? 0 : 5] + 0.08), set.lamp[end > 0 ? 1 : 2], set.lamp[end > 0 ? 3 : 4] + end * 0.09), q, new THREE.Vector3(s, s, s)).premultiply(m);
             this.blink.setMatrixAt(blinks++, local);
           }
         }
