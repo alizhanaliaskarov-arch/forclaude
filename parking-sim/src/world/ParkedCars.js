@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { share } from './ambience.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { contactShadowTexture, drawPlate } from '../vehicle/materials.js';
+import { mirrorsSurroundings } from './Surroundings.js';
 import { mulberry32 } from './random.js';
 
 export const TYPES = ['hatch', 'suv', 'sedan2'];
@@ -179,6 +180,7 @@ export function makeMaterial(atlas, clearcoat, lamps = false) {
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>${clearcoat ? '\nmaterial.clearcoat = vLook.z;' : ''}`);
   };
   mat.customProgramCacheKey = () => `car-${clearcoat}-${lamps}`;
+  mirrorsSurroundings(mat, clearcoat ? 'coat' : 'thin', 'vLook.z');
   return mat;
 }
 

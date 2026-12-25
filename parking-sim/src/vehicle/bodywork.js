@@ -52,7 +52,11 @@ const LOOKS = {
         normal = normalize(normal + fR * 0.22 * fSee);
       }
     }`,
-    coat: 'material.clearcoat *= (1.0 - wChip) * (1.0 - 0.35 * vWear.w);',
+    // and paint darkens where it turns away from you: that is what gives the body its volume
+    coat: `material.clearcoat *= (1.0 - wChip) * (1.0 - 0.35 * vWear.w);
+      float wTurn = 1.0 - pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 1.5) * 0.5 * (1.0 - wChip);
+      material.diffuseColor *= wTurn;
+      material.specularColor *= wTurn;`,
   },
   // the ball of a projector lamp: glass, dark where you look straight in, a bright ring at the edge
   lens: {

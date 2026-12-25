@@ -7,8 +7,8 @@ const iPadOS = navigator.maxTouchPoints > 1 && /Macintosh/.test(ua);
 export const isMobile = /Android|iPhone|iPad|iPod|Mobi/i.test(ua) || iPadOS || coarse;
 
 const PRESETS = {
-  high: { maxPixelRatio: 2, shadowMapSize: 2048, textureSize: 1024, trees: 300, townTrees: 1, tufts: 1600, grass: { count: 11000, span: 64, map: 2048 }, parkedCars: 96, townCars: 130, traffic: 42, mirror: { scale: 0.5, every: 1 }, drops: 5000, trails: { marks: 4000, puffs: 150, rate: 20 }, beamShadow: 1024 },
-  low: { maxPixelRatio: 1.5, shadowMapSize: 1024, textureSize: 512, trees: 170, townTrees: 0.62, tufts: 500, grass: { count: 4200, span: 44, map: 1024 }, parkedCars: 60, townCars: 70, traffic: 26, mirror: { scale: 0.34, every: 2 }, drops: 2400, trails: { marks: 2200, puffs: 70, rate: 11 }, beamShadow: 0 },
+  high: { maxPixelRatio: 2, shadowMapSize: 4096, textureSize: 1024, trees: 300, townTrees: 1, tufts: 1600, grass: { count: 11000, span: 64, map: 2048 }, parkedCars: 96, townCars: 130, traffic: 42, mirror: { scale: 0.5, every: 1 }, drops: 5000, trails: { marks: 4000, puffs: 150, rate: 20 }, beamShadow: 1024, around: { size: 256, every: 1 } },
+  low: { maxPixelRatio: 1.5, shadowMapSize: 2048, textureSize: 512, trees: 170, townTrees: 0.62, tufts: 500, grass: { count: 4200, span: 44, map: 1024 }, parkedCars: 60, townCars: 70, traffic: 26, mirror: { scale: 0.34, every: 2 }, drops: 2400, trails: { marks: 2200, puffs: 70, rate: 11 }, beamShadow: 0, around: { size: 128, every: 2 } },
 };
 
 export function pickQuality() {

@@ -12,6 +12,7 @@ import { Panels } from './Panels.js';
 import { Dice } from './Dice.js';
 import { spoilersFor } from './Spoilers.js';
 import { Stickers } from './Stickers.js';
+import { mirrorsSurroundings } from '../world/Surroundings.js';
 import { coat, shadowCoat, soilUniforms } from './coat.js';
 import { carMaterials, contactShadowTexture, dress, projectUV } from './materials.js';
 
@@ -54,6 +55,9 @@ export class CarModel {
     const coating = { ...this.panels.uniforms, ...this.soil };
     for (const [name, m] of Object.entries(M)) coat(m, name, coating);
     coat(this.rimMaterials.rim, 'wheel', coating);
+    for (const name of ['paint', 'headlight', 'lens', 'taillight', 'brake_light', 'amber', 'reflector', 'reverse_light']) mirrorsSurroundings(M[name], 'coat');
+    for (const name of ['glass', 'frit', 'chrome', 'lamp_glass', 'tail_glass', 'mirror']) mirrorsSurroundings(M[name], 'outside');
+    mirrorsSurroundings(this.rimMaterials.rim, 'face');
     this.shadowMaterial = shadowCoat(this.panels.uniforms);
     this.dims = {
       length: ud.length,
@@ -221,6 +225,7 @@ export class CarModel {
     this.interior = on;
     this.showLining();
     this.shadow.visible = !on;
+    this.own[0].traverse((m) => m.isMesh && m.userData.surface === 'glass' && (m.castShadow = !on)); // the sun shines into the cabin
     this.mirrors.setActive(on);
   }
 

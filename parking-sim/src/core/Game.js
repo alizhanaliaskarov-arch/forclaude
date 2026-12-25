@@ -27,6 +27,7 @@ import { Obstacles } from '../game/Obstacles.js';
 import { atmosphere, varySky } from '../world/atmosphere.js';
 import { shared } from '../world/ambience.js';
 import { Mirror } from '../world/WetGround.js';
+import { Surroundings } from '../world/Surroundings.js';
 import { Rain } from '../world/Rain.js';
 import { Sound } from '../audio/Sound.js';
 import { CityDrive, CITY_START, SEASIDE_START } from '../city/CityDrive.js';
@@ -177,12 +178,13 @@ export class Game {
     this.rain = new Rain(this.quality);
     this.scene.add(this.rain.group);
     this.mirror = new Mirror(this.quality, [...this.world.paving.meshes, ...this.world.greenery.ground, this.rain.group]);
+    this.surroundings = new Surroundings(this.quality, [this.world.greenery.blades, this.rain.group, this.world.glare.points]);
     this.lot = this.world.lot;
     this.post = new Post(this.quality);
     this.post.effects = this.progress.settings.effects;
 
     this.adaptive = new AdaptiveResolution(r, this.quality.maxPixelRatio);
-    if (!this.quality.fixed) this.adaptive.onStruggle = () => this.post.lighten() || this.trails.lighten() || (this.mirror.enabled = false);
+    if (!this.quality.fixed) this.adaptive.onStruggle = () => this.surroundings.lighten() || this.post.lighten() || this.trails.lighten() || (this.mirror.enabled = false);
     this.clock = new THREE.Clock();
     this.running = false;
     this._focus = new THREE.Vector3();
@@ -343,6 +345,7 @@ export class Game {
     car.visible = visible;
     this.rain.group.visible = rain;
     for (const x of [this.parked, this.city.cars, this.car.model]) x.setReflections(this.reflections);
+    this.surroundings.setStrength(1);
   }
 
   showLights(model) {
@@ -1108,6 +1111,7 @@ export class Game {
     this.car.model.wipers.drops.visible = this.air.rain > 0 && this.cameraController.view.id === 'cockpit';
     this.world.glare.material.uniforms.pixels.value = this.canvas.height / 2;
     this.mirror.update(this.renderer, this.scene, this.camera);
+    this.surroundings.update(this.renderer, this.scene, this.car, !!this.car.model.interior);
     this.car.model.mirrors.update(this.renderer, this.scene, this.car);
     this.post.render(this.renderer, this.scene, this.camera);
     this.hud.update(dt, this.car, this.input.lever, this.sensors, session);

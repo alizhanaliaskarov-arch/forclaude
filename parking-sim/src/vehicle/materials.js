@@ -332,7 +332,7 @@ export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' })
   const glow = (map, k) => std({ color: 0x000000, roughness: 0.22, emissive: 0xffffff, emissiveMap: map ?? null, emissiveIntensity: k });
   const sidewall = once('sidewall', () => sidewallTexture(high ? 2048 : 1024));
   return {
-    paint: phys({ color: paintColor, metalness: 0.35, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.9 }),
+    paint: phys({ color: paintColor, metalness: 0.4, roughness: 0.46, specularIntensity: 0.25, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.9 }),
     glass: phys({ color: 0x0b1117, metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.8 }),
     frit: std({ color: 0x050506, roughness: 0.08, metalness: 0.1 }),
     trim: std({ color: 0x0b0c0e, roughness: 0.38, metalness: 0.15 }),
@@ -366,8 +366,8 @@ export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' })
     climate: glow(shows.climate, 0.9),
     shifter: glow(shows.shifter, 0.9),
     mirror: std({ color: 0xc4cbd2, roughness: 0.03, metalness: 1 }),
-    tire: std({ color: 0x303030, roughness: 0.86, map: sidewall }),
-    tread: std({ color: 0x141414, roughness: 0.95, normalMap: once('tread', treadNormal), normalScale: new THREE.Vector2(1.4, 1.4) }),
+    tire: std({ color: 0x565759, roughness: 0.78, map: sidewall }),
+    tread: std({ color: 0x232324, roughness: 0.95, normalMap: once('tread', treadNormal), normalScale: new THREE.Vector2(1.4, 1.4) }),
     rim: std({ color: 0xc9cdd2, roughness: 0.2, metalness: 1 }),
     rim_dark: std({ color: 0x1d1f22, roughness: 0.35, metalness: 0.75 }),
     brake_disc: std({ color: 0x8b8d90, roughness: 0.38, metalness: 1 }),
@@ -376,7 +376,7 @@ export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' })
 }
 
 /** Prepares one exported mesh for its material: uvs and shadow flags. */
-const CASTERS = new Set(['paint', 'underbody', 'wheelwell', 'tire']); // the big surfaces are enough for a full shadow
+const CASTERS = new Set(['paint', 'glass', 'frit', 'underbody', 'wheelwell', 'tire']); // the big surfaces are enough for a full shadow
 
 export function dress(mesh, name, materials, extras = {}) {
   const mat = materials[name];
