@@ -210,7 +210,7 @@ export class Menu {
       ${own ? `<div class="tabs">${tab('look', 'Внешний вид')}${tab('style', 'Стайлинг')}${tab('tuning', 'Тюнинг')}</div>${page[this.tab]()}` : `<p class="lead">${car.about}</p>${this.offer(car.price, `buycar:${id}`, 'Купить')}`}
       ${own ? `<p class="lead story">${car.about}</p>` : ''}
       <dl class="facts">${fact('Длина', `${comma(car.length, 2)} м`)}${fact('Разворот', `${comma(turningCircle(car))} м`)}${fact('Мощность', `${power(spec)} л. с.`)}${fact('До 100 км/ч', `${comma(sprint(spec))} с`)}${fact('Масса', `${spec.mass} кг`)}${fact('Привод', DRIVE[car.drive])}</dl>
-      <p class="notice" role="status" hidden></p></div><div class="openall"><span>Нажмите на дверь, капот или багажник</span>${button('panels', this.ajar ? 'Закрыть всё' : 'Открыть всё', 'small')}</div>`);
+      <p class="notice" role="status" hidden></p></div><div class="openall"><span>Нажмите на дверь, капот или багажник</span><div>${button('rev', 'Завести', 'small')}${button('panels', this.ajar ? 'Закрыть всё' : 'Открыть всё', 'small')}</div></div>`);
     this.shownTab = this.tab;
     this.root.querySelector('.panel').scrollTop = scroll;
     if (focus) this.root.querySelector(`[data-act="${focus}"]`)?.focus({ preventScroll: true });

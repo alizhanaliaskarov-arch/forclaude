@@ -13,7 +13,8 @@ stage 17 (better graphics: soft shade, glow, a colour grade, new trees, blades o
 stage 18 (finer car bodies, lamps and paint; free tuning), stage 19 (free styling, rims and tints)
 stage 20 (new cabins with their own materials, a centre screen with the map, a rear camera)
 stage 21 (skid marks, tyre smoke, a horn)
-and stage 22 (a highway and a second city by the sea).
+stage 22 (a highway and a second city by the sea)
+and stage 23 (engines with a sound of their own; cars that mirror the street around them, deeper paint).
 
 ## Run
 
@@ -154,7 +155,8 @@ src/city/                     network (lanes, lights), Traffic (who drives how),
                               CarWash (building and gantry), Hose (from the pump to the car)
 src/race/events.js            the seventeen contests: courses, medals, prizes, rivals. Add one here
 src/race/                     track (racing line), Pilot (drives along it), Rivals, Contest (rules), Course, boards, cones
-src/audio/Sound.js            engine, tyres, sensors, crash; all synthesised
+src/audio/Sound.js            starter, turbine, tyres, wind, sensors, crash, other cars; all synthesised
+src/audio/engines.js          works out loops of every engine, cylinder by cylinder; EngineVoice.js plays and blends them
 src/ui/                       Hud (instruments), Menu (all screens), races (screens of the contests), Radar (parking sensors picture), CityMap,
                               CareSheet (what can be done with a standing car)
 src/physics/PhysicsWorld.js   Rapier world built from the scenery's list of solids; fixed 60 Hz steps
@@ -170,6 +172,7 @@ src/world/World.js            builds everything below from the plan
   SkyEnvironment, Lighting      sky with clouds, reflections, sun and shadows
   atmosphere                    numbers for every hour and weather, no rendering
   ambience, Glare               light of street lamps and windows, shared by all materials
+  Surroundings                  pictures of the street around the car, mirrored by paint, glass and chrome
   WetGround, Rain               wet road with its mirror image, drops and splashes
   geometry, textures, groundMaps  shared helpers
 tools/blender/                make_cars.py: generates public/models/*.glb. car_specs (numbers), player_car (the body), cabin (everything inside), panels (doors, bonnet, boot), wheels, parked_cars, carlib
@@ -184,6 +187,7 @@ tests/race.test.mjs           every contest is driven with several cars; rules, 
 tests/styling.test.mjs        spoilers fit the bodywork, lowered cars drive, the garage keeps the styling
 tests/tuning.test.mjs         each step of tuning is felt, the garage's figures are true, no car tips over
 tests/upkeep.test.mjs         petrol, dirt, the wash, saves, and doors beside a wall
+tests/sound.test.mjs          pitch, loudness and seams of all engine loops
 tests/tyres.test.mjs          which wheels slide when (marks and smoke), burnout, the horn in the traffic
 tests/cabin.test.mjs          the driver's head and the dice under the mirror: right direction, never outside the cabin
 tests/gears.test.mjs          gears by hand on every car: as quick as the automatic, refusals, neutral, engine braking

@@ -145,6 +145,7 @@ export class Game {
       upgrade: (kind) => this.upgrade(kind),
       stock: (kind) => this.upgrade(kind, 0),
       tab: (name) => this.showTab(name),
+      rev: () => this.sound.blip(),
       rimColor: (v) => this.dress('rimColor', v),
       spin: (dx, dy) => this.cameraController.spin(dx, dy),
       go: () => this.go(),
@@ -540,6 +541,7 @@ export class Game {
   }
 
   leave() {
+    this.engineOn = false;
     this.care.reset();
     this.progress.save();
     this.unlockView();
@@ -793,6 +795,8 @@ export class Game {
   /** From a menu into the driver's seat. */
   go() {
     this.menu.hide();
+    if (!this.engineOn) this.sound.ignite();
+    this.engineOn = true;
     if (this.level?.view && this.cameraController.view.id !== this.level.view) {
       this.ownView = this.cameraController.view.id;
       this.cameraController.view = VIEWS.find((v) => v.id === this.level.view);
@@ -1088,7 +1092,8 @@ export class Game {
     this.debris.update(this.paused ? 0 : dt, this.car.bonnet(this._focus), this.mode === 'free' || this.mode === 'race' ? this.car.damage.smoke : 0, this.canvas.height);
     this.blow(!this.paused && this.mode !== 'menu' && this.input.horn);
     this.trails.update(this.paused ? 0 : dt, this.car.model.interior);
-    this.sound.update(this.paused ? null : this.car, this.cameraController.view.id === 'cockpit', this.air.rain);
+    this.sound.update(dt, this.paused ? null : this.car, this.cameraController.view.id === 'cockpit', this.air.rain, this.menu.open === 'garage' ? this.car.spec : null);
+    if (!this.paused) this.listen();
     if (session) this.marker.update(dt, session);
     this.cameraController.alpha = this.alpha ?? 1;
     this.cameraController.update(dt);
@@ -1130,6 +1135,21 @@ export class Game {
       this.firstFrame = true;
       this.hud.ready();
     }
+  }
+
+  /** The engines of the cars around, as they sound from where the camera is. */
+  listen() {
+    const e = this.camera.matrixWorld.elements;
+    const { sim } = this.car;
+    const { yaw } = sim.pose();
+    const rivals = this.rivals.cars.length > 0;
+    const cars = rivals ? this.rivals.cars : this.city.traffic.cars;
+    for (const c of cars) {
+      c.dir = [Math.sin(c.yaw), Math.cos(c.yaw)];
+      if (rivals) [c.rpm, c.load] = [c.sim.drivetrain.rpm, c.sim.load || 0];
+    }
+    const l = Math.hypot(e[0], e[2]) || 1;
+    this.sound.hear(cars, { x: e[12], z: e[14], right: [e[0] / l, e[2] / l], v: [Math.sin(yaw) * sim.speed, Math.cos(yaw) * sim.speed] }, this.cameraController.view.id === 'cockpit', this.quality.name === 'high' ? 4 : 3);
   }
 
   /** Small snapshot for automated checks and debugging in the console. */

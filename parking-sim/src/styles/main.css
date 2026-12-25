@@ -575,6 +575,7 @@ body:not(.race-mode) .race-only { display: none; }
 .touch .doors { right: calc(66px + var(--safe-r)); }
 /* the scene part of the garage */
 .garage .openall { position: absolute; right: calc(20px + var(--safe-r)); bottom: calc(20px + var(--safe-b)); display: grid; justify-items: end; gap: 8px; pointer-events: none; }
+.garage .openall div { display: flex; gap: 8px; }
 .garage .openall .act { pointer-events: auto; background: var(--asphalt); }
 .garage .openall span { padding: 5px 10px; border-radius: 8px; background: rgba(51, 54, 58, 0.82); font-size: 14px; }
 .touch.race-mode .lamp, .touch .race-mode .lamp { right: calc(134px + var(--safe-r)); }

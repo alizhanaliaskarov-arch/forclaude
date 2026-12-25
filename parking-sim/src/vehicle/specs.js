@@ -45,7 +45,6 @@ export const SEDAN = {
     // rpm, N·m
     torque: [[800, 140], [1500, 200], [2500, 240], [4000, 250], [5200, 235], [6000, 205], [6600, 150]],
     braking: 45,
-    voice: 1, // pitch of its sound
     shake: 1, // how much of it is felt in the cabin
   },
   gearbox: { ratios: [3.6, 2.15, 1.45, 1.08, 0.86, 0.7], reverse: 3.4, final: 3.6, efficiency: 0.88, shiftTime: 0.22 },
@@ -93,7 +92,7 @@ export const HATCH = car({
   drive: 'front',
   grip: { front: 1.0, rear: 1.05, handbrakeRear: 0.6 },
   steer: { max: 37 * deg },
-  engine: { redline: 6300, torque: torque(168), braking: 36, voice: 1.12 },
+  engine: { redline: 6300, torque: torque(168), braking: 36 },
   drag: 0.44,
 });
 
@@ -121,7 +120,7 @@ export const SUV = car({
   suspension: { rest: 0.34, travel: 0.2, stiffness: 25 },
   grip: { front: 0.96, rear: 1.0, handbrakeRear: 0.62 },
   steer: { max: 36 * deg, lateralLimit: 9.6 },
-  engine: { redline: 6000, torque: torque(305), braking: 60, voice: 0.86 },
+  engine: { redline: 6000, torque: torque(305), braking: 60 },
   gearbox: { final: 3.9 },
   drag: 0.66,
 });
@@ -149,7 +148,7 @@ export const COUPE = car({
   suspension: { rest: 0.27, travel: 0.12, stiffness: 42, compression: 2.6, relaxation: 3.8 },
   grip: { front: 1.12, rear: 1.18, handbrakeRear: 0.62 },
   steer: { max: 35 * deg, wheelTurns: 1.1, lateralLimit: 11.6 },
-  engine: { redline: 7200, torque: [[800, 220], [1500, 330], [2500, 410], [4000, 430], [5500, 420], [6500, 380], [7300, 280]], braking: 60, voice: 1.0 },
+  engine: { redline: 7200, torque: [[800, 220], [1500, 330], [2500, 410], [4000, 430], [5500, 420], [6500, 380], [7300, 280]], braking: 60 },
   gearbox: { ratios: [3.3, 2.1, 1.5, 1.15, 0.9, 0.72], final: 3.2, shiftTime: 0.12 },
   drag: 0.42,
 });
@@ -178,7 +177,7 @@ export const VAN = car({
   suspension: { stiffness: 27 },
   grip: { front: 0.97, rear: 1.02, handbrakeRear: 0.6 },
   steer: { max: 39 * deg, lateralLimit: 9.6 },
-  engine: { redline: 6000, torque: torque(245), braking: 55, voice: 0.92 },
+  engine: { redline: 6000, torque: torque(245), braking: 55 },
   gearbox: { final: 3.8 },
   drag: 0.68,
 });
@@ -208,7 +207,7 @@ export const U70 = car({
   suspension: { stiffness: 32 },
   grip: { front: 0.96, rear: 1.01, handbrakeRear: 0.58 },
   steer: { max: 36 * deg, lateralLimit: 9.8 },
-  engine: { redline: 6200, torque: torque(134), braking: 32, voice: 1.1, shake: 1.4 },
+  engine: { redline: 6200, torque: torque(134), braking: 32, shake: 1.4 },
   gearbox: { final: 3.75 },
   drag: 0.42,
 });
@@ -236,7 +235,7 @@ export const U01 = car({
   suspension: { stiffness: 30, compression: 1.8, relaxation: 2.7 },
   grip: { front: 0.92, rear: 0.92, handbrakeRear: 0.55 },
   steer: { max: 37 * deg, wheelTurns: 1.45, lateralLimit: 9.2 },
-  engine: { redline: 6000, torque: torque(93), braking: 28, voice: 0.95, shake: 2.3 },
+  engine: { redline: 6000, torque: torque(93), braking: 28, shake: 2.3 },
   gearbox: { final: 4.3 },
   drag: 0.5,
 });
@@ -265,7 +264,7 @@ export const U09 = car({
   suspension: { stiffness: 32 },
   grip: { front: 0.94, rear: 0.99, handbrakeRear: 0.55 },
   steer: { max: 36 * deg, wheelTurns: 1.35, lateralLimit: 9.6 },
-  engine: { redline: 6100, torque: torque(108), braking: 28, voice: 1.16, shake: 1.8 },
+  engine: { redline: 6100, torque: torque(108), braking: 28, shake: 1.8 },
   gearbox: { final: 3.8 },
   drag: 0.43,
 });
@@ -294,7 +293,7 @@ export const U44 = car({
   suspension: { rest: 0.35, travel: 0.21, stiffness: 27 },
   grip: { front: 0.92, rear: 0.96, handbrakeRear: 0.58 },
   steer: { max: 36 * deg, wheelTurns: 1.4, lateralLimit: 8.8 },
-  engine: { redline: 6000, torque: torque(126), braking: 40, voice: 0.88, shake: 2.4 },
+  engine: { redline: 6000, torque: torque(126), braking: 40, shake: 2.4 },
   gearbox: { final: 4.4 },
   drag: 0.66,
 });
@@ -322,7 +321,7 @@ export const U24 = car({
   suspension: { stiffness: 25, compression: 1.7, relaxation: 2.6 },
   grip: { front: 0.88, rear: 0.9, handbrakeRear: 0.55 },
   steer: { max: 37 * deg, wheelTurns: 1.5, lateralLimit: 8.8 },
-  engine: { redline: 5200, torque: [[700, 122], [1500, 152], [2500, 170], [3500, 163], [4500, 138], [5300, 102]], braking: 38, voice: 0.82, shake: 1.9 },
+  engine: { redline: 5200, torque: [[700, 122], [1500, 152], [2500, 170], [3500, 163], [4500, 138], [5300, 102]], braking: 38, shake: 1.9 },
   gearbox: { final: 4.1 },
   drag: 0.56,
 });
@@ -352,7 +351,7 @@ export const PICKUP = car({
   suspension: { rest: 0.35, travel: 0.21, stiffness: 26 },
   grip: { front: 0.94, rear: 0.97, handbrakeRear: 0.6 },
   steer: { max: 39 * deg, wheelTurns: 1.35, lateralLimit: 9.2 },
-  engine: { redline: 4600, torque: [[800, 230], [1400, 380], [2000, 430], [3000, 420], [3800, 350], [4700, 220]], braking: 80, voice: 0.72, shake: 1.6 },
+  engine: { redline: 4600, torque: [[800, 230], [1400, 380], [2000, 430], [3000, 420], [3800, 350], [4700, 220]], braking: 80, shake: 1.6 },
   gearbox: { final: 3.5 },
   drag: 0.78,
 });
@@ -381,7 +380,7 @@ export const FRAME = car({
   suspension: { rest: 0.35, travel: 0.21, stiffness: 28 },
   grip: { front: 0.95, rear: 0.99, handbrakeRear: 0.6 },
   steer: { max: 37 * deg, wheelTurns: 1.3, lateralLimit: 9 },
-  engine: { redline: 6000, torque: torque(560), braking: 85, voice: 0.7, shake: 1.3 },
+  engine: { redline: 6000, torque: torque(560), braking: 85, shake: 1.3 },
   gearbox: { final: 3.6 },
   drag: 0.95,
 });
@@ -410,7 +409,7 @@ export const EXEC = car({
   suspension: { stiffness: 26, compression: 2.0, relaxation: 3.0 },
   grip: { front: 1.05, rear: 1.09, handbrakeRear: 0.62 },
   steer: { max: 38 * deg, lateralLimit: 10.4 },
-  engine: { redline: 6200, torque: torque(540), braking: 70, voice: 0.78, shake: 0.6 },
+  engine: { redline: 6200, torque: torque(540), braking: 70, shake: 0.6 },
   gearbox: { final: 3.1, shiftTime: 0.16 },
   drag: 0.46,
 });
@@ -439,7 +438,7 @@ export const SUPER = car({
   suspension: { rest: 0.26, travel: 0.11, stiffness: 48, compression: 3.0, relaxation: 4.2 },
   grip: { front: 1.2, rear: 1.27, handbrakeRear: 0.62 },
   steer: { max: 35 * deg, wheelTurns: 1.0, lateralLimit: 12.4 },
-  engine: { redline: 8400, torque: [[900, 260], [2000, 420], [3500, 520], [5000, 560], [6500, 570], [7600, 530], [8500, 400]], braking: 70, voice: 1.18, shake: 1.2 },
+  engine: { redline: 8400, torque: [[900, 260], [2000, 420], [3500, 520], [5000, 560], [6500, 570], [7600, 530], [8500, 400]], braking: 70, shake: 1.2 },
   gearbox: { ratios: [3.2, 2.2, 1.65, 1.3, 1.06, 0.86], final: 3.5, shiftTime: 0.08 },
   drag: 0.44,
 });
