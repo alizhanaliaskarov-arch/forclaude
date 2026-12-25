@@ -298,6 +298,18 @@ export class CarModel {
     w.spin.rotation.x = spin * w.turn;
   }
 
+  /**
+   * The body leans on its springs, the wheels much less: they stay close to upright on the road.
+   * @param rigid a beam axle at the back keeps its wheels exactly square to the road
+   */
+  leanWheels(rigid) {
+    for (const a of [0, 2]) {
+      const [l, r] = [this.wheels[a].pivot, this.wheels[a + 1].pivot];
+      const slope = Math.atan((l.position.y - r.position.y) / (2 * this.dims.trackHalf));
+      l.rotation.z = r.rotation.z = slope * (a && rigid ? 1 : 0.65);
+    }
+  }
+
   /** angle in radians; positive turns the rim to the left (anticlockwise as the driver sees it) */
   setSteeringWheel(angle) {
     this._q.setFromAxisAngle(this.steeringAxis, angle);

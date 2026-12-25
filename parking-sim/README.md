@@ -15,7 +15,8 @@ stage 20 (new cabins with their own materials, a centre screen with the map, a r
 stage 21 (skid marks, tyre smoke, a horn)
 stage 22 (a highway and a second city by the sea)
 stage 23 (engines with a sound of their own; cars that mirror the street around them, deeper paint)
-and stage 24 (six cars in the manner of Uzbek streets, turn signals and hazard lights).
+stage 24 (six cars in the manner of Uzbek streets, turn signals and hazard lights)
+and stage 25 (suspension: softer springs, anti-roll bars, uneven ground, speed bumps).
 
 ## Run
 
@@ -126,7 +127,10 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - **What opens.** The parts are cut out of the body in Blender, with seams, linings, an engine bay and a boot behind them. Every vertex
   carries the number of its part, and the shader turns it, so an open car costs no more draw calls than a shut one.
 - **Dirt and car wash.** Dust, foam and water are painted by the shaders in front of and behind the brushes of a moving gantry.
-- **Physics.** Sprung suspension on every wheel, torque curve and automatic gearbox, reverse, handbrake, tyre slip.
+- **Suspension.** Every car has its own springs, dampers and anti-roll bars. It squats, dives, leans and nods over speed bumps;
+  the wheels move in their arches and stay on the road. Thirteen speed bumps in the two cities (not in tasks and contests),
+  small waves in the asphalt and rough lawns (`src/city/ground.js`). The traffic slows down for the bumps, too.
+- **Physics.** Torque curve and automatic gearbox, reverse, handbrake, tyre slip.
   Kerbs, wheel stops, posts, trees, walls and parked cars are solid.
 - **Car park.** 231 cells in seven rows (228 of them stalls) with one-way aisles, numbers, worn paint, accessible bays, islands,
   lamps, signs, trolley shelters, and up to 96 parked cars of three body types.
@@ -193,6 +197,7 @@ tests/tuning.test.mjs         each step of tuning is felt, the garage's figures 
 tests/upkeep.test.mjs         petrol, dirt, the wash, saves, and doors beside a wall
 tests/sound.test.mjs          pitch, loudness and seams of all engine loops
 tests/signals.test.mjs        turn signals spring back after a turn; every car has its amber lamps
+tests/road.test.mjs           the springs of every car over speed bumps, asphalt and lawns
 tests/tyres.test.mjs          which wheels slide when (marks and smoke), burnout, the horn in the traffic
 tests/cabin.test.mjs          the driver's head and the dice under the mirror: right direction, never outside the cabin
 tests/gears.test.mjs          gears by hand on every car: as quick as the automatic, refusals, neutral, engine braking

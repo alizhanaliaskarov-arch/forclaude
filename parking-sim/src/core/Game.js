@@ -32,6 +32,7 @@ import { Rain } from '../world/Rain.js';
 import { Sound } from '../audio/Sound.js';
 import { CityDrive, CITY_START, SEASIDE_START } from '../city/CityDrive.js';
 import { townCars } from '../city/places.js';
+import { groundAt, road } from '../city/ground.js';
 import { SERVICES, nearestOf, onGrass, townOf } from '../city/plan.js';
 import { outOfTown } from '../city/highway.js';
 import { Contest } from '../race/Contest.js';
@@ -225,6 +226,7 @@ export class Game {
       loader.loadAsync(PARKED_CARS),
     ]);
     this.physics = new PhysicsWorld(rapier, this.world.solids);
+    this.physics.ground = groundAt;
     this.parked = new ParkedCars(others.scene, this.quality.parkedCars + townCars(this.quality.townCars).length, { detail: this.quality.name });
     this.obstacles = new Obstacles(this.physics);
     this.marker = new Marker();
@@ -542,7 +544,13 @@ export class Game {
     this.cameraController.showcase({ ...LOBBY, yaw: 1.55, distance: 8.6, pitch: 0.17 });
   }
 
+  /** Speed bumps are taken away for tasks and contests. */
+  layHumps(on) {
+    road.humps = this.world.humps.visible = on;
+  }
+
   leave() {
+    this.layHumps(false);
     this.engineOn = false;
     this.care.reset();
     this.progress.save();
@@ -716,6 +724,7 @@ export class Game {
     this.varySky();
     this.freshSky();
     this.mode = 'free';
+    this.layHumps(true);
     this.setScenery(FREE, this.city.parked);
     this.place(CITY_START);
     this.hud.setMode(null);
@@ -886,6 +895,15 @@ export class Game {
   roughness() {
     const { x, z } = this.car.sim.body.translation();
     return onGrass(x, z) ? 1 : 0;
+  }
+
+  /** The knock of a wheel that runs over something. */
+  hearRoad(h) {
+    const { jolt } = this.car.sim;
+    this.quietFor = (this.quietFor || 0) + h;
+    if (jolt < 0.28 || this.quietFor < 0.12 || Math.abs(this.car.sim.speed) < 1) return;
+    this.quietFor = 0;
+    this.sound.thump(Math.min(1, 0.25 + jolt * 0.4), !!this.car.model.interior, this.car.spec.engine.shake > 1.5);
   }
 
   startInReverse(back) {
@@ -1078,6 +1096,7 @@ export class Game {
         (h) => {
           sim.afterStep();
           this.car.feel(h, this.roughness());
+          this.hearRoad(h);
           this.trails.step(h, [sim, ...this.rivals.cars.map((c) => c.sim)]);
           if (!this.paused) this.judge(h);
         },

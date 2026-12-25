@@ -16,6 +16,7 @@ import { Signals, furnish, water } from '../city/TownProps.js';
 import { BLOCK, COAST, LAMPS } from '../city/plan.js';
 import { Panels, buildHighwayGround, furnishHighway } from '../city/HighwayScene.js';
 import { buildSea, furnishCoast } from '../city/Coast.js';
+import { buildSpeedBumps, signSpeedBumps } from '../city/SpeedBumps.js';
 import { CarWash } from '../city/CarWash.js';
 import { lightTheLamps } from './ambience.js';
 import { Glare } from './Glare.js';
@@ -75,7 +76,12 @@ export class World {
     const sea = buildSea();
     this.group.add(boards, sea);
     const crossings = newBatches();
-    props.into(crossings, () => (this.signals = new Signals(props, crossings)));
+    props.into(crossings, () => {
+      this.signals = new Signals(props, crossings);
+      signSpeedBumps(props);
+    });
+    this.humps = buildSpeedBumps(matte);
+    this.group.add(this.humps);
     this.group.add(crossings.matte.mesh(matte, 'crossings'), crossings.metal.mesh(metal, 'crossings-metal'), this.signals.mesh, this.signals.halos, town.group, water());
     const greenery = (this.greenery = new Greenery(quality, anisotropy, {
       soil: [...this.lot.soil, ...lawns],

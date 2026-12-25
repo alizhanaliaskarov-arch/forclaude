@@ -1,6 +1,7 @@
 // Ten minutes of city traffic without a browser: nobody touches anybody, nobody runs a red light,
 // nobody waits for ever.
 import { NODES } from '../src/city/plan.js';
+import { road } from '../src/city/ground.js';
 import { lightAt } from '../src/city/network.js';
 import { Traffic } from '../src/city/Traffic.js';
 import { overlap } from '../src/city/TrafficBodies.js';
@@ -105,6 +106,7 @@ function queue() {
   for (let i = 0; i < 60 * 25; i++) t.step(STEP, { ...p, x: 0, z: 0 }, () => false);
   check('and drive on afterwards', queue.every((c) => c.x > 60 || c.path.kind !== 'lane' || Math.abs(c.z - 163.5) > 1), '');
 }
+road.humps = true;
 const only = process.argv.slice(2);
 for (const [name, part] of Object.entries(PARTS)) if (!only.length || only.includes(name)) part();
 console.log(failed ? `${failed} FAILED` : 'all passed');

@@ -1,14 +1,14 @@
 {
   "name": "realistic-car-parking-simulator",
   "private": true,
-  "version": "0.24.0",
+  "version": "0.25.0",
   "type": "module",
   "description": "Realistic Car Parking Simulator: 3D scene, car and physics (Three.js + Vite + Rapier)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/physics.test.mjs && node tests/rules.test.mjs && node tests/sound.test.mjs && node tests/damage.test.mjs && node tests/tuning.test.mjs && node tests/styling.test.mjs && node tests/upkeep.test.mjs && node tests/gears.test.mjs && node tests/signals.test.mjs && node tests/cabin.test.mjs && node tests/tyres.test.mjs && node tests/weather.test.mjs && node tests/traffic.test.mjs && node tests/city.test.mjs && node tests/race.test.mjs && node tests/levels.test.mjs",
+    "test": "node tests/physics.test.mjs && node tests/rules.test.mjs && node tests/sound.test.mjs && node tests/damage.test.mjs && node tests/road.test.mjs && node tests/tuning.test.mjs && node tests/styling.test.mjs && node tests/upkeep.test.mjs && node tests/gears.test.mjs && node tests/signals.test.mjs && node tests/cabin.test.mjs && node tests/tyres.test.mjs && node tests/weather.test.mjs && node tests/traffic.test.mjs && node tests/city.test.mjs && node tests/race.test.mjs && node tests/levels.test.mjs",
     "test:city": "node tests/traffic.test.mjs && node tests/city.test.mjs",
     "test:race": "node tests/race.test.mjs",
     "test:levels": "node tests/levels.test.mjs",

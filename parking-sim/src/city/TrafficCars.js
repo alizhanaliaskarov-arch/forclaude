@@ -1,5 +1,6 @@
 // Draws the traffic: the models of the parked cars with turning wheels, brake lights and indicators,
 // and a city bus. Every kind of car takes a handful of draw calls, however many there are.
+import { humpAt } from './ground.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LOOK, PAINTS, PLATES, TYPES, WHOLE, beams, makeMaterial, pack, plateAtlas, plateCell } from '../world/ParkedCars.js';
@@ -280,8 +281,14 @@ export class TrafficCars {
       c.steer += ((loose ? 0 : (c.turn ?? (c.path.curve || 0) * (set.axles[0] - set.axles[1]))) - c.steer) * soft;
       // a rival in a race has real springs: it is drawn just as its body stands
       if (c.q) q.copy(c.prev.q).slerp(this._r.copy(c.q), alpha);
-      else q.setFromEuler(e.set(-c.nod, yaw, 0));
-      m.compose(p.set(x, c.q ? mix(c.prev.y, c.y) : 0, z), q, one);
+      let lift = 0;
+      if (!c.q) {
+        // over a speed bump axle by axle
+        const [front, rear] = set.axles.map((k) => humpAt(x + Math.sin(yaw) * k, z + Math.cos(yaw) * k));
+        lift = rear + ((front - rear) * -set.axles[1]) / (set.axles[0] - set.axles[1]);
+        q.setFromEuler(e.set(c.nod + (rear - front) / (set.axles[0] - set.axles[1]), yaw, 0));
+      }
+      m.compose(p.set(x, c.q ? mix(c.prev.y, c.y) : lift, z), q, one);
       const level = d < this.reach[0] ? 0 : d < this.reach[1] ? 1 : 2;
       const mesh = set.levels[level];
       const i = n.levels[level]++;

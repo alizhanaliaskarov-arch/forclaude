@@ -1,6 +1,7 @@
 // Cars that drive around the city by themselves: they keep to their lane and their distance, obey
 // the lights and the right of way, wait for the player, and stop when somebody runs into them.
 // No rendering here; `bodies` connects them to the physics (and may be left out in tests).
+import { humpsOn, road } from './ground.js';
 import { BOX, NODES } from './plan.js';
 import { outOfTown } from './highway.js';
 import { buildNetwork, lightAt } from './network.js';
@@ -13,6 +14,8 @@ const GAP = 2.2; // bumper to bumper when standing
 const HEADWAY = 1.25; // seconds
 const OPEN_ROAD = 420; // out of town one sees further, so the cars come from further away
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+const SLOWLY = 4.6; // m/s over a speed bump
 
 /** Intelligent driver model: acceleration towards speed `want` behind something `gap` metres ahead. */
 function follow(v, want, gap, ahead) {
@@ -281,6 +284,13 @@ export class Traffic {
       const d = Math.max(0, lane.length - car.s - 1);
       want = Math.min(want, Math.sqrt((turn.speed * car.temper) ** 2 + 2 * (lane.highway ? 1.5 : 1.9) * d));
     } else if (car.path.turn !== 'straight') want = Math.min(want, car.path.speed * car.temper);
+
+    if (lane && road.humps) {
+      for (const at of (lane.humps ??= humpsOn(lane))) {
+        const d = at - car.s - car.length / 2;
+        if (d > -car.length - 1) want = Math.min(want, Math.sqrt(SLOWLY ** 2 + 2 * 1.4 * Math.max(0, d - 1)));
+      }
+    }
 
     const block = nearer(this.leader(car), this.obstacle(car));
     let a = follow(car.v, want, block.gap, block.v);

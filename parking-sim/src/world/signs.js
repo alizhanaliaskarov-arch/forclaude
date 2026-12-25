@@ -1,8 +1,8 @@
 // Faces of the traffic signs, painted into one 1024 x 1024 atlas of 256 px cells.
 import * as THREE from 'three';
 
-const CELLS = ['parking', 'speed10', 'speed40', 'giveway', 'stop', 'crosswalk', 'wheelchair', 'noentry', 'onewayRight', 'onewayLeft', 'carts', 'mainroad', 'speed60', 'speed90'];
-export const ROUND = new Set(['speed10', 'speed40', 'speed60', 'speed90', 'noentry', 'stop']);
+const CELLS = ['parking', 'speed10', 'speed40', 'giveway', 'stop', 'crosswalk', 'wheelchair', 'noentry', 'onewayRight', 'onewayLeft', 'carts', 'mainroad', 'speed60', 'speed90', 'hump', 'speed20'];
+export const ROUND = new Set(['speed10', 'speed20', 'speed40', 'speed60', 'speed90', 'noentry', 'stop']);
 
 export function signCell(name) {
   const i = CELLS.indexOf(name);
@@ -72,6 +72,14 @@ export function signAtlas(anisotropy) {
   const draw = {
     parking: () => { plate('#1b57b5'); text('P', 190, 140); },
     speed10: () => limit('10'),
+    speed20: () => limit('20'),
+    hump: () => {
+      plate('#1b57b5');
+      poly([[128, 28], [236, 222], [20, 222]], '#f7f7f4');
+      const arch = Array.from({ length: 21 }, (_, i) => [78 + i * 5, 190 - 46 * Math.sin((Math.PI * i) / 20)]);
+      poly(arch, '#141414');
+      line(9, [[52, 193], [204, 193]], '#141414');
+    },
     speed40: () => limit('40'),
     speed60: () => limit('60'),
     speed90: () => limit('90'),

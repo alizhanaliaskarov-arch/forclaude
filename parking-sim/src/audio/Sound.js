@@ -333,6 +333,15 @@ export class Sound {
     }
   }
 
+  /** A wheel runs over an edge. @param hard 0..1 @param old springs that creak */
+  thump(hard, inside, old) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.note(62 + 30 * hard, t, 0.13, (inside ? 0.42 : 0.26) * hard);
+    this.puff(t, 0.09, 260, 0.3 * hard, 0.8, 120);
+    if (old && hard > 0.35) this.puff(t + 0.07, 0.22, 900 + Math.random() * 500, 0.05 * hard, 14, 700);
+  }
+
   /** The relay of the turn signals. @param on the lamps have just come on */
   relay(on, inside) {
     if (!this.ready) return;

@@ -18,6 +18,8 @@ export function rotate(q, v) {
   };
 }
 
+const BAR = 0.3; // anti-roll bars, as a share of what the springs do against leaning; they stiffen the further it leans
+
 export class VehiclePhysics {
   constructor(physics, spec, spawn) {
     this.physics = physics;
@@ -64,6 +66,8 @@ export class VehiclePhysics {
       { x: -spec.trackHalf, z: spec.axles - zf },
     ];
     this.hardY = hardY;
+    this.under = [0, 1, 2, 3].map(() => ({ lift: 0, wave: 0 })); // see groundAt() in city/ground.js
+    this.jolt = 0; // how fast the road pushes a wheel up, m/s: for the sound
     this.wheelPos.forEach((p, i) => {
       c.addWheel({ x: p.x, y: hardY, z: p.z }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, sus.rest, spec.wheelRadius);
       c.setWheelSuspensionStiffness(i, sus.stiffness);
@@ -129,7 +133,7 @@ export class VehiclePhysics {
       p: { ...this.body.translation() },
       q: { ...this.body.rotation() },
       wheels: this.wheelPos.map((_, i) => ({
-        y: this.hardY - (c.wheelSuspensionLength(i) ?? this.spec.suspension.rest),
+        y: this.hardY - this.under[i].wave - (c.wheelSuspensionLength(i) ?? this.spec.suspension.rest),
         steer: c.wheelSteering(i) || 0,
         spin: this.spin[i],
       })),
@@ -220,11 +224,12 @@ export class VehiclePhysics {
     this.lateral += (lateral - this.lateral) * Math.min(1, dt * 10);
     // once the inner wheels lift, a real driver would let go: no more push, and the car falls back
     const down = [0, 1, 2, 3].filter((i) => c.wheelIsInContact(i)).length;
-    const roll = down < 4 ? 0 : spec.mass * this.lateral * spec.comHeight * dt;
+    const roll = (down < 4 ? 0 : spec.mass * this.lateral * spec.comHeight * dt) + this.antiRoll(dt, fwd);
     body.applyTorqueImpulse({ x: fwd.x * roll, y: fwd.y * roll, z: fwd.z * roll }, true);
 
     if (spec.slides && grounded && this.speed > 3) this.holdSlide(dt, v.x * fwd.z - v.z * fwd.x);
 
+    this.feelGround(dt, q);
     c.updateVehicle(dt, this.physics.R.QueryFilterFlags.EXCLUDE_DYNAMIC); // wheels do not climb cones
     this.tyres.update(dt, this, fwd, { force, brake, handbrake: input.handbrake, gas: throttle });
 
@@ -234,6 +239,34 @@ export class VehiclePhysics {
     }
     this.time += dt;
     this.before = { v: { ...body.linvel() }, w: { ...body.angvel() } };
+  }
+
+  /** The bars between the left and right wheels: soft springs can be soft without the car lying down in a bend. */
+  antiRoll(dt, fwd) {
+    const { spec, controller: c, body } = this;
+    const len = (i) => (c.wheelIsInContact(i) ? c.wheelSuspensionLength(i) : null) ?? spec.suspension.rest;
+    const lean = (len(0) + len(2) - len(1) - len(3)) / (4 * spec.trackHalf);
+    const stiffness = 4 * spec.mass * spec.suspension.stiffness * spec.trackHalf ** 2 * BAR; // N m per radian
+    const w = body.angvel();
+    const rate = w.x * fwd.x + w.y * fwd.y + w.z * fwd.z;
+    const damping = 0.9 * Math.sqrt(stiffness * spec.inertia.z);
+    return -(stiffness * lean * (1 + (lean / spec.suspension.lean) ** 2) + damping * rate) * dt;
+  }
+
+  /** Uneven ground: a wheel that is lifted by h presses its spring just as a mounting point does that sits h lower. */
+  feelGround(dt, q) {
+    const { ground } = this.physics;
+    if (!ground) return;
+    const at = this.body.translation();
+    this.jolt = 0;
+    this.wheelPos.forEach((p, i) => {
+      const w = rotate(q, { x: p.x, y: 0, z: p.z });
+      const now = ground(at.x + w.x, at.z + w.z);
+      const old = this.under[i];
+      this.jolt = Math.max(this.jolt, Math.min(9, (now.lift + now.wave - old.lift - old.wave) / dt));
+      this.under[i] = now;
+      this.controller.setWheelChassisConnectionPointCs(i, { x: p.x, y: this.hardY - now.lift - now.wave, z: p.z });
+    });
   }
 
   /**

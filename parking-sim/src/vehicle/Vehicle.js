@@ -52,6 +52,7 @@ export class Vehicle {
       const o = prev.wheels[i];
       this.model.setWheelPose(i, mix(o.steer, w.steer), mix(o.y, w.y), mix(o.spin, w.spin));
     });
+    this.model.leanWheels(this.spec.rigidAxle);
     this.model.dice.swing(this.swings.map((s) => s.at(alpha)));
     this.model.layContactShadow();
     this.model.setSteeringWheel(this.sim.steer * this.spec.steer.wheelTurns * Math.PI * 2);
