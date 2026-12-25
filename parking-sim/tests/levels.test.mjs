@@ -41,8 +41,8 @@ const site = await loadSite();
 const streets = townCars(1000);
 let failed = 0;
 
-/** One drive. The route keeps `margin` metres from everything. */
-function attempt(level, margin) {
+/** One drive. The route keeps `margin` metres from everything. @param haste see Driver */
+function attempt(level, margin, haste) {
   const scene = sceneryOf(level, 96, streets);
   const physics = new PhysicsWorld(site.RAPIER, [...site.solids, ...scene.solids, ...carSolids(scene.cars, site.shapes)]);
   scene.cones.forEach(([x, z]) => physics.addCone(x, z));
@@ -63,7 +63,7 @@ function attempt(level, margin) {
     if (car.touching()) return { verdict: `touches ${car.touching()} at the start` };
     const way = plan(makeProbe(physics, car.body, margin), level.start, session.gates, target, level.mode, margin > 0.2 ? 1 : 1.6);
     if (!way) return { verdict: 'no way found' };
-    const driver = new Driver(way);
+    const driver = new Driver(way, haste);
     for (let t = 0; t < 240 && session.state === 'drive'; t += STEP) {
       tick(driver.step(car.pose()));
       session.update(STEP, car.pose(), car.touching());
@@ -82,10 +82,10 @@ for (const arg of args) {
   const level = arg[0] === 'r' ? randomLevel(+arg.slice(1)) : LEVELS[arg - 1];
   let run;
   const missed = [];
-  for (const margin of [0.22, 0.17, 0.12, 0.08]) {
-    run = attempt(level, margin);
+  for (const [margin, haste] of [[0.22, 1], [0.17, 1], [0.12, 1], [0.08, 1], [0.17, 0.6]]) {
+    run = attempt(level, margin, haste);
     if (!run.verdict) break;
-    missed.push(`${margin}: ${run.verdict}`);
+    missed.push(`${margin}${haste < 1 ? ' slowly' : ''}: ${run.verdict}`);
   }
   if (run.verdict) failed++;
   console.log(`${run.verdict ? 'FAIL' : 'ok  '} ${arg.padStart(3)} ${level.title}: ${run.verdict ? missed.join(' | ') : run.text}`);

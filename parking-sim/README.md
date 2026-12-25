@@ -14,7 +14,8 @@ stage 18 (finer car bodies, lamps and paint; free tuning), stage 19 (free stylin
 stage 20 (new cabins with their own materials, a centre screen with the map, a rear camera)
 stage 21 (skid marks, tyre smoke, a horn)
 stage 22 (a highway and a second city by the sea)
-and stage 23 (engines with a sound of their own; cars that mirror the street around them, deeper paint).
+stage 23 (engines with a sound of their own; cars that mirror the street around them, deeper paint)
+and stage 24 (six cars in the manner of Uzbek streets, turn signals and hazard lights).
 
 ## Run
 
@@ -27,7 +28,7 @@ npm test         # physics, rules, damage, tuning, traffic, the city, trials and
 npm run test:levels -- 7 12 --car=van   # only these tasks, with another car
 npm run test:city   # only the traffic and the city
 npm run test:race   # only the trials and races
-npm run test:cars   # all tasks with the eight other cars, several minutes
+npm run test:cars   # all tasks with the other cars, several minutes
 npm run model    # rebuild all car models (needs Blender 4); "npm run model -- coupe wheels" for some
 npm run pack     # build plus a copy in preview/ for hosts that do not serve .glb files
 ```
@@ -50,6 +51,8 @@ Add `?q=low` or `?q=high` to the address to force a quality preset. By default p
 | City: back on the wheels, back to the start | R, T | «На колёса», «На старт» |
 | Headlights | L | the lamp button |
 | Horn | H | the middle of the wheel |
+| Turn signals (they spring back after the turn) | Z left, X right | the arrows above the wheel |
+| Hazard lights | V | the triangle between the arrows |
 | Burnout | gas and brake together, standing | the same |
 | City: doors, bonnet, boot | O, or click the part of the car | the door button, or tap the car |
 | City: fill up, wash | F | the button on the sheet |
@@ -78,7 +81,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   With rules of their own: a quarter mile and a duel against one rival, a knockout where the last of every lap is out, gates that add
   seconds to a clock. The rivals of the first three are matched to the player's car. A cup adds up the points of three races. Gold, silver and bronze pay a prize once,
   a better medal pays the difference. A cone costs 2 s, a touched car 5 s. Afterwards the car is repaired for free.
-- The garage («Гараж») has fourteen cars. The saloon, the hatchback and the Ugra 70 are yours from the start. The Ugra 01 costs 4,000 ₽,
+- The garage («Гараж») has twenty cars. The saloon, the hatchback, the Ugra 70 and the Chinor Karvon are yours from the start. The Ugra 01 costs 4,000 ₽,
+  the Chinor cars are the Gilos (3,000 ₽), Non (5,000 ₽), Osmon (12,000 ₽), Shamol (14,000 ₽) and Sulton (30,000 ₽),
   the Ugra 09 6,000 ₽, the Ugra 24 8,000 ₽, the Ugra 4×4 10,000 ₽, the SUV 15,000 ₽, the pickup 20,000 ₽,
   the minivan 25,000 ₽, the off-roader on a frame 35,000 ₽, the business saloon 40,000 ₽, the coupé 45,000 ₽ and the supercar 90,000 ₽. Paint, rims and window tints are free. The «Тюнинг» tab improves the chosen car.
   The «Стайлинг» tab changes its looks: how high they sit, spoilers, stickers and words on the glass. Every car keeps its own look and tuning.
@@ -188,6 +192,7 @@ tests/styling.test.mjs        spoilers fit the bodywork, lowered cars drive, the
 tests/tuning.test.mjs         each step of tuning is felt, the garage's figures are true, no car tips over
 tests/upkeep.test.mjs         petrol, dirt, the wash, saves, and doors beside a wall
 tests/sound.test.mjs          pitch, loudness and seams of all engine loops
+tests/signals.test.mjs        turn signals spring back after a turn; every car has its amber lamps
 tests/tyres.test.mjs          which wheels slide when (marks and smoke), burnout, the horn in the traffic
 tests/cabin.test.mjs          the driver's head and the dice under the mirror: right direction, never outside the cabin
 tests/gears.test.mjs          gears by hand on every car: as quick as the automatic, refusals, neutral, engine braking

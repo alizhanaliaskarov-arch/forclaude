@@ -65,7 +65,7 @@ const wheels = await loadModel('wheels');
 check('every rim design is in the model', RIMS.every((r) => wheels.getObjectByName('rim_' + r.id)));
 for (const c of CARS) {
   const ud = (await loadModel(c.id)).getObjectByName('body').userData;
-  check(`${c.id}: wheels and length match the model`, [[ud.wheelbase, c.wheelbase], [ud.track_half, c.trackHalf], [ud.wheel_radius, c.wheelRadius], [ud.length, c.length], [ud.length / 2 - ud.front_axle, c.wheelbase / 2]].every(([a, b]) => Math.abs(a - b) < 0.006));
+  check(`${c.id}: wheels and length match the model`, [[ud.wheelbase, c.wheelbase], [ud.track_half, c.trackHalf], [ud.wheel_radius, c.wheelRadius], [ud.length, c.length], [ud.length / 2 - ud.front_axle, c.wheelbase / 2 + c.axles]].every(([a, b]) => Math.abs(a - b) < 0.006));
   // how far the visible body sticks out of the outline, measured square to its edges
   const o = c.outline;
   const edges = [[[o[0][0], 0], o[0]], ...o.slice(1).map((b, i) => [o[i], b]), [o[o.length - 1], [o[o.length - 1][0], 0]]];

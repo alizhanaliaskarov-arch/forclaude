@@ -63,6 +63,12 @@ export const FITTING = {
   pickup: { brand: 'Korva', number: '4', side: [0.6, 0.95, 0.5], stances: crossover, seat: { z: -2.2, y: [1.209, 1.208, 1.206, 1.204, 1.201] }, front: [1.641, 1.603, 1.371, 0.45], rear: [1.551, 1.401, 1.386, 0.07] },
   frame: { brand: 'Korva', number: '8', side: [0.78, 1.0, 0.58], stances: crossover, seat: { z: -1.98, y: [1.734, 1.733, 1.728, 1.72, 1.709], rise: 0.022 }, front: [1.672, 1.652, 1.409, 0.19], rear: [1.604, 1.399, 1.386, 0.08] },
   exec: { brand: 'Korva', number: '1', side: [0.52, 0.87, 0.42], stances: saloon, seat: { z: -2.35, y: [1.111, 1.109, 1.105, 1.099, 1.089] }, front: [1.417, 1.375, 1.175, 0.57], rear: [1.422, 1.207, 1.184, 0.57] },
+  karvon: { brand: 'Чинор', number: '95', side: [0.54, 0.76, 0.33], stances: saloon, seat: { z: -2.03, y: [1.035, 1.034, 1.03, 1.023, 1.012] }, front: [1.254, 1.208, 1.055, 0.37], rear: [1.293, 1.13, 1.102, 0.38] },
+  gilos: { brand: 'Чинор', number: '3', side: [0.45, 0.82, 0.36], stances: saloon, seat: { z: -1.298, y: [1.382, 1.377, 1.349, 1.309, 1.245], rise: 0.03 }, front: [1.37, 1.287, 1.156, 0.36], rear: [1.312, 1.158, 1.122, 0.15] },
+  non: { brand: 'Чинор', number: '12', side: [0.45, 0.81, 0.36], stances: saloon, seat: { z: -1.382, y: [1.74, 1.738, 1.723, 1.703, 1.679], rise: 0.058 }, front: [1.561, 1.518, 1.172, 0.27], rear: [1.535, 1.261, 1.225, 0.09] },
+  osmon: { brand: 'Чинор', number: '27', side: [0.5, 0.87, 0.37], stances: saloon, seat: { z: -2.02, y: [1.139, 1.137, 1.132, 1.124, 1.111] }, front: [1.393, 1.339, 1.186, 0.48], rear: [1.409, 1.228, 1.197, 0.45] },
+  shamol: { brand: 'Чинор', number: '15', side: [0.56, 0.82, 0.35], stances: saloon, seat: { z: -2.03, y: [1.085, 1.083, 1.077, 1.069, 1.056] }, front: [1.345, 1.286, 1.127, 0.5], rear: [1.348, 1.165, 1.133, 0.52] },
+  sulton: { brand: 'Чинор', number: '99', side: [0.5, 0.84, 0.39], stances: saloon, seat: { z: -2.26, y: [1.1, 1.099, 1.094, 1.086, 1.075] }, front: [1.367, 1.316, 1.135, 0.59], rear: [1.348, 1.186, 1.158, 0.56] },
   super: { brand: 'Korva', number: '10', side: [0.42, 0.75, 0.3], stances: saloon, seat: { z: -2.04, y: [1.006, 1.005, 1.001, 0.995, 0.984] }, front: [1.147, 1.09, 0.982, 0.62], rear: [1.141, 1.037, 1.018, 0.57] },
 };
 export const stancesOf = (id) => STANCES.filter((s) => FITTING[id].stances.includes(s.id));

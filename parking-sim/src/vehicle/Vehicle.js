@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Damage } from './Damage.js';
 import { VehiclePhysics, rotate } from './VehiclePhysics.js';
+import { TurnSignals } from './TurnSignals.js';
 import { HeadMotion, Pendulum } from '../controls/HeadMotion.js';
 
 export class Vehicle {
@@ -12,6 +13,7 @@ export class Vehicle {
     this.model = model;
     this.sim = new VehiclePhysics(physics, spec, spawn);
     this.damage = new Damage(spec);
+    this.signals = new TurnSignals();
     this.head = new HeadMotion(); // of the driver
     this.swings = [new Pendulum(0.085, 0), new Pendulum(0.11, 0.4)]; // the dice under the mirror
     this.position = new THREE.Vector3();
@@ -53,13 +55,15 @@ export class Vehicle {
     this.model.dice.swing(this.swings.map((s) => s.at(alpha)));
     this.model.layContactShadow();
     this.model.setSteeringWheel(this.sim.steer * this.spec.steer.wheelTurns * Math.PI * 2);
-    this.model.setLights({ brake: this.sim.braking, reverse: this.sim.reverse });
-    this.model.setGauges({ kmh: this.kmh, rpm: this.sim.drivetrain.rpm, gear: this.sim.gearLabel, fuel: this.fuel, reverse: this.sim.reverse, steer: (curr.wheels[0].steer + curr.wheels[1].steer) / 2 });
+    const { left, right } = this.signals;
+    this.model.setLights({ brake: this.sim.braking, reverse: this.sim.reverse, left, right });
+    this.model.setGauges({ kmh: this.kmh, rpm: this.sim.drivetrain.rpm, gear: this.sim.gearLabel, left, right, fuel: this.fuel, reverse: this.sim.reverse, steer: (curr.wheels[0].steer + curr.wheels[1].steer) / 2 });
   }
 
   /** After a physics step: what the driver and the dice feel. @param rough 0..1, off the asphalt */
   feel(dt, rough) {
     const { sim, head, spec } = this;
+    this.signals.step(dt, sim.steer, sim.body.angvel().y);
     const q = sim.body.rotation();
     const l = rotate({ x: -q.x, y: -q.y, z: -q.z, w: q.w }, sim.body.linvel());
     if (sim.impact) head.hit(sim.impact.n, sim.impact.v);
@@ -71,6 +75,7 @@ export class Vehicle {
   /** The car has been put somewhere: nothing swings any more. */
   calm() {
     this.head.reset();
+    this.signals.off();
     this.swings.forEach((s) => s.reset());
   }
 

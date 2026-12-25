@@ -6,8 +6,10 @@ let spec, L, REAR, CURVES;
 export function useCar(s) {
   spec = s;
   L = s.wheelbase;
-  REAR = L / 2; // the rear axle is this far behind the middle
-  CURVES = [-1, -0.5, 0, 0.5, 1].map((k) => (k * Math.tan(s.steer.max * 0.88)) / L);
+  REAR = L / 2 - s.axles; // the rear axle is this far behind the middle
+  // a very short car could turn on the spot, faster than its wheel can be straightened: go easy on it
+  const tight = Math.min(Math.tan(s.steer.max * 0.88) / L, 0.27);
+  CURVES = [-1, -0.5, 0, 0.5, 1].map((k) => k * tight);
 }
 const STEP = 0.5;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -48,7 +50,7 @@ export function makeProbe(physics, body, margin) {
   const shape = (m) => new R.ConvexPolyhedron(new Float32Array(spec.outline.flatMap(([z, w]) => [-1, 1].flatMap((s) => [spec.levels[0] + 0.03, spec.levels[3] - 0.03].flatMap((y) => [s * (w + m), y, z + Math.sign(z) * m])))));
   const hull = shape(margin);
   const round = new R.Cylinder(0.6, 0.85);
-  const wheels = new R.Cuboid(spec.trackHalf + 0.1, 0.05, L / 2 + spec.wheelRadius); // they stay off kerbs and wheel stops
+  const wheels = new R.Cuboid(spec.trackHalf + 0.1, 0.05, L / 2 + Math.abs(spec.axles) + spec.wheelRadius); // they stay off kerbs and wheel stops
   const solid = (c) => !physics.low.has(c.handle);
   const hit = (p, q, s) => physics.world.intersectionWithShape(p, q, s, undefined, undefined, undefined, body, solid);
   return {
@@ -189,7 +191,9 @@ export function legsOf(way) {
 
 /** Follows the route. Call step() for the input of the next physics step. */
 export class Driver {
-  constructor(way) {
+  /** @param haste below 1 it goes slower than usual, and steers more exactly */
+  constructor(way, haste = 1) {
+    this.haste = haste;
     this.legs = legsOf(way);
     this.leg = 0;
     this.i = 0;
@@ -232,7 +236,7 @@ export class Driver {
       this.wait--; // turn the wheel before setting off
       return { ...stop, steer: this.steer };
     }
-    const goal = Math.min(bend > 0.05 || dir < 0 ? 1.1 : 2.6, Math.sqrt(2 * 0.7 * rest) + 0.08);
+    const goal = Math.min((bend > 0.05 || dir < 0 ? 1.1 : 2.6) * this.haste, Math.sqrt(2 * 0.7 * rest) + 0.08);
     const v = pose.speed * dir;
     const u = goal - v;
     return { throttle: Math.max(0, Math.min(0.5, u * 0.5 + 0.06)), brake: u < -0.25 ? Math.min(0.5, -u * 0.35) : 0, steer: this.steer, handbrake: false, autoReverse: false, reverse: dir < 0 };

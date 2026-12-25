@@ -34,6 +34,12 @@ export const ENGINES = {
   frame: { ...V8, pops: 1, loud: 1.3 },
   exec: { ...V8, length: [7.2, 8], ring: 0.4, cut: 1400, loud: 0.95, turbo: 0.25 },
   super: { ...V8, at: even(8), pipe: [0, 1, 0, 1, 0, 1, 0, 1], length: [4.1, 4.4], ring: 0.58, body: [[150, 3, 0.7], [420, 4, 0.9], [1150, 4, 0.6]], cut: 4200, uneven: 0.03, breath: 0.45, pops: 1, loud: 1.3 },
+  karvon: { ...FOUR, length: [5.9], ring: 0.5, body: [[122, 3.5, 1], [300, 4, 0.75], [780, 5, 0.3]], cut: 1900, uneven: 0.14, tick: 0.13 },
+  gilos: { ...FOUR, at: even(3), length: [4.6], ring: 0.5, body: [[150, 3, 0.9], [380, 4, 0.7], [980, 5, 0.3]], cut: 2000, uneven: 0.17, tick: 0.12, breath: 0.3 },
+  non: { ...FOUR, at: even(3), length: [6.8], ring: 0.42, body: [[108, 4, 1.1], [255, 4, 0.8], [600, 4, 0.4]], cut: 1600, uneven: 0.2, tick: 0.2, whine: 0.5, loud: 1.1 },
+  osmon: { ...FOUR, length: [5.7], body: [[116, 3, 0.9], [250, 4, 0.6], [690, 5, 0.24]], cut: 1600, uneven: 0.09, tick: 0.08 },
+  shamol: { ...FOUR, length: [6.5], ring: 0.4, body: [[106, 3, 0.95], [282, 4, 0.5], [560, 5, 0.2]], cut: 1400, uneven: 0.07, tick: 0.06 },
+  sulton: { ...FOUR, length: [6.9], body: [[98, 3, 1.1], [225, 4, 0.7], [520, 4, 0.35]], cut: 1700, uneven: 0.05, tick: 0.03, turbo: 0.6, breath: 0.35, loud: 1.05 },
   // for the traffic
   other: FOUR,
   bus: { ...DIESEL, at: even(6), length: [10.5], body: [[62, 3, 1.2], [150, 4, 0.6], [640, 3, 0.25]], cut: 1000, knock: 0.45, loud: 1.4 },

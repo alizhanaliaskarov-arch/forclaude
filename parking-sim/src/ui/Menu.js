@@ -194,6 +194,7 @@ export class Menu {
     const own = p.has(car);
     const old = this.screen === 'garage' && this.root.querySelector('.panel');
     const scroll = old && this.shownTab === this.tab ? old.scrollTop : 0;
+    const along = old ? old.querySelector('.row').scrollLeft : null;
     const focus = old && this.root.contains(document.activeElement) ? document.activeElement.dataset.act : null;
     const paint = (c) => css(PAINTS.find((x) => x.id === p.looks[c.id].paint).color);
     const stall = (c) => `<button type="button" class="stall ${c.id === id ? 'next' : ''} ${p.has(c) ? '' : 'locked'}" data-act="car:${c.id}" aria-pressed="${c.id === id}" aria-label="${c.name}${p.has(c) ? '' : `, стоит ${roubles(c.price)}`}">
@@ -213,6 +214,12 @@ export class Menu {
       <p class="notice" role="status" hidden></p></div><div class="openall"><span>Нажмите на дверь, капот или багажник</span><div>${button('rev', 'Завести', 'small')}${button('panels', this.ajar ? 'Закрыть всё' : 'Открыть всё', 'small')}</div></div>`);
     this.shownTab = this.tab;
     this.root.querySelector('.panel').scrollTop = scroll;
+    // on a phone the cars stand in one long row: keep the chosen one in view
+    const row = this.root.querySelector('.row');
+    const { offsetLeft, offsetWidth } = row.querySelector('.next');
+    const middle = offsetLeft - row.offsetLeft + offsetWidth / 2 - row.clientWidth / 2;
+    row.scrollLeft = along ?? middle;
+    if (along !== null) row.scrollTo({ left: middle, behavior: 'smooth' });
     if (focus) this.root.querySelector(`[data-act="${focus}"]`)?.focus({ preventScroll: true });
   }
 

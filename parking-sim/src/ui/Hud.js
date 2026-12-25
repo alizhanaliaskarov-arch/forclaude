@@ -45,6 +45,9 @@ export class Hud {
     press('btnMap', actions.map);
     press('btnTrack', actions.reset);
     press('btnLights', actions.lights);
+    press('btnLeft', () => actions.turn(1));
+    press('btnRight', () => actions.turn(-1));
+    press('btnHazard', actions.hazard);
     press('btnDoors', actions.doors);
     // at once and not on release: the other thumb is on the throttle
     for (const [id, dir] of [['btnGearUp', 1], ['btnGearDown', -1]]) {
@@ -121,11 +124,11 @@ export class Hud {
 
   /** How to drive; shown until the player has got it. */
   controlsHint(level, manual) {
-    const last = level?.kind ? '<b>R</b> — вернуться на трассу' : level ? '<b>R</b> — заново' : '<b>R</b> — поставить на колёса · <b>M</b> — карта · <b>O</b> — двери · <b>H</b> — сигнал';
+    const last = level?.kind ? '<b>R</b> — вернуться на трассу' : level ? '<b>R</b> — заново' : '<b>R</b> — поставить на колёса · <b>M</b> — карта · <b>O</b> — двери';
     this.toast(
       isMobile
-        ? `<b>Руль</b> слева, <b>педали</b> справа · ${manual ? '<b>стрелки</b> — передачи' : '<b>D / R</b> — вперёд или назад'} · <b>P</b> — ручник`
-        : `<b>WASD</b> или <b>стрелки</b> — ехать · ${manual ? '<b>E</b> и <b>Q</b> — передача выше и ниже · ' : ''} <b>пробел</b> — ручник · <b>H</b> — сигнал · <b>C</b> — камера · ${last} · <b>мышь</b> — осмотреться`,
+        ? `<b>Руль</b> слева, <b>педали</b> справа · ${manual ? '<b>стрелки</b> у педалей — передачи' : '<b>D / R</b> — вперёд или назад'} · <b>P</b> — ручник · <b>стрелки над рулём</b> — поворотники`
+        : `<b>WASD</b> или <b>стрелки</b> — ехать · ${manual ? '<b>E</b> и <b>Q</b> — передача выше и ниже · ' : ''} <b>пробел</b> — ручник · <b>H</b> — сигнал · <b>Z</b> и <b>X</b> — поворотники · <b>V</b> — аварийка · <b>C</b> — камера · ${last} · <b>мышь</b> — осмотреться`,
       9000,
     );
   }
@@ -141,6 +144,21 @@ export class Hud {
   /** The button of the headlights. */
   setHeadlights(on) {
     $('btnLights').setAttribute('aria-pressed', on);
+  }
+
+  /** The three buttons of the turn signals flash with the lamps. @returns have the lamps just changed? */
+  setSignals(s) {
+    const { left, right } = s;
+    const lit = `${+left}${+right}${s.side}${+s.hazard}`;
+    if (lit === this.signalled) return false;
+    this.signalled = lit;
+    for (const [id, active, on] of [['btnLeft', s.side > 0, left], ['btnRight', s.side < 0, right], ['btnHazard', s.hazard, left && right]]) {
+      $(id).setAttribute('aria-pressed', active);
+      $(id).classList.toggle('lit', on);
+    }
+    const before = !!this.blinking;
+    this.blinking = left || right;
+    return before !== this.blinking;
   }
 
   /** After a hard hit the view from the cabin is blurred and dark at the edges for a moment. */

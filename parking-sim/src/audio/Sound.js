@@ -7,6 +7,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const HORNS = {
   other: [415, 523], sedan: [400, 503], hatch: [440, 554], u70: [430, 512], u01: [466, 470], u09: [494, 499], u44: [452, 458], u24: [349, 440],
   van: [370, 466], suv: [349, 440], pickup: [311, 392], frame: [294, 370], exec: [330, 415], coupe: [392, 494], super: [440, 587],
+  karvon: [420, 510], gilos: [523, 531], non: [480, 486], osmon: [415, 494], shamol: [408, 512], sulton: [340, 428],
 };
 
 const TRAFFIC = { idle: 800, redline: 5200 };
@@ -330,6 +331,15 @@ export class Sound {
       this.note(150, t, 0.07, 0.22 * size, 'triangle');
       this.note(1500, t + 0.01, 0.02, 0.05 * size, 'square');
     }
+  }
+
+  /** The relay of the turn signals. @param on the lamps have just come on */
+  relay(on, inside) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    const v = inside ? 1 : 0.6;
+    this.puff(t, 0.022, on ? 2900 : 2100, 0.26 * v, 3);
+    this.note(on ? 820 : 610, t, 0.014, 0.05 * v, 'triangle');
   }
 
   note(freq, at, length, volume, type = 'sine') {

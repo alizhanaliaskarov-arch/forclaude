@@ -270,7 +270,7 @@ class Shell:
         g = zt - zs
         boxy = self.spec.get("boxy")
         edge = min(0.038 if boxy else 0.05, g * 0.3)
-        a1, a2, a3, a4, a5, belt = (0.975, 0.992, 0.984, 1, 0.996, 0.972) if boxy else (0.965, 0.988, 0.936, 1, 0.974, 0.948)
+        a1, a2, a3, a4, a5, belt = (0.975, 0.992, 0.984, 1, 0.996, 0.972) if boxy else (0.965, 0.988, self.spec.get("hollow", 0.936), 1, 0.974, 0.948)
         rail = 1 - (edge + min(0.030 if boxy else 0.055, g * 0.3)) / g  # height share where the painted roof rail starts
         hood = tag in ("nose", "hood")
         half = [

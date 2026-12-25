@@ -73,6 +73,8 @@ export class Game {
       }),
       map: driving(() => this.openMap()),
       lights: driving(() => this.switchLights()),
+      turn: driving((side) => this.car.signals.press(side)),
+      hazard: driving(() => this.car.signals.toggleHazard()),
       doors: driving(() => this.care.toggleSheet()),
       main: driving(() => this.care.main()),
       restart: driving(() => this.restart()),
@@ -1090,6 +1092,7 @@ export class Game {
       else if (this.progress.settings.sensors && Math.abs(sim.speed) < 4 && session?.state !== 'crash') this.sound.sensor(this.sensors.nearest, RANGE);
     }
     this.debris.update(this.paused ? 0 : dt, this.car.bonnet(this._focus), this.mode === 'free' || this.mode === 'race' ? this.car.damage.smoke : 0, this.canvas.height);
+    if (this.hud.setSignals(this.car.signals) && !this.paused) this.sound.relay(this.hud.blinking, this.car.model.interior);
     this.blow(!this.paused && this.mode !== 'menu' && this.input.horn);
     this.trails.update(this.paused ? 0 : dt, this.car.model.interior);
     this.sound.update(dt, this.paused ? null : this.car, this.cameraController.view.id === 'cockpit', this.air.rain, this.menu.open === 'garage' ? this.car.spec : null);

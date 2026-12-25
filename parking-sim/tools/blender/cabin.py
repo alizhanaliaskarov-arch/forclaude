@@ -405,7 +405,8 @@ def console(fr, sp, floor):
     for k in range(7):
         z = 0.332 + k * 0.0225
         rounded("rib", 0.321, 0.356, 1.900, 1.9070, z - 0.003, z + 0.003, "trim" if sport else "interior", 0.001, seg=1, **lean)
-    rounded("foot_rest", 0.630, 0.700, 1.86, 1.885, floor + 0.05, floor + 0.24, "trim", 0.008, tilt=-35, pivot=(1.87, floor + 0.12))
+    if max(st[4] for st in sp["stations"]) > 0.80:  # a narrow car has the wheel arch there
+        rounded("foot_rest", 0.630, 0.700, 1.86, 1.885, floor + 0.05, floor + 0.24, "trim", 0.008, tilt=-35, pivot=(1.87, floor + 0.12))
     for x in (0.40, -0.40):  # mats with a sewn edge
         z = floor + 0.060
         rounded("mat", x - 0.215, x + 0.215, 1.93, 2.60, z - 0.004, z + 0.007, "carpet", 0.004, seg=1)

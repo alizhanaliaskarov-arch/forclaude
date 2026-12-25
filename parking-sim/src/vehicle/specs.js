@@ -13,10 +13,11 @@ export const SEDAN = {
   zeroToHundred: 7.3, // seconds, as the physics test measures it
   mass: 1480,
   comHeight: 0.5, // centre of mass above the ground
-  comForward: 0.06,
+  comForward: 0.06, // from the middle between the axles
   inertia: { x: 2450, y: 2700, z: 620 }, // pitch, yaw, roll
 
   wheelbase: 2.8,
+  axles: 0, // the middle between the axles lies this far in front of the middle of the car
   trackHalf: 0.79,
   wheelRadius: 0.335,
   length: 4.7,
@@ -443,7 +444,188 @@ export const SUPER = car({
   drag: 0.44,
 });
 
-export const CARS = [SEDAN, HATCH, U70, U01, U09, U24, U44, SUV, PICKUP, VAN, FRAME, EXEC, COUPE, SUPER]; // in the order of the garage
+// The cars of Uzbek streets, of another invented make: small, plain and tireless, and one big one.
+export const KARVON = car({
+  id: 'karvon',
+  tank: 50, // litres
+  range: 13, // kilometres with a full tank, scaled to a small town
+  flap: [4.02, 0.78], // fuel door on the right: metres behind the front bumper, height
+  name: 'Чинор Карвон',
+  about: 'Седан девяностых, на котором выучился ездить весь город. Простой, лёгкий и всё прощает.',
+  price: 0,
+  zeroToHundred: 10.9,
+  mass: 1025,
+  comHeight: 0.48,
+  comForward: 0.12,
+  wheelbase: 2.52,
+  axles: 0.128,
+  trackHalf: 0.7,
+  wheelRadius: 0.29,
+  length: 4.516,
+  outline: [[2.279, 0.26], [2.253, 0.62], [2.23, 0.748], [2.207, 0.775], [2.131, 0.802], [1.94, 0.819], [1.543, 0.835], [0.087, 0.851], [-0.751, 0.852], [-2.138, 0.801], [-2.218, 0.774], [-2.237, 0.74], [-2.25, 0.613], [-2.255, 0.281]],
+  levels: [0.25, 0.35, 0.84, 0.95],
+  roof: { y: 1.08, z: -0.25, half: [0.52, 0.19, 0.76] },
+  glass: [0.98, 0.36, -0.88, -1.36],
+  drive: 'front',
+  suspension: { stiffness: 30, compression: 1.8, relaxation: 2.7 },
+  grip: { front: 0.94, rear: 0.99, handbrakeRear: 0.56 },
+  steer: { max: 36 * deg, wheelTurns: 1.4, lateralLimit: 9.6 },
+  engine: { redline: 6200, torque: torque(118), braking: 30, shake: 1.6 },
+  gearbox: { final: 3.8 },
+  drag: 0.42,
+});
+
+export const GILOS = car({
+  id: 'gilos',
+  tank: 35, // litres
+  range: 13, // kilometres with a full tank, scaled to a small town
+  flap: [3.14, 0.8], // fuel door on the right: metres behind the front bumper, height
+  name: 'Чинор Гилос',
+  about: 'Круглые глаза и три с половиной метра длины: самая короткая в гараже, встанет в любую щель.',
+  price: 3000,
+  zeroToHundred: 14.3,
+  mass: 800,
+  comHeight: 0.48,
+  comForward: 0.1,
+  wheelbase: 2.34,
+  axles: -0.027,
+  trackHalf: 0.64,
+  wheelRadius: 0.264,
+  length: 3.497,
+  outline: [[1.77, 0.26], [1.746, 0.562], [1.701, 0.638], [1.656, 0.681], [1.589, 0.709], [1.472, 0.736], [1.086, 0.752], [-0.811, 0.757], [-1.336, 0.738], [-1.525, 0.719], [-1.652, 0.673], [-1.709, 0.619], [-1.732, 0.532], [-1.744, 0.281]],
+  levels: [0.26, 0.36, 0.86, 0.99],
+  roof: { y: 1.15, z: -0.42, half: [0.48, 0.23, 0.74] },
+  glass: [0.91, 0.35, -1.25, -1.56],
+  drive: 'front',
+  suspension: { stiffness: 32 },
+  grip: { front: 0.9, rear: 0.95, handbrakeRear: 0.55 },
+  steer: { max: 37 * deg, wheelTurns: 1.35, lateralLimit: 9 },
+  engine: { idle: 900, redline: 6200, torque: torque(70), braking: 22, shake: 2 },
+  gearbox: { final: 4.2 },
+  drag: 0.42,
+});
+
+export const NON = car({
+  id: 'non',
+  tank: 37, // litres
+  range: 12, // kilometres with a full tank, scaled to a small town
+  flap: [2.98, 0.74], // fuel door on the right: metres behind the front bumper, height
+  name: 'Чинор Нон',
+  about: 'Фургончик-буханка: мотор под сиденьями, двери вбок, носа почти нет. Не спешит, зато всё видно.',
+  price: 5000,
+  zeroToHundred: 17.2,
+  mass: 870,
+  comHeight: 0.5,
+  comForward: 0.02,
+  wheelbase: 1.84,
+  axles: 0.082,
+  trackHalf: 0.6,
+  wheelRadius: 0.262,
+  length: 3.485,
+  outline: [[1.762, 0.26], [1.753, 0.517], [1.712, 0.667], [1.666, 0.685], [1.49, 0.699], [-0.316, 0.723], [-1.636, 0.681], [-1.707, 0.663], [-1.729, 0.617], [-1.74, 0.259]],
+  levels: [0.26, 0.36, 0.9, 1.02],
+  roof: { y: 1.4, z: -0.3, half: [0.5, 0.32, 1.05] },
+  glass: [1.38, 0.96, -1.4, -1.6],
+  suspension: { rest: 0.32, travel: 0.18, stiffness: 32 },
+  grip: { front: 0.82, rear: 0.88, handbrakeRear: 0.55 },
+  steer: { max: 37 * deg, wheelTurns: 1.5, lateralLimit: 7.4 },
+  engine: { idle: 900, redline: 5800, torque: torque(70), braking: 24, shake: 2.2 },
+  gearbox: { final: 4.9 },
+  drag: 0.56,
+});
+
+export const OSMON = car({
+  id: 'osmon',
+  tank: 47, // litres
+  range: 13, // kilometres with a full tank, scaled to a small town
+  flap: [4.05, 0.85], // fuel door on the right: metres behind the front bumper, height
+  name: 'Чинор Осмон',
+  about: 'Высокий и просторный, любимец таксистов. Мягко едет и помещает пять человек с вещами.',
+  price: 12000,
+  zeroToHundred: 10.9,
+  mass: 1170,
+  comHeight: 0.52,
+  comForward: 0.12,
+  wheelbase: 2.62,
+  axles: 0.059,
+  trackHalf: 0.745,
+  wheelRadius: 0.312,
+  length: 4.479,
+  outline: [[2.259, 0.26], [2.235, 0.666], [2.211, 0.76], [2.196, 0.788], [2.149, 0.823], [2.068, 0.844], [1.757, 0.867], [-0.825, 0.875], [-1.622, 0.857], [-2.021, 0.83], [-2.133, 0.809], [-2.19, 0.776], [-2.207, 0.753], [-2.22, 0.705], [-2.236, 0.281]],
+  levels: [0.27, 0.37, 0.92, 1.04],
+  roof: { y: 1.18, z: -0.28, half: [0.54, 0.2, 0.78] },
+  glass: [1.06, 0.4, -0.93, -1.45],
+  drive: 'front',
+  suspension: { stiffness: 28 },
+  grip: { front: 0.95, rear: 1.0, handbrakeRear: 0.58 },
+  steer: { max: 37 * deg, lateralLimit: 9.6 },
+  engine: { redline: 6300, torque: torque(136), braking: 32, shake: 1.2 },
+  gearbox: { final: 3.8 },
+  drag: 0.44,
+});
+
+export const SHAMOL = car({
+  id: 'shamol',
+  tank: 60, // litres
+  range: 13, // kilometres with a full tank, scaled to a small town
+  flap: [4.08, 0.81], // fuel door on the right: metres behind the front bumper, height
+  name: 'Чинор Шамол',
+  about: 'Плавные линии и фары каплями. Тише и крепче «Карвона», хорошо держит поворот.',
+  price: 14000,
+  zeroToHundred: 10.2,
+  mass: 1235,
+  comHeight: 0.5,
+  comForward: 0.12,
+  wheelbase: 2.6,
+  axles: 0.077,
+  trackHalf: 0.74,
+  wheelRadius: 0.31,
+  length: 4.515,
+  outline: [[2.279, 0.26], [2.25, 0.657], [2.225, 0.746], [2.208, 0.775], [2.156, 0.814], [2.068, 0.836], [1.74, 0.861], [1.31, 0.868], [-0.915, 0.864], [-1.592, 0.853], [-2.096, 0.808], [-2.171, 0.781], [-2.209, 0.752], [-2.23, 0.711], [-2.246, 0.584], [-2.254, 0.282]],
+  levels: [0.26, 0.36, 0.88, 0.99],
+  roof: { y: 1.12, z: -0.3, half: [0.53, 0.19, 0.78] },
+  glass: [0.96, 0.3, -0.94, -1.52],
+  drive: 'front',
+  suspension: { stiffness: 31, compression: 2, relaxation: 3 },
+  grip: { front: 0.99, rear: 1.04, handbrakeRear: 0.6 },
+  steer: { max: 36 * deg, lateralLimit: 10 },
+  engine: { redline: 6300, torque: torque(152), braking: 34, shake: 1 },
+  gearbox: { final: 3.8 },
+  drag: 0.42,
+});
+
+export const SULTON = car({
+  id: 'sulton',
+  tank: 60, // litres
+  range: 12.5, // kilometres with a full tank, scaled to a small town
+  flap: [4.5, 0.815], // fuel door on the right: metres behind the front bumper, height
+  name: 'Чинор Султон',
+  about: 'Самый важный «Чинор»: почти пять метров, крыша одной линией, турбомотор.',
+  price: 30000,
+  zeroToHundred: 6.6,
+  mass: 1570,
+  comHeight: 0.5,
+  comForward: 0.12,
+  wheelbase: 2.83,
+  axles: 0.066,
+  trackHalf: 0.8,
+  wheelRadius: 0.352,
+  length: 4.922,
+  outline: [[2.48, 0.26], [2.435, 0.787], [2.419, 0.826], [2.351, 0.878], [2.251, 0.901], [1.898, 0.925], [1.235, 0.932], [-1.312, 0.927], [-1.778, 0.918], [-2.262, 0.875], [-2.343, 0.853], [-2.416, 0.805], [-2.434, 0.768], [-2.451, 0.66], [-2.459, 0.273]],
+  levels: [0.28, 0.37, 0.89, 1.0],
+  roof: { y: 1.14, z: -0.4, half: [0.58, 0.19, 0.88] },
+  glass: [0.96, 0.3, -1.05, -1.86],
+  drive: 'front',
+  suspension: { stiffness: 29 },
+  grip: { front: 1.06, rear: 1.09, handbrakeRear: 0.62 },
+  steer: { max: 37 * deg, lateralLimit: 10.4 },
+  engine: { redline: 6300, torque: [[800, 160], [1500, 265], [2500, 305], [4000, 305], [5200, 285], [6000, 235], [6400, 170]], braking: 50, shake: 0.7 },
+  gearbox: { final: 3.3, shiftTime: 0.18 },
+  drag: 0.44,
+});
+
+// in the order of the garage: the free ones, then by price
+export const CARS = [SEDAN, HATCH, U70, KARVON, GILOS, U01, NON, U09, U24, U44, OSMON, SHAMOL, SUV, PICKUP, VAN, SULTON, FRAME, EXEC, COUPE, SUPER];
 export const carById = (id) => CARS.find((c) => c.id === id);
 export const modelOf = (spec) => `./models/${spec.id}.glb`;
 
@@ -506,6 +688,12 @@ const FIRST_LOOK = {
   frame: { paint: 'green', rim: 'star', rimColor: 'silver' },
   exec: { paint: 'navy', rim: 'twin', rimColor: 'silver' },
   super: { paint: 'yellow', rim: 'twin', rimColor: 'black' },
+  karvon: { paint: 'white', rim: 'steel', rimColor: 'silver' },
+  gilos: { paint: 'yellow', rim: 'steel', rimColor: 'silver' },
+  non: { paint: 'white', rim: 'steel', rimColor: 'white' },
+  osmon: { paint: 'silver', rim: 'star', rimColor: 'silver' },
+  shamol: { paint: 'navy', rim: 'multi', rimColor: 'silver' },
+  sulton: { paint: 'black', rim: 'twin', rimColor: 'silver' },
 };
 export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 

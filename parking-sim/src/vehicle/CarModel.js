@@ -5,6 +5,7 @@ import { Instruments } from './Instruments.js';
 import { RearCamera } from './RearCamera.js';
 import { cabinOf } from './cabins.js';
 import { Headlights } from './Headlights.js';
+import { TurnLamps } from './TurnSignals.js';
 import { Mirrors } from './Mirrors.js';
 import { Wipers } from './Wipers.js';
 import { Bodywork, wearable } from './bodywork.js';
@@ -109,6 +110,7 @@ export class CarModel {
     this.bodywork = new Bodywork(body);
     this.wipers.drops.geometry = part('glass').geometry; // that has just been cut finer
     this.headlights = new Headlights(this.root, part('headlight').geometry, part('taillight').geometry, detail === 'high' ? 1024 : 0);
+    this.turnLamps = new TurnLamps(this.root, M.amber, part('amber').geometry, this.dims.length);
     this.lit = false;
     this.mirrors = new Mirrors(mirrorFaces, ud, detail === 'low' ? 2 : 1);
     this.rearCamera = new RearCamera(part('screen'), ud, this.dims);
@@ -302,7 +304,8 @@ export class CarModel {
     this.steering.quaternion.copy(this._q).multiply(this.steeringBase);
   }
 
-  setLights({ brake = false, reverse = false } = {}) {
+  setLights({ brake = false, reverse = false, left = false, right = false } = {}) {
+    this.turnLamps.set(left, right);
     this.materials.taillight.emissiveIntensity = brake ? 1.9 : this.lit ? 1.05 : 0.55;
     this.materials.brake_light.emissiveIntensity = brake ? 3 : 0;
     this.materials.reverse_light.emissiveIntensity = reverse ? 1.8 : 0;
@@ -381,5 +384,6 @@ export class CarModel {
     this.dice.dispose();
     this.stickers.dispose();
     this.headlights.dispose();
+    this.turnLamps.dispose();
   }
 }

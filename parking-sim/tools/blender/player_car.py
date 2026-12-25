@@ -35,7 +35,7 @@ def between(top, bottom, f0, f1, u0=None, u1=None):
 
 
 def emblem(radius, style="chevron"):
-    """A round badge facing +Z: dark disc, bright ring and a chevron, or three waves for the other brand."""
+    """A round badge facing +Z: dark disc, bright ring and a chevron, three waves or a leaf for the other brands."""
     r = radius
     disc = lathe("disc", [(0.0, r * 0.9), (0.003, r * 0.9), (0.004, 0.0)], "trim", 36, TO_Z)
     ring = lathe("ring", [(-0.004, r), (0.006, r), (0.008, r * 0.94), (0.006, r * 0.86), (-0.004, r * 0.86)], "chrome", 48, TO_Z)
@@ -49,6 +49,21 @@ def emblem(radius, style="chevron"):
                 y = k * r * 0.36 + math.sin(math.pi * 2 * x / (r * 0.92)) * r * 0.13
                 rows.append([(x, y - r * 0.075, 0.001), (x, y + r * 0.075, 0.001), (x, y + r * 0.055, 0.0075), (x, y - r * 0.055, 0.0075)])
             arms.append(slab("wave", rows, "chrome", 0.0004))
+        return join([disc, ring] + arms, "emblem")
+    if style == "leaf":  # five lobes on a stalk
+        half = [(0.0, 0.76), (0.13, 0.44), (0.30, 0.52), (0.27, 0.27), (0.68, 0.26), (0.44, 0.05), (0.60, -0.20), (0.22, -0.20), (0.0, -0.32)]
+        rim = [(x * r, y * r) for x, y in half + [(-x, y) for x, y in reversed(half[1:-1])]]
+        rim, n = rim[::-1], len(rim)
+        bm = bmesh.new()
+        lo, hi = ([bm.verts.new((x, y, z)) for x, y in rim] for z in (0.001, 0.0072))
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+        c = bm.verts.new((0, 0, 0.0085))
+        for i in range(n):
+            bm.faces.new((hi[i], hi[(i + 1) % n], c))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        arms = [smooth(new_object("leaf", bm, ["chrome"]), 35), box("stalk", -r * 0.045, r * 0.045, -r * 0.74, -r * 0.2, 0.001, 0.0065, "chrome")]
         return join([disc, ring] + arms, "emblem")
     for sgn in (1, -1):
         a = box("arm", -r * 0.10, r * 0.10, -r * 0.62, r * 0.42, 0.001, 0.008, "chrome")
@@ -72,7 +87,7 @@ def rear_bumper_line(sh, z, step=0.05, width=0.006):
     sp = sh.spec
     axle, r = sp["front_axle"] + sp["wheelbase"], sp["wheel_r"] + 0.065
     start = axle + math.sqrt(max(0, r * r - (z - sp["wheel_r"] - 0.005) ** 2)) + 0.012
-    corner = sh.L - 0.40
+    corner = max(sh.L - 0.40, start + 0.04)  # a very short tail
     right = [sh.side(s, z) for s, _ in path([(start, 0), (corner, 0)], step)]
     right += [sh.aim(0.55, corner, z, (-math.cos(a), -math.sin(a), 0)) for a in (math.radians(9 * i) for i in range(1, 10))]
     right += [sh.back(x, z) for x, _ in path([(0.55, 0), (0.0, 0)], step)]
@@ -414,7 +429,9 @@ def sides_and_roof(sh):
     window_ends(sh, lower, upper)
     # wipers, heated rear window, shark fin
     w0 = ws[0] - 1.46
-    for pts in ([(0.70, 1.518 + w0), (0.10, 1.605 + w0)], [(0.02, 1.518 + w0), (-0.56, 1.605 + w0)]):
+    kw = max(x[4] for x in sp["stations"]) / 0.93
+    kw = 1 if kw > 0.85 else kw * 0.92  # shorter ones on a narrow windscreen
+    for pts in ([(0.70 * kw, 1.518 + w0), (0.10 * kw, 1.605 + w0)], [(0.02 * kw, 1.518 + w0), (-0.56 * kw, 1.605 + w0)]):
         sh.strip("wiper", [sh.top(x, s) for x, s in path(pts)], 0.011, 0.012, "trim", lift=0.004)
         sh.strip("wiper_arm", [sh.top(x, s) for x, s in path([(pts[0][0] - 0.02, 1.445 + w0), ((pts[0][0] + pts[1][0]) / 2, 1.555 + w0)])], 0.009, 0.008, "trim", lift=0.014)
     k0 = (next(x[0] for x in sp["stations"] if x[0] > rg[0]) - rg[0]) / 0.66

@@ -29,7 +29,7 @@ export class VehiclePhysics {
     const body = R.RigidBodyDesc.dynamic()
       .setAdditionalMassProperties(
         spec.mass,
-        { x: 0, y: spec.comHeight, z: spec.comForward },
+        { x: 0, y: spec.comHeight, z: spec.axles + spec.comForward },
         spec.inertia,
         { x: 0, y: 0, z: 0, w: 1 },
       )
@@ -58,10 +58,10 @@ export class VehiclePhysics {
     const hardY = spec.wheelRadius + sus.rest - sag + (sus.drop || 0); // at ride height when parked; a lowered body moves its springs up
     const zf = spec.wheelbase / 2;
     this.wheelPos = [
-      { x: spec.trackHalf, z: zf },
-      { x: -spec.trackHalf, z: zf },
-      { x: spec.trackHalf, z: -zf },
-      { x: -spec.trackHalf, z: -zf },
+      { x: spec.trackHalf, z: spec.axles + zf },
+      { x: -spec.trackHalf, z: spec.axles + zf },
+      { x: spec.trackHalf, z: spec.axles - zf },
+      { x: -spec.trackHalf, z: spec.axles - zf },
     ];
     this.hardY = hardY;
     this.wheelPos.forEach((p, i) => {

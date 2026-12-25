@@ -137,6 +137,14 @@ function pump(g, x, y, color) {
   g.stroke();
 }
 
+/** The arrow of a turn signal. @param side 1 = left */
+function arrow(g, x, y, side) {
+  g.fillStyle = '#35d07c';
+  g.beginPath();
+  for (const [i, [a, b]] of [[-15, 0], [0, -13], [0, -6], [14, -6], [14, 6], [0, 6], [0, 13]].entries()) g[i ? 'lineTo' : 'moveTo'](x + a * side, y + b);
+  g.fill();
+}
+
 class GaugeCluster {
   constructor({ dials, accent }) {
     this.s = STYLES[dials];
@@ -154,8 +162,8 @@ class GaugeCluster {
     this.update({ kmh: 0, rpm: 0, gear: 'D1', fuel: 1, lit: false });
   }
 
-  update({ kmh, rpm, gear, fuel, lit }) {
-    const key = `${kmh.toFixed(0)}|${(rpm / 40).toFixed(0)}|${gear}|${(fuel * 50).toFixed(0)}|${lit}`;
+  update({ kmh, rpm, gear, fuel, lit, left = false, right = false }) {
+    const key = `${kmh.toFixed(0)}|${(rpm / 40).toFixed(0)}|${gear}|${(fuel * 50).toFixed(0)}|${lit}|${left}|${right}`;
     if (key === this.shown) return;
     this.shown = key;
     const { g, s } = this;
@@ -180,6 +188,8 @@ class GaugeCluster {
       if (low) pump(g, W / 2 - 66, 196, '#ff9a2a');
     }
     if (lit) beam(g, W / 2 + (this.accent ? 68 : 66), 194, '#4fd08a');
+    if (left) arrow(g, W / 2 - 62, 24, 1);
+    if (right) arrow(g, W / 2 + 62, 24, -1);
     this.texture.needsUpdate = true;
   }
 }

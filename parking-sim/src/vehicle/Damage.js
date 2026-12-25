@@ -91,7 +91,7 @@ export class Damage {
     const u = (hit.u0 + hit.u1) / 2;
     const x = nx * hit.s0 + nz * u;
     const z = nz * hit.s0 - nx * u;
-    if (hit.v > 3 && z > this.spec.wheelbase / 2 - 0.7 && Math.abs(x) > 0.3) {
+    if (hit.v > 3 && z - this.spec.axles > this.spec.wheelbase / 2 - 0.7 && Math.abs(x) > 0.3) {
       this.pull = clamp(this.pull + Math.sign(x) * 0.004 * (hit.v - Math.max(3, before)), -0.045, 0.045);
     }
     return hit;
@@ -111,8 +111,8 @@ export class Damage {
 
   /** Bodywork gives way less around the wheels, which are hard. */
   guard(x, y, z) {
-    const { wheelRadius: R, wheelbase, trackHalf } = this.spec;
-    const d = Math.hypot(Math.abs(z) - wheelbase / 2, y - R);
+    const { wheelRadius: R, wheelbase, trackHalf, axles } = this.spec;
+    const d = Math.hypot(Math.abs(z - axles) - wheelbase / 2, y - R);
     const near = 1 - smooth((d - R) / 0.5);
     return 1 - 0.6 * near * smooth((Math.abs(x) - trackHalf + 0.45) / 0.25);
   }

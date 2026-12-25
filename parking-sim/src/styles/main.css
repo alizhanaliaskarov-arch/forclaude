@@ -216,7 +216,7 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 .care .act:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .scheme { display: block; width: 100%; height: auto; max-height: 120px; }
 /* on a phone the sheet takes the place of the instruments: they say nothing while the car stands */
-.touch.caring .dash, .touch.caring .radar { visibility: hidden; }
+.touch.caring .dash, .touch.caring .radar, .touch.caring .signals { visibility: hidden; }
 .scheme .body { fill: #565b61; stroke: var(--paint); stroke-width: 2.4; }
 .scheme .window { fill: #1d2126; }
 .scheme .part { fill: #6b7178; stroke: var(--asphalt); stroke-width: 2.4; stroke-linejoin: round; }
@@ -228,6 +228,19 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 .steer,
 .horn,
 .pedals { display: none; }
+
+/* turn signals and hazard lights: over the steering wheel, or over the instruments */
+.signals { position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(128px + var(--safe-b)); display: flex; gap: 6px; }
+.signals button { display: grid; place-items: center; width: 46px; height: 38px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 11px; background: var(--panel); color: #d9dbdc; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+.signals svg { width: 24px; height: 24px; fill: currentColor; fill-rule: evenodd; }
+.signals #btnHazard { color: #ff6a55; }
+.signals [aria-pressed='true'] { border-color: #35d07c; }
+.signals button.lit { background: #1f9d58; color: #fff; }
+.signals #btnHazard[aria-pressed='true'] { border-color: #ff6a55; }
+.signals #btnHazard.lit { background: #c93a2e; color: #fff; }
+.signals button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.touch .signals { right: auto; left: calc(18px + var(--safe-l)); bottom: calc(182px + var(--safe-b)); width: 156px; }
+.touch .signals button { flex: 1; width: 0; height: 46px; }
 
 /* the hub of the wheel */
 .touch .horn {
@@ -329,6 +342,7 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
   .chip { padding: 8px 10px; font-size: 12px; }
   .hint { font-size: 12px; }
   .touch .steer { width: 138px; height: 138px; }
+  .touch .signals { bottom: calc(164px + var(--safe-b)); width: 138px; }
   .touch .horn { left: calc(59px + var(--safe-l)); bottom: calc(59px + var(--safe-b)); }
   .touch .pedal, .touch .lever, .touch .hand { width: 74px; }
   .touch .dash { bottom: calc(196px + var(--safe-b)); }
@@ -403,7 +417,7 @@ body:not(.race-mode) .race-only { display: none; }
   border-radius: 14px;
   background: var(--panel);
 }
-.touch .radar { bottom: calc(188px + var(--safe-b)); }
+.touch .radar { bottom: calc(240px + var(--safe-b)); }
 
 /* the city: a small map that opens the big one */
 .minimap {
@@ -529,6 +543,8 @@ body:not(.race-mode) .race-only { display: none; }
 .garage .row { grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 16px; }
 .garage .stall { grid-template-rows: 14px minmax(0, 1fr) 22px; height: 112px; cursor: pointer; }
 .garage .bay .car { height: 70px; }
+.touch .garage .row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 62px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
+.touch .garage .row::-webkit-scrollbar { display: none; }
 .garage .stall.locked .car { opacity: 0.55; }
 .garage .stall > :last-child { font-size: 14px; letter-spacing: -0.02em; white-space: nowrap; }
 .need { display: inline-flex; align-items: center; gap: 3px; font: 800 17px/1 var(--sign-font); }
@@ -749,6 +765,7 @@ body:not(.race-mode) .race-only { display: none; }
   .result .panel > .medal { width: 48px; height: 48px; }
   .touch .status { top: calc(112px + var(--safe-t)); }
   .touch .radar { left: calc(190px + var(--safe-l)); bottom: calc(18px + var(--safe-b)); width: 84px; height: 112px; }
+  .touch .signals { left: calc(190px + var(--safe-l)); bottom: calc(140px + var(--safe-b)); width: 144px; }
   .touch .dash { left: calc(50% + 24px); }
   .touch .care { bottom: calc(14px + var(--safe-b)); width: min(330px, 100% - 392px - var(--safe-l) - var(--safe-r)); padding: 10px 12px 12px; }
   .care-row { margin-top: 9px; }

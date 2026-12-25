@@ -287,6 +287,19 @@ def rear_engine(sh, s0, s1, zf):
     sh.add(beveled(box("plenum", -0.075, 0.075, y(a + 0.01), y(b - 0.05), z - 0.075, z - 0.012, "trim"), 0.022, 4))
 
 
+def service_bay(sh):
+    """Behind the flap of a van without a nose: washer bottle, brake fluid, fuses. The engine is elsewhere."""
+    sp = sh.spec
+    kx = max(st[4] for st in sp["stations"]) / 0.93
+    s0, s1, xo, zf = 0.055, bonnet_half(sh)[-1][1] + 0.010, 0.76 * kx, sp["round_head"][1] + sp["round_head"][2] + 0.045
+    under = lambda x, s: sh.top(x, s)[0].z
+    tub(sh, s0, s1, xo, lambda s: under(xo - 0.03, max(s, 0.07)) - 0.035, zf, sp["front_axle"] + 9, "underbody", n=8)
+    y = lambda f: sh.Y(s0 + (s1 - s0) * f)
+    top = min(under(0.4, s0 + 0.05), under(0, s0 + 0.05)) - 0.05
+    for name, x0, x1, a, b, z, mat in (("tank", 0.14, 0.42, 0.25, 0.85, top, "headliner"), ("fuses", -0.42, -0.18, 0.35, 0.85, top - 0.01, "trim"), ("fluid", -0.10, 0.04, 0.4, 0.8, top - 0.005, "headliner"), ("latch", -0.03, 0.03, 0.08, 0.2, top, "rim")):
+        sh.add(beveled(box(name, x0, x1, y(a), y(b), zf, max(z, zf + 0.03), mat), 0.010, 3))
+
+
 def engine_bay(sh):
     sp = sh.spec
     half = bonnet_half(sh)
@@ -448,7 +461,7 @@ def split(sh, exterior, upper):
     doors = door_outlines(sh, upper)
     half = lid_half(sh)
     pillars(sh, doors)
-    (front_trunk if sp.get("rear_engine") else engine_bay)(sh)
+    (front_trunk if sp.get("rear_engine") else service_bay if sp.get("short_nose") else engine_bay)(sh)
     luggage(sh, half)
     sheets = {}
     keys = [("door_fl", "door_fr"), ("door_rl", "door_rr")]

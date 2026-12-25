@@ -23,6 +23,12 @@ const CABINS = {
   frame: cabin({ roof: 0x3a3634, interior: 0x1e1f21, lower: 0x712f22, seat: 0x7a3223, insert: 0x8b3c2a, stitch: 0xe3cdb0, decor: 'lacquer', decorColor: 0x101113, ambient: 0xffd9a0 }),
   exec: cabin({ roof: 0x9c8f7d, interior: 0x231d1a, lower: 0xa38f75, seat: 0xa9947a, insert: 0xb7a48b, carpet: 0x40372e, stitch: 0x5e4a36, decor: 'wood', decorColor: 0x5a3622, ambient: 0xffc98a, accent: '#f2d6a2' }),
   super: cabin({ roof: 0x47484a, interior: 0x17181a, lower: 0x1a1b1d, seat: 0x151617, insert: 0x26282b, stitch: 0xffc928, decor: 'carbon', decorColor: 0x5a5e66, ambient: 0xffc22e }),
+  karvon: cabin({ roof: 0x8d8c88, interior: 0x36383b, lower: 0x55585c, seat: 0x4a4d52, insert: 0x5f646b, carpet: 0x2a2b2e, stitch: 0x83888f, decor: 'vinyl', decorColor: 0x46494d, fabric: 'cloth', ambient: 0x8fd89a, accent: '#9be08a' }),
+  gilos: cabin({ interior: 0x2e3136, lower: 0x6b6f75, seat: 0x3d434c, insert: 0x9a4a3c, stitch: 0xd8d2c8, decor: 'metal', decorColor: 0xa9adb2, fabric: 'cloth', ambient: 0xffb070 }),
+  non: cabin({ roof: 0x9a978f, interior: 0x34363a, lower: 0x5d5f62, seat: 0x3f4247, insert: 0x5a6470, carpet: 0x26272a, stitch: 0x7d838a, decor: 'vinyl', decorColor: 0x404347, dials: 'classic', fabric: 'vinyl' }),
+  osmon: cabin({ lower: 0x4c4841, seat: 0x393631, insert: 0x59544b, stitch: 0x9f978a, decor: 'metal', decorColor: 0x82868b, fabric: 'cloth', ambient: 0x79c8ff, accent: '#7fd0ff' }),
+  shamol: cabin({ interior: 0x28282a, lower: 0x857762, seat: 0x7c705d, insert: 0x918470, carpet: 0x37322b, stitch: 0x4f4638, decor: 'wood', decorColor: 0x74492c, fabric: 'cloth', ambient: 0x8fe3a0 }),
+  sulton: cabin({ lower: 0x5b3a28, seat: 0x64402b, insert: 0x744c34, stitch: 0xe5d3b4, decor: 'lacquer', decorColor: 0x141517, ambient: 0x74b8ff }),
 };
 
 export const cabinOf = (id) => CABINS[id] || base;

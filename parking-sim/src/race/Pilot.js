@@ -28,7 +28,7 @@ export class Pilot {
     const { line, spec, back } = this;
     const v = Math.abs(pose.speed);
     const yaw = back ? pose.yaw + Math.PI : pose.yaw;
-    const half = spec.wheelbase / 2;
+    const half = spec.wheelbase / 2 - spec.axles;
     const [x, z] = [pose.x - Math.sin(pose.yaw) * half, pose.z - Math.cos(pose.yaw) * half]; // rear axle
     const here = line.locate(pose.x, pose.z, this.s);
     this.s = here.s;
