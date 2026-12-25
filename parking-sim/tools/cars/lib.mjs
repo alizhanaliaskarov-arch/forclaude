@@ -130,8 +130,8 @@ export const block = (x0, x1, y0, y1, z0, z1, r = 0.015) => move(new RoundedBoxG
 export const pipe = (pts, r, k = 24) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), k, r, 10);
 export const can = (r, h, x, y, z) => move(new THREE.CylinderGeometry(r, r, h, 24), x, y, z);
 export const wallAt = (z, half, y0, y1, ry) => move(new THREE.PlaneGeometry(half * 2, y1 - y0), 0, (y0 + y1) / 2, z, 0, ry);
-/** Draws strips that lie on the windscreen. @param windows geometries of the fixed glass */
-export function onScreen(windows) {
+/** Draws strips that lie on the windscreen. @param windows geometries of the fixed glass @param even the foot of the glass as a smooth curve, where the model has it in steps */
+export function onScreen(windows, even = false) {
   const screenGlass = new THREE.Group();
   for (const g of windows) screenGlass.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
   const ray = new THREE.Raycaster();
@@ -139,10 +139,12 @@ export function onScreen(windows) {
     ray.set(new THREE.Vector3(x, 3, z), new THREE.Vector3(0, -1, 0));
     return ray.intersectObject(screenGlass, true)[0]?.point;
   };
-  const foot = (x) => {
+  const found = (x) => {
     for (let z = 1.2; z > 0; z -= 0.01) if (onGlass(x, z)) return z;
     throw new Error('no windscreen at ' + x);
   };
+  const [near, far] = even ? [found(0.05), found(0.55)] : [];
+  const foot = (x) => (even ? near + ((far - near) * (x * x - 0.0025)) / 0.3 : found(x));
   const strip = (a, b, wide, high, lift) => {
     const n = 14;
     const rows = Array.from({ length: n + 1 }, (_, i) => {

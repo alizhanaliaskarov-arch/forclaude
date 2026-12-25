@@ -23,6 +23,8 @@ export const ENGINES = {
   bmw: { ...FOUR, at: even(6), pipe: [0, 1, 0, 1, 0, 1], length: [6.4, 6.9], ring: 0.56, body: [[108, 3, 0.95], [272, 4, 0.85], [790, 4, 0.45]], cut: 2700, uneven: 0.045, tick: 0.03, breath: 0.4, turbo: 0.75, pops: 1, loud: 1.2 },
   // a V6: smoother and quieter than the straight six next to it
   mercedes: { ...FOUR, at: even(6), pipe: [0, 1, 0, 1, 0, 1], length: [7.2, 7.9], ring: 0.5, body: [[92, 3, 1], [214, 4, 0.75], [600, 4, 0.3]], cut: 1700, uneven: 0.035, tick: 0.02, breath: 0.3, loud: 0.9 },
+  // a big lazy V8 behind a long silencer
+  landcruiser: { ...V8, cut: 1350, uneven: 0.05, breath: 0.24, loud: 1.05 },
   sedan: FOUR,
   hatch: { ...FOUR, length: [5.3], body: [[136, 3, 0.9], [310, 4, 0.6], [740, 5, 0.28]], cut: 1700 },
   suv: { ...FOUR, at: even(6), pipe: [0, 1, 0, 1, 0, 1], length: [7, 7.9], body: [[104, 3, 1], [236, 4, 0.6], [560, 5, 0.25]], cut: 1500, uneven: 0.06 },

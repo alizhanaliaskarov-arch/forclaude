@@ -12,7 +12,7 @@ for (const f of readdirSync('dist/assets')) copyFileSync(`dist/assets/${f}`, `${
 
 // one module per model, so that a car is only fetched when somebody wants to see it; zipped, or a
 // phone would download two and a half times as much
-const models = ['bmw.glb', 'mercedes.glb', 'parked.glb', 'wheels.glb']; // what the game loads
+const models = ['bmw.glb', 'mercedes.glb', 'landcruiser.glb', 'parked.glb', 'wheels.glb']; // what the game loads
 for (const f of models) writeFileSync(`${OUT}/assets/${f.replace('.glb', '.model.js')}`, `export default '${gzipSync(readFileSync(`dist/models/${f}`), { level: 9 }).toString('base64')}';\n`);
 
 // for browsers that cannot unzip by themselves

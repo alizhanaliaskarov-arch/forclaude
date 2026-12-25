@@ -12,6 +12,7 @@ await RAPIER.init();
 // what differs from car to car: lowest and highest value that still feels like this kind of car
 const EXPECT = {
   bmw: { hundred: [3.4, 4.8], stop: [30, 44], top: [250, 330], circle: [8, 12], grip: [0.75, 1.35], roll: [0.5, 5] },
+  landcruiser: { hundred: [7.8, 9.4], stop: [36, 52], top: [185, 225], circle: [8, 12], grip: [0.6, 1.1], roll: [2, 8] },
   mercedes: { hundred: [5.9, 7.2], stop: [32, 46], top: [220, 262], circle: [8, 12], grip: [0.7, 1.25], roll: [1, 6] },
 };
 let spec;

@@ -190,8 +190,40 @@ export const MERCEDES = car({
   drag: 0.42,
 });
 
+export const LANDCRUISER = car({
+  id: 'landcruiser',
+  tank: 93, // litres
+  range: 11, // kilometres with a full tank, scaled to a small town
+  flap: [4.05, 1.02], // fuel door on the right: metres behind the front bumper, height
+  name: 'Toyota Land Cruiser 200',
+  about: 'Большой внедорожник: V8 на 309 сил, полный привод и высокая посадка. Бордюры ему нипочём, но в поворотах он кренится.',
+  credit: '3D-модель: <a href="https://sketchfab.com/3d-models/toyota-land-cruiser-5d9786f638b24c8ead09bb158dc8812d" target="_blank" rel="noopener">Toyota_land_cruiser</a>, автор <a href="https://sketchfab.com/JeanWallace10" target="_blank" rel="noopener">Jean-llace cars™</a>, лицензия <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, с изменениями.',
+  price: 0,
+  zeroToHundred: 8.6,
+  mass: 2650,
+  comHeight: 0.68,
+  comForward: 0.05,
+  wheelbase: 2.838,
+  axles: 0.119,
+  trackHalf: 0.774,
+  wheelRadius: 0.393,
+  length: 4.99,
+  outline: [[2.472, 0.333], [2.435, 0.502], [2.227, 0.879], [2.191, 0.91], [2.072, 0.946], [1.955, 0.96], [0.857, 0.98], [-1.806, 0.976], [-2.282, 0.954], [-2.343, 0.944], [-2.388, 0.91], [-2.413, 0.864], [-2.439, 0.773], [-2.464, 0.607], [-2.485, 0.356]],
+  levels: [0.33, 0.45, 1.05, 1.24],
+  roof: { y: 1.55, z: -0.7, half: [0.62, 0.27, 1.35] },
+  glass: [1.2, 0.4, -1.95, -2.3],
+  suspension: { rest: 0.36, travel: 0.2, stiffness: 21, lean: 0.075, compression: 1.9, relaxation: 2.8 },
+  grip: { front: 0.98, rear: 1.02, handbrakeRear: 0.62 },
+  steer: { max: 35 * deg, wheelTurns: 1.45, lateralLimit: 8 },
+  brakes: { max: 25500, handbrake: 11500 },
+  drive: 'all',
+  engine: { idle: 700, redline: 5800, torque: [[700, 270], [1500, 360], [2500, 410], [3400, 439], [4500, 425], [5500, 395], [5800, 360], [6000, 280]], braking: 75, shake: 0.6 },
+  gearbox: { ratios: [3.33, 1.96, 1.35, 1, 0.73, 0.59], reverse: 3.06, final: 3.91, shiftTime: 0.22, share: [0.95, 1] },
+  drag: 0.72,
+});
+
 // the garage: the first one is where everybody starts. A new car goes in here
-export const CARS = [BMW, MERCEDES];
+export const CARS = [BMW, MERCEDES, LANDCRUISER];
 // what the others drive in the races: only numbers, they look like the cars in the car park
 const RIVALS = [SEDAN, HATCH, SUV];
 export const carById = (id) => [...CARS, ...RIVALS].find((c) => c.id === id);
@@ -221,6 +253,7 @@ export const PAINTS = [
 export const RIMS = [
   ['m4', 'Кованые M', 'bmw'], // comes with one car and fits no other
   ['e', 'Заводские', 'mercedes'],
+  ['lc', 'Заводские', 'landcruiser'],
   ['twin', 'Двойные спицы'],
   ['star', 'Пять лучей'],
   ['steel', 'Штампованные'],
@@ -249,6 +282,7 @@ export const RIM_COLORS = [
 const FIRST_LOOK = {
   bmw: { paint: 'blue', rim: 'm4', rimColor: 'black' },
   mercedes: { paint: 'silver', rim: 'e', rimColor: 'silver' },
+  landcruiser: { paint: 'white', rim: 'lc', rimColor: 'silver' },
 };
 export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 

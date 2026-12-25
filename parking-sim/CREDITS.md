@@ -19,3 +19,12 @@ by Peter_D (https://sketchfab.com/better_peter), licensed under CC-BY-4.0
 
 Changes: scaled, fewer triangles, materials merged and replaced, pictures cut out and scaled down, live instruments, wipers and
 number plates added. See `tools/mercedes/`. Mercedes-Benz is a trademark of its owner; there is no connection to the company.
+
+This work is based on "Toyota_land_cruiser"
+(https://sketchfab.com/3d-models/toyota-land-cruiser-5d9786f638b24c8ead09bb158dc8812d)
+by Jean-llace cars™ (https://sketchfab.com/JeanWallace10), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/).
+
+Changes: scaled, fewer triangles, materials merged and replaced, live instruments, screen, wipers, number plates and engine bay added,
+some parts left out. See `tools/landcruiser/convert.mjs`. Toyota and Land Cruiser are trademarks of their owner; this is a hobby
+project without any connection to the company.
