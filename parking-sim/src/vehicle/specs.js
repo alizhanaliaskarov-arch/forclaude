@@ -2,6 +2,12 @@
 import { BANNERS, PLAIN_STYLE, WRAP_COLORS } from './styling.js';
 const deg = Math.PI / 180;
 
+/** Writes the numbers of both axles out. */
+function suspension({ hz, bump, rebound, bar, ...rest }) {
+  const axle = (i) => ({ hz: hz[i], bump, rebound, bar: bar[i] });
+  return { ...rest, front: axle(0), rear: axle(1) };
+}
+
 export const SEDAN = {
   id: 'sedan',
   tank: 50, // litres
@@ -27,14 +33,12 @@ export const SEDAN = {
   roof: { y: 1.14, z: -0.4, half: [0.6, 0.2, 0.9] }, // half sizes, before 10 cm of rounding
   glass: [0.95, 0.35, -1.15, -1.72], // windscreen and rear window on the plan view, front to back
 
-  suspension: {
-    rest: 0.3, // free length of the spring
-    travel: 0.16,
-    stiffness: 25, // per kg of car mass and wheel: about 1.6 Hz body bounce
-    lean: 0.045, // radians it may lean before the anti-roll bars get firm
-    compression: 1.9,
-    relaxation: 2.9,
-  },
+  // hz: how quickly the body sways on the springs of an axle; bump, rebound: damping as a share of what
+  // would stop it at once; bar: the anti-roll bar, as a share of the springs; up, down: metres a wheel
+  // can move; centre: height of the axis it rolls around;
+  // anti: share of dive and squat that the links hold; unsprung: kg of one wheel with its hub;
+  // tyre: N/m of the tyre
+  suspension: suspension({ hz: [1.45, 1.6], bump: 0.3, rebound: 0.5, bar: [0.9, 0.5], up: 0.08, down: 0.09, centre: [0.05, 0.1], anti: 0.35, unsprung: [42, 40], tyre: 210000 }),
   grip: { front: 1.02, rear: 1.06, handbrakeRear: 0.62 },
   drive: 'rear', // or 'front', 'all'
 
@@ -57,14 +61,14 @@ export const SEDAN = {
 const torque = (peak, shape = SEDAN.engine.torque) => shape.map(([rpm, t]) => [rpm, Math.round((t / 250) * peak)]);
 
 /** Another car: what is not named is the sedan's. Moments of inertia follow mass and size. */
-function car({ engine, suspension, brakes, gearbox, steer, ...rest }) {
+function car({ engine, springs, brakes, gearbox, steer, ...rest }) {
   const { mass: m, length: l } = rest;
   return {
     ...SEDAN,
     inertia: { x: 0.075 * m * l * l, y: 0.0826 * m * l * l, z: 0.42 * m },
     ...rest,
     engine: { ...SEDAN.engine, ...engine },
-    suspension: { ...SEDAN.suspension, ...suspension },
+    suspension: springs ? suspension(springs) : SEDAN.suspension,
     brakes: { max: 9.8 * m, frontShare: 0.62, handbrake: 4.7 * m, ...brakes },
     gearbox: { ...SEDAN.gearbox, ...gearbox },
     steer: { ...SEDAN.steer, ...steer },
@@ -119,7 +123,7 @@ export const SUV = car({
   roof: { y: 1.34, z: -0.8, half: [0.6, 0.24, 0.98] },
   glass: [0.98, 0.45, -1.82, -2.08],
   drive: 'all',
-  suspension: { rest: 0.34, travel: 0.2, stiffness: 21, lean: 0.06 },
+  springs: { hz: [1.35, 1.5], bump: 0.32, rebound: 0.52, bar: [0.9, 0.5], up: 0.1, down: 0.11, centre: [0.07, 0.13], anti: 0.35, unsprung: [52, 52], tyre: 240000 },
   grip: { front: 0.96, rear: 1.0, handbrakeRear: 0.62 },
   steer: { max: 36 * deg, lateralLimit: 9.6 },
   engine: { redline: 6000, torque: torque(305), braking: 60 },
@@ -150,7 +154,7 @@ export const BMW = car({
   levels: [0.24, 0.32, 0.8, 0.96],
   roof: { y: 1.13, z: -0.42, half: [0.52, 0.17, 0.82] },
   glass: [0.92, 0.3, -1.08, -1.8],
-  suspension: { rest: 0.27, travel: 0.13, stiffness: 36, lean: 0.035, compression: 2.4, relaxation: 3.6 },
+  springs: { hz: [1.95, 2.15], bump: 0.38, rebound: 0.62, bar: [1.0, 0.65], up: 0.07, down: 0.075, centre: [0.06, 0.11], anti: 0.35, unsprung: [44, 46], tyre: 290000 },
   grip: { front: 1.12, rear: 1.2, handbrakeRear: 0.6 },
   steer: { max: 36 * deg, wheelTurns: 1.1, lateralLimit: 11.6 },
   brakes: { max: 21000, handbrake: 8800 },
@@ -181,7 +185,7 @@ export const MERCEDES = car({
   levels: [0.24, 0.34, 0.84, 1.0],
   roof: { y: 1.17, z: -0.45, half: [0.54, 0.19, 0.9] },
   glass: [0.95, 0.32, -1.2, -1.85],
-  suspension: { rest: 0.31, travel: 0.17, stiffness: 23, lean: 0.05, compression: 1.9, relaxation: 2.8 },
+  springs: { hz: [1.25, 1.4], bump: 0.35, rebound: 0.58, bar: [1.5, 0.75], up: 0.09, down: 0.095, centre: [0.06, 0.1], anti: 0.35, unsprung: [45, 43], tyre: 235000 },
   grip: { front: 1.04, rear: 1.1, handbrakeRear: 0.62 },
   steer: { max: 36 * deg, wheelTurns: 1.3, lateralLimit: 10.2 },
   brakes: { max: 17600, handbrake: 8400 },
@@ -212,7 +216,7 @@ export const LANDCRUISER = car({
   levels: [0.33, 0.45, 1.05, 1.24],
   roof: { y: 1.55, z: -0.7, half: [0.62, 0.27, 1.35] },
   glass: [1.2, 0.4, -1.95, -2.3],
-  suspension: { rest: 0.36, travel: 0.2, stiffness: 21, lean: 0.075, compression: 1.9, relaxation: 2.8 },
+  springs: { hz: [1.3, 1.42], bump: 0.36, rebound: 0.58, bar: [1.4, 0.5], up: 0.11, down: 0.125, centre: [0.1, 0.24], anti: 0.35, unsprung: [68, 82], tyre: 280000 },
   grip: { front: 0.98, rear: 1.02, handbrakeRear: 0.62 },
   steer: { max: 35 * deg, wheelTurns: 1.45, lateralLimit: 8 },
   brakes: { max: 25500, handbrake: 11500 },

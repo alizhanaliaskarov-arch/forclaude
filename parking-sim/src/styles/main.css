@@ -597,8 +597,8 @@ body:not(.race-mode) .race-only { display: none; }
 .touch.race-mode .lamp, .touch .race-mode .lamp { right: calc(134px + var(--safe-r)); }
 .sky .acts { position: sticky; bottom: -1px; padding-top: 8px; background: var(--asphalt); }
 .lamp[aria-pressed='true'], .doors[aria-pressed='true'] { color: var(--accent); }
-.tabs { display: grid; grid-template-columns: 1.15fr 1fr 0.85fr; margin-top: 12px; border-bottom: 2px solid rgba(242, 240, 232, 0.35); }
-.tab { min-height: 46px; padding: 0; border: 0; border-bottom: 5px solid transparent; margin-bottom: -2px; background: none; color: #cfd2d4; font: 600 20px/1 var(--sign-font); cursor: pointer; }
+.tabs { display: grid; grid-template-columns: 0.55fr 1.1fr 1.1fr 0.95fr; margin-top: 12px; border-bottom: 2px solid rgba(242, 240, 232, 0.35); }
+.tab { min-height: 46px; padding: 0; border: 0; border-bottom: 5px solid transparent; margin-bottom: -2px; background: none; color: #cfd2d4; font: 600 19px/1 var(--sign-font); cursor: pointer; }
 .tab[aria-pressed='true'] { border-color: var(--accent); color: var(--paint); }
 .tuning { list-style: none; margin: 6px 0 0; padding: 0; }
 .tuning li { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; padding: 13px 0; border-bottom: 1px solid rgba(242, 240, 232, 0.18); }
@@ -614,6 +614,15 @@ body:not(.race-mode) .race-only { display: none; }
 .tuning .act:not([aria-disabled]) { background: var(--accent); border-color: var(--accent); color: #1d1a10; font-weight: 800; }
 .tuning .act[aria-disabled] { opacity: 0.55; cursor: default; }
 .tuning .full { min-width: 96px; text-align: center; font: 600 18px/1 var(--sign-font); color: #cfd2d4; }
+.presets { margin-top: 10px; }
+.springs .value { justify-self: end; font: 600 18px/1.1 var(--sign-font); color: #cfd2d4; }
+.springs .scale { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+.tuning .nudge { min-width: 52px; min-height: 46px; padding: 0; font-size: 26px; line-height: 1; }
+.tuning .nudge:disabled { opacity: 0.35; cursor: default; }
+.ticks { display: flex; justify-content: space-between; align-items: center; height: 24px; }
+.ticks i { width: 3px; height: 10px; border-radius: 2px; background: rgba(242, 240, 232, 0.4); }
+.ticks i.zero { height: 18px; }
+.ticks i.on { width: 11px; height: 24px; border-radius: 4px; background: var(--accent); }
 .steps { display: flex; gap: 4px; justify-self: end; }
 .steps i { width: 27px; height: 8px; border-radius: 2px; background: rgba(242, 240, 232, 0.2); }
 .steps i.on { background: var(--accent); }

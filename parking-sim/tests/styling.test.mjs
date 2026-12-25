@@ -8,8 +8,8 @@ import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 import { spoilersFor } from '../src/vehicle/Spoilers.js';
 import { CARS, carById, lookOf } from '../src/vehicle/specs.js';
-import { BANNERS, FITTING, SPOILERS, STANCES, WRAPS, WRAP_COLORS, stancesOf } from '../src/vehicle/styling.js';
-import { tune } from '../src/vehicle/tuning.js';
+import { BANNERS, FITTING, SPOILERS, WRAPS, WRAP_COLORS } from '../src/vehicle/styling.js';
+import { presetsOf, tune } from '../src/vehicle/tuning.js';
 
 let failed = 0;
 const check = (name, ok, info = '') => {
@@ -77,9 +77,9 @@ function drive(spec, extra) {
 }
 for (const id of Object.keys(FITTING)) {
   const heights = {};
-  for (const s of stancesOf(id)) {
+  for (const s of presetsOf(id)) {
     for (const [work, levels] of [['', {}], [' tuned', { engine: 3, brakes: 3, chassis: 3, weight: 3 }]]) {
-      const spec = tune(carById(id), levels, s.drop);
+      const spec = tune(carById(id), levels, s.set);
       const flat = drive(spec, []);
       if (!work) heights[s.id] = flat.y();
       flat.run(30, { throttle: 0.7 }, () => flat.car.speed > 20);
@@ -98,7 +98,7 @@ for (const id of Object.keys(FITTING)) {
       kerb.done();
     }
   }
-  const off = stancesOf(id).map((s) => heights[s.id] - heights.factory + s.drop);
+  const off = presetsOf(id).map((s) => heights[s.id] - heights.factory - s.set.height / 100);
   check(`${id}: sits as high as promised`, off.every((d) => Math.abs(d) < 0.012), Object.values(heights).map((h) => (h * 100).toFixed(1)).join(' ') + ' cm');
 }
 
@@ -108,22 +108,27 @@ globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) =>
 const { Progress } = await import('../src/game/Progress.js');
 const p = new Progress(60);
 check('every car can be styled', CARS.every((c) => c.id in FITTING));
-check('nothing is put on at first', CARS.every((c) => p.looks[c.id].stance === 'factory' && p.looks[c.id].spoiler === 'none'));
+check('nothing is put on at first', CARS.every((c) => p.setup[c.id].height === 0 && p.looks[c.id].spoiler === 'none'));
 const wing = SPOILERS.find((s) => s.id === 'wing');
-const floor = STANCES.find((s) => s.id === 'floor');
-check('all styling is free', [...STANCES, ...SPOILERS, ...WRAPS, ...BANNERS].every((x) => p.has(x)) && p.money === 0);
-for (const [k, v] of [['spoiler', 'wing'], ['stance', 'floor'], ['wrap', 'flames'], ['banner', 'lower'], ['wrapColor', 'yellow']]) p.dress('bmw', k, v);
+check('all styling is free', [...SPOILERS, ...WRAPS, ...BANNERS].every((x) => p.has(x)) && p.money === 0);
+for (const [k, v] of [['spoiler', 'wing'], ['wrap', 'flames'], ['banner', 'lower'], ['wrapColor', 'yellow']]) p.dress('bmw', k, v);
+p.adjust('bmw', { height: -7, springs: 9 });
 const again = new Progress(60);
 check('and is kept', JSON.stringify(again.looks.bmw) === JSON.stringify(p.looks.bmw) && again.has(wing));
-check('the stance reaches the springs', again.specOf('bmw').suspension.drop === floor.drop);
+check('the height reaches the springs, no setting leaves its range', Math.abs(again.specOf('bmw').suspension.drop - 0.07) < 1e-9 && again.setup.bmw.springs === 3);
+check('nothing new, nothing done', !again.adjust('bmw', { height: -20 }));
 const look = lookOf(again.looks.bmw);
 check('the look can be drawn', look.banner === 'Ниже некуда' && look.wrapColor === WRAP_COLORS.find((c) => c.id === 'yellow').color);
 const forged = JSON.parse(store['parking-sim']);
 Object.assign(forged.looks, { bmw: { spoiler: 'bigwing', stance: 'lift', wrap: 'nonsense' } });
 forged.owned.push('lift', 'wing'); // bought when styling still cost money
 store['parking-sim'] = JSON.stringify(forged);
+forged.setup = { bmw: { height: 99, springs: 'x' }, mercedes: undefined };
+forged.looks.mercedes = { stance: 'low' };
+store['parking-sim'] = JSON.stringify(forged);
 const f = new Progress(60);
-check('what is not for this car stays off, the rest stays on', f.looks.bmw.spoiler === 'bigwing' && f.looks.bmw.stance === 'factory' && f.looks.bmw.wrap === 'plain');
+check('a car lowered before the workshop had springs stays low, nonsense is put right', f.setup.mercedes.height === -4 && f.setup.bmw.height === 3 && f.setup.bmw.springs === 0);
+check('what is not for this car stays off, the rest stays on', f.looks.bmw.spoiler === 'bigwing' && f.looks.bmw.wrap === 'plain');
 delete forged.looks.bmw;
 for (const k of Object.keys(forged.looks)) for (const key of ['stance', 'spoiler', 'wrap', 'wrapColor', 'banner']) delete forged.looks[k][key];
 store['parking-sim'] = JSON.stringify(forged);

@@ -18,7 +18,8 @@ import { TyreTrails } from '../vehicle/TyreTrails.js';
 import { dentDepth } from '../vehicle/Damage.js';
 import { Sensors, RANGE } from '../vehicle/Sensors.js';
 import { LEVELS, START, randomLevel, sceneryOf, targetOf } from '../game/levels.js';
-import { BANNERS, SPOILERS, STANCES, WRAPS } from '../vehicle/styling.js';
+import { presetsOf } from '../vehicle/tuning.js';
+import { BANNERS, SPOILERS, WRAPS } from '../vehicle/styling.js';
 import { Session } from '../game/Session.js';
 import { Progress } from '../game/Progress.js';
 import { TOWING, repairCost, roubles } from '../game/money.js';
@@ -139,7 +140,12 @@ export class Game {
       paint: (v) => this.dress('paint', v),
       rim: (v) => this.dress('rim', v),
       tint: (v) => this.dress('tint', v),
-      stance: (v) => this.style('stance', STANCES, v),
+      setup: (v) => {
+        const [key, step] = v.split('.');
+        this.adjust({ [key]: this.progress.setup[this.progress.car][key] + Number(step) });
+      },
+      preset: (v) => this.adjust(presetsOf(this.progress.car).find((x) => x.id === v).set),
+      sway: () => this.sway(),
       spoiler: (v) => this.style('spoiler', SPOILERS, v),
       wrap: (v) => this.style('wrap', WRAPS, v),
       banner: (v) => this.style('banner', BANNERS, v),
@@ -422,7 +428,7 @@ export class Game {
   /** Something from the styling tab: turns the car to where it can be seen. */
   style(key, list, id) {
     const { yaw } = this.car.sim.pose();
-    const side = { spoiler: [Math.PI - 0.6, 0.3], banner: [0.35, 0.22], wrap: [id === 'stripes' ? 0.5 : 1.15, id === 'stripes' ? 0.5 : 0.2], stance: [1.3, 0.1] }[key];
+    const side = { spoiler: [Math.PI - 0.6, 0.3], banner: [0.35, 0.22], wrap: [id === 'stripes' ? 0.5 : 1.15, id === 'stripes' ? 0.5 : 0.2] }[key];
     if (id !== list[0].id) this.cameraController.face(yaw + side[0], side[1]);
     this.dress(key, id);
   }
@@ -434,6 +440,32 @@ export class Game {
     if (spec.suspension.drop === suspension.drop) return;
     this.car.retune(spec);
     this.settle();
+  }
+
+  /** Other springs: in the garage one sees the car sink or rise onto them. */
+  adjust(change) {
+    const { car, setup } = this.progress;
+    const before = setup[car].height;
+    if (!this.progress.adjust(car, change)) return;
+    if (this.car.spec.id === car) {
+      const { x, y, z } = this.car.sim.body.translation();
+      const { yaw } = this.car.sim.pose();
+      this.car.retune(this.progress.specOf(car));
+      this.car.sim.place(x, y, z, yaw);
+      if (setup[car].height !== before) this.cameraController.face(yaw + 1.3, 0.1);
+      this.swaying = 3;
+    }
+    this.menu.garage(car);
+  }
+
+  /** Somebody leans on the wing of the car in the garage and lets go. */
+  sway() {
+    const { sim, spec } = this.car;
+    const { x, z, yaw } = sim.pose();
+    this.cameraController.face(yaw + 1.0, 0.12);
+    const [dx, dz] = [Math.sin(yaw) * 1.7 + Math.cos(yaw) * 0.7, Math.cos(yaw) * 1.7 - Math.sin(yaw) * 0.7];
+    sim.body.applyImpulseAtPoint({ x: 0, y: -spec.mass * 0.3, z: 0 }, { x: x + dx, y: 0.6, z: z + dz }, true);
+    this.swaying = 3.5;
   }
 
   buyCar(id) {
@@ -1084,6 +1116,10 @@ export class Game {
     const { sim } = this.car;
     const session = this.city.session || this.session;
     const { city } = this;
+    if (this.paused && this.swaying > 0) {
+      this.swaying = this.mode === 'menu' ? this.swaying - dt : 0;
+      this.car.sync(this.physics.advance(dt, (h) => sim.step(h, PARKED), () => sim.afterStep()));
+    }
     if (!this.paused) {
       const alpha = this.physics.advance(
         dt,

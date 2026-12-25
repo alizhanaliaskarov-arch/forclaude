@@ -7,8 +7,9 @@ import { DELIVERY, CAN, PETROL, WASH, clean } from '../game/upkeep.js';
 import { eventCard, eventResult, stageResult, eventsScreen } from './races.js';
 import { TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
 import { VIEWS } from './CityMap.js';
-import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS, nameOn, stancesOf } from '../vehicle/styling.js';
-import { STEPS, UPGRADES, sprint, stopping, tune } from '../vehicle/tuning.js';
+import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS, nameOn } from '../vehicle/styling.js';
+import { SETUP, STEPS, UPGRADES, presetsOf, rangeOf, sprint, stopping, tune } from '../vehicle/tuning.js';
+import { manners } from '../vehicle/Suspension.js';
 
 const CRASH = {
   car: 'Вы задели припаркованную машину.',
@@ -86,7 +87,7 @@ export class Menu {
   /** @param progress Progress @param on {act: fn} called with the value after the colon in data-act */
   constructor(progress, on) {
     this.progress = progress;
-    this.tab = 'look'; // of the garage: 'look' or 'tuning'
+    this.tab = 'look'; // of the garage: 'look', 'style', 'springs' or 'tuning'
     this.root = document.getElementById('menu');
     this.root.addEventListener('click', (e) => {
       const el = e.target.closest('[data-act]');
@@ -206,12 +207,12 @@ export class Menu {
     const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
     const tab = (name, text) => `<button type="button" class="tab" data-act="tab:${name}" aria-pressed="${this.tab === name}">${text}</button>`;
     const spec = p.specOf(id);
-    const page = { tuning: () => this.tuning(car), style: () => this.styling(id), look: () => this.wardrobe(id) };
+    const page = { springs: () => this.springs(car, spec), tuning: () => this.tuning(car), style: () => this.styling(id), look: () => this.wardrobe(id) };
     this.show('garage', `<div class="panel">
       <header>${button('home', 'Назад', 'small')}<h1>Гараж</h1><span class="total">${roubles(p.money)}</span></header>
       ${CARS.length > 1 ? `<div class="row">${CARS.map(stall).join('')}</div>` : ''}
       <h2>${car.name}</h2>
-      ${own ? `<div class="tabs">${tab('look', 'Внешний вид')}${tab('style', 'Стайлинг')}${tab('tuning', 'Тюнинг')}</div>${page[this.tab]()}` : `<p class="lead">${car.about}</p>${this.offer(car.price, `buycar:${id}`, 'Купить')}`}
+      ${own ? `<div class="tabs">${tab('look', 'Вид')}${tab('style', 'Стайлинг')}${tab('springs', 'Подвеска')}${tab('tuning', 'Тюнинг')}</div>${page[this.tab]()}` : `<p class="lead">${car.about}</p>${this.offer(car.price, `buycar:${id}`, 'Купить')}`}
       ${own ? `<p class="lead story">${car.about}</p>` : ''}
       <dl class="facts">${fact('Длина', `${comma(car.length, 2)} м`)}${fact('Разворот', `${comma(turningCircle(car))} м`)}${fact('Мощность', `${power(spec)} л. с.`)}${fact('До 100 км/ч', `${comma(sprint(spec))} с`)}${fact('Масса', `${spec.mass} кг`)}${fact('Привод', DRIVE[car.drive])}</dl>
       ${car.credit ? `<p class="credit">${car.credit}</p>` : ''}
@@ -257,7 +258,7 @@ export class Menu {
       <h3>Стёкла</h3><div class="tints">${TINTS.map(tint).join('')}</div>`;
   }
 
-  /** Ride height, spoilers and stickers. */
+  /** Spoilers and stickers. */
   styling(id) {
     const look = this.progress.looks[id];
     const part = (key, title, list) => {
@@ -266,11 +267,31 @@ export class Menu {
     };
     const dots = WRAP_COLORS.map((c) => `<button type="button" class="dot" data-act="wrapColor:${c.id}" aria-pressed="${look.wrapColor === c.id}" aria-label="Цвет наклеек: ${c.name}" title="${c.name}" style="--c:${css(c.color)}"></button>`).join('');
     return `<p class="free">Весь стайлинг бесплатный</p>
-      ${part('stance', 'Посадка', stancesOf(id))}
       ${part('spoiler', 'Спойлер', SPOILERS)}
       ${part('wrap', 'Рисунок на кузове', WRAPS)}
       ${part('banner', 'Надпись на стёклах', BANNERS)}
       <h3>Цвет наклеек</h3><div class="dots">${dots}</div>`;
+  }
+
+  /** Height, springs and dampers; what they do to the car stands below. */
+  springs(car, spec) {
+    const set = this.progress.setup[car.id];
+    const { roll, dive } = manners(spec);
+    const sign = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+    const row = ({ id, name, ends }) => {
+      const [low, high] = rangeOf(car.id, id);
+      const n = set[id];
+      const value = !n ? 'как с завода' : id === 'height' ? `${n < 0 ? 'ниже' : 'выше'} на ${Math.abs(n)} см` : `${ends[n < 0 ? 0 : 1]}, ${sign(n)}`;
+      const step = (d, text) => `<button type="button" class="act small nudge" data-act="setup:${id}.${d}" ${n + d < low || n + d > high ? 'disabled' : ''} aria-label="${name}: ${ends[d < 0 ? 0 : 1]}">${text}</button>`;
+      return `<li><b>${name}</b><span class="value" role="status">${value}</span>
+        <div class="scale">${step(-1, '−')}<span class="ticks" aria-hidden="true">${Array.from({ length: high - low + 1 }, (_, i) => `<i class="${low + i === n ? 'on' : low + i === 0 ? 'zero' : ''}"></i>`).join('')}</span>${step(1, '+')}</div></li>`;
+    };
+    const same = (p) => SETUP.every((s) => p.set[s.id] === set[s.id]);
+    return `<p class="free">Настройка бесплатная</p>
+      <div class="tints pairs presets">${presetsOf(car.id).map((p) => `<button type="button" class="tint" data-act="preset:${p.id}" aria-pressed="${same(p)}">${p.name}</button>`).join('')}</div>
+      <ul class="tuning springs">${SETUP.map(row).join('')}</ul>
+      <p class="lead">В крутом повороте кузов кренится на ${comma(roll)}°, при резком торможении клюёт на ${comma(dive)}°.</p>
+      <div class="acts">${button('sway', 'Качнуть машину')}</div>`;
   }
 
   tuning(car) {
@@ -285,7 +306,7 @@ export class Menu {
     };
     const row = (u) => {
       const n = levels[u.id];
-      const next = n < STEPS && tune(car, { ...levels, [u.id]: n + 1 });
+      const next = n < STEPS && tune(car, { ...levels, [u.id]: n + 1 }, p.setup[car.id]);
       return `<li><b>${u.name}</b><span class="steps" role="img" aria-label="Ступень ${n} из ${STEPS}">${Array.from({ length: STEPS }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>
         <p>${what[u.id](now, n)}${next ? `<br><span class="after">Станет: ${lower(what[u.id](next, n + 1))}</span>` : ''}</p>
         <div class="work">${next ? `<button type="button" class="act small" data-act="upgrade:${u.id}" aria-label="${u.name}: улучшить">Улучшить</button>` : '<span class="full">Максимум</span>'}

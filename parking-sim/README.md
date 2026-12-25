@@ -19,7 +19,9 @@ stage 24 (six cars in the manner of Uzbek streets, turn signals and hazard light
 stage 25 (suspension: softer springs, anti-roll bars, uneven ground, speed bumps)
 stage 26 (one real car instead of twenty invented ones: a BMW M4 Competition with a complete cabin)
 stage 27 (a second one: a Mercedes E-Class W212 with four doors)
-and stage 28 (a third one: a Toyota Land Cruiser 200, a tall SUV with a tailgate).
+stage 28 (a third one: a Toyota Land Cruiser 200, a tall SUV with a tailgate),
+stage 29 (the same real cars in the traffic, on the car parks and as rivals)
+and stage 30 (a new suspension: every wheel with its own spring, damper and tyre; height, springs and dampers can be set in the garage).
 
 ## Run
 
@@ -123,6 +125,10 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   before bends, and ease off a little when they are far ahead. For the drift the player's car is lowered and gets slippery rear tyres.
 - **Money.** A new star pays 1000 ₽, a trip pays by its length: more without faults, half with one. Repairs and the tow truck
   cost money, but never more than there is. Everything in the garage is free.
+- **Suspension.** Every wheel is a mass of its own between two springs: the tyre below, the spring of the car above, with a damper
+  that gives way more slowly on the way back, rubber stops and anti-roll bars. It is worked out eight times per physics step and
+  pushes on the body, so squat, dive and lean come out of the forces. Each car has its own numbers; the garage changes height,
+  springs and dampers.
 - **Tuning.** Engine, brakes, suspension with tyres, and weight, three steps each, free and reversible. It changes the numbers of the physics;
   the figures in the garage are computed from the same numbers. Saves from before keep stars, medals and money and open with the BMW.
 - **Damage.** Place, direction and force of a crash come from the physics. All parts of the body follow one smooth field, so
@@ -175,7 +181,7 @@ src/ui/                       Hud (instruments), Menu (all screens), races (scre
 src/physics/PhysicsWorld.js   Rapier world built from the scenery's list of solids; fixed 60 Hz steps
 src/vehicle/                  VehiclePhysics + Drivetrain (simulation), CarModel + materials (looks),
                               Damage (what a crash does, no rendering), bodywork (shows it), Panels (what opens), coat (shader parts for panels, dirt, foam), Debris (bits, smoke),
-                              Instruments, Mirrors, Headlights, Wipers, Sensors, Vehicle (joins both), tuning (upgrades), styling (stances, spoilers, stickers: data), Spoilers, Stickers, specs (all numbers of the cars,
+                              Instruments, Mirrors, Headlights, Wipers, Sensors, Vehicle (joins both), Suspension (springs, dampers, tyres), tuning (upgrades, settings of the springs), styling (spoilers, stickers: data), Spoilers, Stickers, specs (all numbers of the cars,
                               colours, rims, tints)
 src/world/layout.js           the plan: stalls, aisles, roads, kerbs, buildings. Plain numbers, no rendering
 src/world/World.js            builds everything below from the plan
@@ -197,6 +203,7 @@ tools/outline.mjs             measures a model's outline for src/vehicle/specs.j
 tools/model-viewer.html       looks at one model, open /tools/model-viewer.html while the dev server runs
 tools/pack-preview.mjs        used by npm run pack
 tests/physics.test.mjs        acceleration, braking, cornering, crashes, kerbs, and the car park plan
+tests/suspension.test.mjs     every wheel for itself, squat, dive, lean, no trembling, all extremes of the settings
 tests/rules.test.mjs          what counts as parked and as a crash, stars, opening of tasks and cars, models against specs
 tests/traffic.test.mjs        ten minutes of traffic: no touch, no red light, no endless waiting
 tests/city.test.mjs           free lanes and places, routes, drives through the traffic, accidents, trips

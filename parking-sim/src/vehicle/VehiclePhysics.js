@@ -1,24 +1,15 @@
 // The car as a rigid body on four sprung wheels. Local axes: +x left, +y up, +z forward;
 // the origin is on the ground in the middle of the car, the same as in the 3D model.
 import { Drivetrain } from './Drivetrain.js';
+import { Suspension } from './Suspension.js';
 import { Tyres } from './Tyres.js';
+import { rotate } from './rotate.js';
+
+export { rotate };
 
 const G = 9.81;
 const CRAWL = 5; // m/s with an empty tank
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-
-export function rotate(q, v) {
-  const tx = 2 * (q.y * v.z - q.z * v.y);
-  const ty = 2 * (q.z * v.x - q.x * v.z);
-  const tz = 2 * (q.x * v.y - q.y * v.x);
-  return {
-    x: v.x + q.w * tx + q.y * tz - q.z * ty,
-    y: v.y + q.w * ty + q.z * tx - q.x * tz,
-    z: v.z + q.w * tz + q.x * ty - q.y * tx,
-  };
-}
-
-const BAR = 0.3; // anti-roll bars, as a share of what the springs do against leaning; they stiffen the further it leans
 
 export class VehiclePhysics {
   constructor(physics, spec, spawn) {
@@ -55,9 +46,6 @@ export class VehiclePhysics {
     c.indexUpAxis = 1;
     c.setIndexForwardAxis = 2;
     this.controller = c;
-    const sus = spec.suspension;
-    const sag = G / (4 * sus.stiffness);
-    const hardY = spec.wheelRadius + sus.rest - sag + (sus.drop || 0); // at ride height when parked; a lowered body moves its springs up
     const zf = spec.wheelbase / 2;
     this.wheelPos = [
       { x: spec.trackHalf, z: spec.axles + zf },
@@ -65,17 +53,15 @@ export class VehiclePhysics {
       { x: spec.trackHalf, z: spec.axles - zf },
       { x: -spec.trackHalf, z: spec.axles - zf },
     ];
-    this.hardY = hardY;
-    this.under = [0, 1, 2, 3].map(() => ({ lift: 0, wave: 0 })); // see groundAt() in city/ground.js
-    this.jolt = 0; // how fast the road pushes a wheel up, m/s: for the sound
+    // the springs are our own; Rapier's controller only adds the grip of the tyres, see carry()
+    this.suspension = new Suspension(physics, spec, this.wheelPos);
+    const { mount, reach } = this.suspension;
     this.wheelPos.forEach((p, i) => {
-      c.addWheel({ x: p.x, y: hardY, z: p.z }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, sus.rest, spec.wheelRadius);
-      c.setWheelSuspensionStiffness(i, sus.stiffness);
-      c.setWheelSuspensionCompression(i, sus.compression);
-      c.setWheelSuspensionRelaxation(i, sus.relaxation);
-      c.setWheelMaxSuspensionTravel(i, sus.travel);
-      c.setWheelMaxSuspensionForce(i, spec.mass * G * 3);
-      c.setWheelFrictionSlip(i, i < 2 ? spec.grip.front : spec.grip.rear);
+      c.addWheel({ x: p.x, y: mount, z: p.z }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, reach, spec.wheelRadius);
+      c.setWheelSuspensionCompression(i, 0);
+      c.setWheelSuspensionRelaxation(i, 0);
+      c.setWheelMaxSuspensionTravel(i, reach);
+      c.setWheelMaxSuspensionForce(i, spec.mass * G * 8);
       c.setWheelSideFrictionStiffness(i, 1);
     });
 
@@ -118,11 +104,14 @@ export class VehiclePhysics {
     this.steer = 0; // -1..1, + = left
     this.speed = 0;
     this.lateral = 0;
+    this.forward = 0;
+    this.was = undefined;
     this.reverse = false;
     this.braking = false;
     this.stopTime = 0;
     this.drivetrain.reset();
     this.tyres.reset();
+    this.suspension.reset();
     this.impact = this.before = null;
     this.prev = this.curr = this.snapshot();
   }
@@ -133,7 +122,7 @@ export class VehiclePhysics {
       p: { ...this.body.translation() },
       q: { ...this.body.rotation() },
       wheels: this.wheelPos.map((_, i) => ({
-        y: this.hardY - this.under[i].wave - (c.wheelSuspensionLength(i) ?? this.spec.suspension.rest),
+        y: this.suspension.mount - this.suspension.state[i].wave - this.suspension.state[i].length,
         steer: c.wheelSteering(i) || 0,
         spin: this.spin[i],
       })),
@@ -206,7 +195,7 @@ export class VehiclePhysics {
     const hb = input.handbrake ? spec.brakes.handbrake / 2 : 0;
     for (let i = 0; i < 4; i++) c.setWheelBrake(i, (i < 2 ? front : rear + hb) * dt);
     const rearGrip = input.handbrake && abs > 2 ? spec.grip.handbrakeRear : spec.grip.rear;
-    for (let i = 0; i < 4; i++) c.setWheelFrictionSlip(i, (i < 2 ? spec.grip.front : rearGrip) * this.grip);
+    const grip = [0, 1, 2, 3].map((i) => (i < 2 ? spec.grip.front : rearGrip) * this.grip);
 
     // air drag, rolling resistance and engine braking act on the body as a whole
     const grounded = [0, 1, 2, 3].some((i) => c.wheelIsInContact(i));
@@ -219,18 +208,29 @@ export class VehiclePhysics {
     body.applyImpulse({ x: fwd.x * imp, y: fwd.y * imp, z: fwd.z * imp }, true);
 
     // Rapier applies tyre side forces close to the centre of mass, so the body would corner
-    // flat. Add the missing overturning moment (mass x lateral acceleration x height).
+    // flat. Add the missing overturning moment: mass x lateral acceleration x height above the
+    // axis around which the links let it roll. (The rest goes from tyre to tyre, see Suspension.)
     const lateral = grounded ? clamp(body.angvel().y * this.speed, -G * 1.1, G * 1.1) : 0;
     this.lateral += (lateral - this.lateral) * Math.min(1, dt * 10);
     // once the inner wheels lift, a real driver would let go: no more push, and the car falls back
-    const down = [0, 1, 2, 3].filter((i) => c.wheelIsInContact(i)).length;
-    const roll = (down < 4 ? 0 : spec.mass * this.lateral * spec.comHeight * dt) + this.antiRoll(dt, fwd);
+    const down = this.suspension.state.filter((s) => s.touching).length;
+    const arm = spec.comHeight - (spec.suspension.centre[0] + spec.suspension.centre[1]) / 2;
+    const roll = down < 4 ? 0 : spec.mass * this.lateral * arm * dt;
     body.applyTorqueImpulse({ x: fwd.x * roll, y: fwd.y * roll, z: fwd.z * roll }, true);
+
+    // the same for pulling away and braking: the links hold a part of the squat and the dive
+    const pull = grounded ? clamp((this.speed - (this.was ?? this.speed)) / dt, -G * 1.1, G * 1.1) : 0;
+    this.was = this.speed;
+    this.forward += (pull - this.forward) * Math.min(1, dt * 12);
+    const side = rotate(q, { x: 1, y: 0, z: 0 });
+    const pitch = down < 4 ? 0 : spec.mass * this.forward * spec.comHeight * spec.suspension.anti * dt;
+    body.applyTorqueImpulse({ x: side.x * pitch, y: side.y * pitch, z: side.z * pitch }, true);
 
     if (spec.slides && grounded && this.speed > 3) this.holdSlide(dt, v.x * fwd.z - v.z * fwd.x);
 
-    this.feelGround(dt, q);
-    c.updateVehicle(dt, this.physics.R.QueryFilterFlags.EXCLUDE_DYNAMIC); // wheels do not climb cones
+    const flags = this.physics.R.QueryFilterFlags.EXCLUDE_DYNAMIC; // wheels do not climb cones
+    this.carry(this.suspension.step(dt, body, flags, down < 4 ? 0 : this.lateral, down < 4 ? 0 : this.forward), grip, fwd, dt);
+    c.updateVehicle(dt, flags);
     this.tyres.update(dt, this, fwd, { force, brake, handbrake: input.handbrake, gas: throttle });
 
     for (let i = 0; i < 4; i++) {
@@ -241,32 +241,29 @@ export class VehiclePhysics {
     this.before = { v: { ...body.linvel() }, w: { ...body.angvel() } };
   }
 
-  /** The bars between the left and right wheels: soft springs can be soft without the car lying down in a bend. */
-  antiRoll(dt, fwd) {
-    const { spec, controller: c, body } = this;
-    const len = (i) => (c.wheelIsInContact(i) ? c.wheelSuspensionLength(i) : null) ?? spec.suspension.rest;
-    const lean = (len(0) + len(2) - len(1) - len(3)) / (4 * spec.trackHalf);
-    const stiffness = 4 * spec.mass * spec.suspension.stiffness * spec.trackHalf ** 2 * BAR; // N m per radian
-    const w = body.angvel();
-    const rate = w.x * fwd.x + w.y * fwd.y + w.z * fwd.z;
-    const damping = 0.9 * Math.sqrt(stiffness * spec.inertia.z);
-    return -(stiffness * lean * (1 + (lean / spec.suspension.lean) ** 2) + damping * rate) * dt;
+  /**
+   * Hands the forces of the springs to Rapier's controller. It knows only a plain spring, whose force
+   * is mass x stiffness x way x slope: so the stiffness is chosen that gives the force wanted. The grip
+   * of a tyre depends on what presses it on the road, not on what presses on the body.
+   */
+  carry(states, grip, fwd, dt) {
+    const { controller: c, spec, suspension, body } = this;
+    states.forEach((s, i) => {
+      if (!s.hit) return;
+      const way = Math.max(1e-4, suspension.reach + spec.wheelRadius - s.hit.d);
+      const slope = s.hit.slope < -0.1 ? -1 / s.hit.slope : 10;
+      const force = Math.max(s.touching ? 40 : 0, s.force);
+      c.setWheelSuspensionStiffness(i, force / (spec.mass * way * slope));
+      c.setWheelFrictionSlip(i, force ? grip[i] * Math.min(12, s.load / force) : 0);
+      if (!s.push) return;
+      const p = c.wheelHardPoint(i);
+      if (p) body.applyImpulseAtPoint({ x: fwd.x * s.push * dt, y: 0, z: fwd.z * s.push * dt }, { x: p.x, y: s.hub, z: p.z }, true);
+    });
   }
 
-  /** Uneven ground: a wheel that is lifted by h presses its spring just as a mounting point does that sits h lower. */
-  feelGround(dt, q) {
-    const { ground } = this.physics;
-    if (!ground) return;
-    const at = this.body.translation();
-    this.jolt = 0;
-    this.wheelPos.forEach((p, i) => {
-      const w = rotate(q, { x: p.x, y: 0, z: p.z });
-      const now = ground(at.x + w.x, at.z + w.z);
-      const old = this.under[i];
-      this.jolt = Math.max(this.jolt, Math.min(9, (now.lift + now.wave - old.lift - old.wave) / dt));
-      this.under[i] = now;
-      this.controller.setWheelChassisConnectionPointCs(i, { x: p.x, y: this.hardY - now.lift - now.wave, z: p.z });
-    });
+  /** How fast the road pushes a wheel up, m/s: for the sound. */
+  get jolt() {
+    return this.suspension.jolt;
   }
 
   /**

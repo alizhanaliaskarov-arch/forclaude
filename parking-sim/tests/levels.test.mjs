@@ -1,7 +1,7 @@
 // Proves that every parking task can be done: an autopilot drives the real car through each of them.
 // Run: npm run test:levels            (all, in parallel)
 //      node tests/levels.test.mjs 7 12 r3   (only these; r = random task with that seed)
-//      add --stance=floor for a lowered car (low, floor, lift),
+//      add --stance=floor for a lowered car (low, floor, lift, soft),
 //      add --car=van for another car, --tuned for one with all the work done, --manual for gears by hand, npm run test:cars takes all of them
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -9,7 +9,6 @@ import { LEVELS, randomLevel, sceneryOf, targetOf } from '../src/game/levels.js'
 import { Session } from '../src/game/Session.js';
 import { carById } from '../src/vehicle/specs.js';
 import { WET_GRIP } from '../src/world/atmosphere.js';
-import { STANCES } from '../src/vehicle/styling.js';
 import { tune } from '../src/vehicle/tuning.js';
 
 const which = process.argv.find((a) => a.startsWith('--car='));
@@ -17,7 +16,7 @@ const tuned = process.argv.includes('--tuned');
 const wet = process.argv.includes('--wet');
 const manual = process.argv.includes('--manual'); // gears by hand
 const stance = process.argv.find((a) => a.startsWith('--stance='))?.slice(9) || 'factory';
-const spec = tune(carById(which ? which.slice(6) : 'bmw'), tuned ? { engine: 3, brakes: 3, chassis: 3, weight: 3 } : {}, STANCES.find((x) => x.id === stance).drop);
+const spec = tune(carById(which ? which.slice(6) : 'bmw'), tuned ? { engine: 3, brakes: 3, chassis: 3, weight: 3 } : {}, { factory: {}, low: { height: -4 }, floor: { height: -7, springs: 3, dampers: 2 }, soft: { springs: -3, dampers: -3 }, lift: { height: 5 } }[stance]);
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (!args.length) {
   const jobs = [...LEVELS.map((l) => String(l.number)), ...Array.from({ length: 10 }, (_, i) => 'r' + (i + 1))];

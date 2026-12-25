@@ -1,7 +1,7 @@
 // Stars, money, cars and settings, kept in this browser. Works without storage too, until the page closes.
 import { CARS, PAINTS, RIM_COLORS, TINTS, firstLook, rimsOf } from '../vehicle/specs.js';
-import { BANNERS, SPOILERS, STANCES, WRAPS, WRAP_COLORS, stancesOf } from '../vehicle/styling.js';
-import { STEPS, UPGRADES, stock, tune } from '../vehicle/tuning.js';
+import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS } from '../vehicle/styling.js';
+import { FACTORY, SETUP, STEPS, UPGRADES, rangeOf, stock, tune } from '../vehicle/tuning.js';
 import { EVENTS, counts } from '../race/events.js';
 import { FIRST_SKY, TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
 import { NEW_STAR, prizePay, taskPay, tripPay } from './money.js';
@@ -12,6 +12,7 @@ const CHOICE = { paint: PAINTS, rimColor: RIM_COLORS, tint: TINTS, spoiler: SPOI
 // before there was money, stars opened these: whoever had them keeps them
 const ONCE_FOR_STARS = { suv: 12, van: 25, coupe: 45 };
 const OLD_TRIP = 700;
+const OLD_STANCE = { low: -4, floor: -7, lift: 5 }; // when the height was a part of the looks
 const whole = (n) => Number.isSafeInteger(n) && n >= 0;
 
 export class Progress {
@@ -25,6 +26,7 @@ export class Progress {
     this.money = 0;
     this.owned = new Set(); // ids of what was bought
     this.tuning = Object.fromEntries(CARS.map((c) => [c.id, stock()]));
+    this.setup = Object.fromEntries(CARS.map((c) => [c.id, { ...FACTORY }])); // of the springs
     this.state = Object.fromEntries(CARS.map((c) => [c.id, { fuel: c.tank * 0.6, dirt: 0 }])); // litres, 0..1
     const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.settings = { sound: true, sensors: true, fps: false, manual: false, head: !calm, dice: true, effects: true };
@@ -59,7 +61,12 @@ export class Progress {
           const step = saved.tuning?.[id]?.[u.id];
           if (whole(step) && step <= STEPS) this.tuning[id][u.id] = step;
         }
-        for (const [key, list] of Object.entries({ ...CHOICE, rim: rimsOf(id), stance: stancesOf(id) })) {
+        const set = saved.setup?.[id] || { height: OLD_STANCE[saved.looks?.[id]?.stance] };
+        for (const { id: key } of SETUP) {
+          const [low, high] = rangeOf(id, key);
+          if (Number.isInteger(set[key])) this.setup[id][key] = Math.min(high, Math.max(low, set[key]));
+        }
+        for (const [key, list] of Object.entries({ ...CHOICE, rim: rimsOf(id) })) {
           const item = list.find((x) => x.id === saved.looks?.[id]?.[key]);
           if (item && this.has(item)) this.looks[id][key] = item.id;
         }
@@ -73,7 +80,7 @@ export class Progress {
 
   save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, events: this.events, trips: this.trips, settings: this.settings, sky: this.sky, car: this.car, looks: this.looks, money: this.money, owned: [...this.owned], tuning: this.tuning, state: this.state }));
+      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, events: this.events, trips: this.trips, settings: this.settings, sky: this.sky, car: this.car, looks: this.looks, money: this.money, owned: [...this.owned], tuning: this.tuning, setup: this.setup, state: this.state }));
     } catch {
       // see above
     }
@@ -177,7 +184,18 @@ export class Progress {
 
   /** The numbers of a car with everything that was done to it. */
   specOf(id) {
-    return tune(CARS.find((c) => c.id === id), this.tuning[id], STANCES.find((s) => s.id === this.looks[id].stance).drop);
+    return tune(CARS.find((c) => c.id === id), this.tuning[id], this.setup[id]);
+  }
+
+  /** Sets the springs of a car. @param change some of {height, springs, dampers} @returns false when nothing changes */
+  adjust(id, change) {
+    const old = this.setup[id];
+    const now = { ...old, ...change };
+    for (const key of Object.keys(now)) now[key] = Math.min(rangeOf(id, key)[1], Math.max(rangeOf(id, key)[0], now[key]));
+    if (Object.keys(now).every((k) => now[k] === old[k])) return false;
+    this.setup[id] = now;
+    this.save();
+    return true;
   }
 
   choose(id) {
