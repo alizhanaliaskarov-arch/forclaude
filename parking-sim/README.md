@@ -16,7 +16,8 @@ stage 21 (skid marks, tyre smoke, a horn)
 stage 22 (a highway and a second city by the sea)
 stage 23 (engines with a sound of their own; cars that mirror the street around them, deeper paint)
 stage 24 (six cars in the manner of Uzbek streets, turn signals and hazard lights)
-and stage 25 (suspension: softer springs, anti-roll bars, uneven ground, speed bumps).
+stage 25 (suspension: softer springs, anti-roll bars, uneven ground, speed bumps)
+and stage 26 (one real car instead of twenty invented ones: a BMW M4 Competition with a complete cabin).
 
 ## Run
 
@@ -26,11 +27,10 @@ npm run dev      # dev server at http://localhost:5173 (also on your local netwo
 npm run build    # production build into dist/
 npm run preview  # serve the build at http://localhost:4173
 npm test         # physics, rules, damage, tuning, traffic, the city, trials and races, and an autopilot that parks in every task; no browser needed
-npm run test:levels -- 7 12 --car=van   # only these tasks, with another car
+npm run test:levels -- 7 12   # only these tasks
 npm run test:city   # only the traffic and the city
 npm run test:race   # only the trials and races
-npm run test:cars   # all tasks with the other cars, several minutes
-npm run model    # rebuild all car models (needs Blender 4); "npm run model -- coupe wheels" for some
+npm run model    # rebuild the parked cars and the extra rims (needs Blender 4)
 npm run pack     # build plus a copy in preview/ for hosts that do not serve .glb files
 ```
 
@@ -82,11 +82,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   With rules of their own: a quarter mile and a duel against one rival, a knockout where the last of every lap is out, gates that add
   seconds to a clock. The rivals of the first three are matched to the player's car. A cup adds up the points of three races. Gold, silver and bronze pay a prize once,
   a better medal pays the difference. A cone costs 2 s, a touched car 5 s. Afterwards the car is repaired for free.
-- The garage («Гараж») has twenty cars. The saloon, the hatchback, the Ugra 70 and the Chinor Karvon are yours from the start. The Ugra 01 costs 4,000 ₽,
-  the Chinor cars are the Gilos (3,000 ₽), Non (5,000 ₽), Osmon (12,000 ₽), Shamol (14,000 ₽) and Sulton (30,000 ₽),
-  the Ugra 09 6,000 ₽, the Ugra 24 8,000 ₽, the Ugra 4×4 10,000 ₽, the SUV 15,000 ₽, the pickup 20,000 ₽,
-  the minivan 25,000 ₽, the off-roader on a frame 35,000 ₽, the business saloon 40,000 ₽, the coupé 45,000 ₽ and the supercar 90,000 ₽. Paint, rims and window tints are free. The «Тюнинг» tab improves the chosen car.
-  The «Стайлинг» tab changes its looks: how high they sit, spoilers, stickers and words on the glass. Every car keeps its own look and tuning.
+- The garage («Гараж») has one car, a BMW M4 Competition, yours from the start. Paint, rims and window tints are free. The «Тюнинг» tab improves the chosen car.
+  The «Стайлинг» tab changes its looks: how high they sit, spoilers, stickers and words on the glass. 
 - «Погода» sets the hour (day, sunset, night) and the weather (clear, cloudy, rain, fog), from the start screen or from the pause;
   it can also change before every drive. In the rain tyres and brakes hold 14% less, contests against the clock allow 8% more time.
   Trips in the dark, in rain or fog pay up to 20% more.
@@ -104,10 +101,10 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 
 ## What is in it
 
-- **Cars.** Saloon, hatchback, SUV, pickup, minivan, square off-roader, business saloon, coupe and a supercar with its engine behind
-  the seats, all of an invented brand, and five simple cars of another one (a small saloon, a classic saloon, a big old saloon, an angular hatchback and a short off-roader), each with its own body, lamps, size, weight, engine
-  and drive (front, rear or all wheels). Lamps with inner modules, tyres with tread and lettering, brakes, badges.
-  The cabin has live gauges, a turning steering wheel and three working mirrors.
+- **The car.** A detailed model of a BMW M4 Competition (98,000 triangles) by Ricy, see `CREDITS.md`. `tools/bmw/convert.mjs` makes it fit the
+  game: bonnet, boot lid and doors open, with an engine bay and a boot behind them, 27 materials are merged into a few draw calls, wheels, brakes
+  and steering wheel turn. Live gauges, a centre screen and three working mirrors. The original wheels or eight other designs.
+  Parked cars, traffic and rivals are simpler cars of an invented brand.
 - **City.** 600 x 610 m around the supermarket: ten streets, 22 junctions (five with lights), shops, offices, family houses,
   a park with a pond, a shopping centre, a filling station, 250 places to park. All of it comes from `src/city/plan.js`.
 - **Traffic.** 42 cars and buses (26 on phones) that keep their distance, obey lights and right of way, signal, brake for the player,
@@ -118,13 +115,13 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - **Rivals.** Real cars with the same physics as the player's, driven along a computed racing line. They pass, keep off, wait
   before bends, and ease off a little when they are far ahead. For the drift the player's car is lowered and gets slippery rear tyres.
 - **Money.** A new star pays 1000 ₽, a trip pays by its length: more without faults, half with one. Repairs and the tow truck
-  cost money, but never more than there is. It buys cars; everything else in the garage is free.
+  cost money, but never more than there is. Everything in the garage is free.
 - **Tuning.** Engine, brakes, suspension with tyres, and weight, three steps each, free and reversible. It changes the numbers of the physics;
-  the figures in the garage are computed from the same numbers. Saves from before keep every car and rim, old stars turn into money.
+  the figures in the garage are computed from the same numbers. Saves from before keep stars, medals and money and open with the BMW.
 - **Damage.** Place, direction and force of a crash come from the physics. All parts of the body follow one smooth field, so
   lamps, glass and bumpers stay together. Scratches, cracks and broken lamps are drawn by the shaders. Parked and driving cars
   get dents, too.
-- **What opens.** The parts are cut out of the body in Blender, with seams, linings, an engine bay and a boot behind them. Every vertex
+- **What opens.** The parts are cut out of the body, with an engine bay and a boot behind them. Every vertex
   carries the number of its part, and the shader turns it, so an open car costs no more draw calls than a shut one.
 - **Dirt and car wash.** Dust, foam and water are painted by the shaders in front of and behind the brushes of a moving gantry.
 - **Suspension.** Every car has its own springs, dampers and anti-roll bars. It squats, dives, leans and nods over speed bumps;
@@ -138,7 +135,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   grass, and hills on the horizon.
 - **Phones.** Fewer trees and parked cars, smaller shadows, lighter models at a distance, and a resolution that adapts to the frame rate.
 
-All textures are generated in code, so the project ships no image files. The car models are generated by a Blender script.
+All textures are generated in code, apart from the BMW's. The parked cars are generated by a Blender script; the BMW
+is a downloaded model with its own few small pictures (`src/vehicle/bmwPictures.js`).
 
 ## Structure
 
@@ -183,7 +181,8 @@ src/world/World.js            builds everything below from the plan
   Surroundings                  pictures of the street around the car, mirrored by paint, glass and chrome
   WetGround, Rain               wet road with its mirror image, drops and splashes
   geometry, textures, groundMaps  shared helpers
-tools/blender/                make_cars.py: generates public/models/*.glb. car_specs (numbers), player_car (the body), cabin (everything inside), panels (doors, bonnet, boot), wheels, parked_cars, carlib
+tools/bmw/convert.mjs         turns the downloaded BMW into public/models/bmw.glb
+tools/blender/                make_cars.py: generates parked.glb and wheels.glb (and, by name, the former cars). car_specs (numbers), player_car (the body), cabin (everything inside), panels (doors, bonnet, boot), wheels, parked_cars, carlib
 tools/outline.mjs             measures a model's outline for src/vehicle/specs.js
 tools/model-viewer.html       looks at one model, open /tools/model-viewer.html while the dev server runs
 tools/pack-preview.mjs        used by npm run pack

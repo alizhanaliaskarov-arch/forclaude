@@ -75,7 +75,7 @@ export function race(site, event, o = {}) {
   for (const [x, z, rot] of layout.barriers) physics.add({ type: 'box', x, z, w: BARRIER.length, d: BARRIER.width, h: BARRIER.height, rot, kind: 'barrier' });
   for (const s of boardSolids(boardsOf(layout))) physics.add(s);
   const cones = layout.cones.map(([x, z]) => ({ x, z, body: physics.addCone(x, z) }));
-  const spec = setup(tune(carById(o.car || 'sedan'), { ...stock(), ...o.tuning }), event);
+  const spec = setup(tune(carById(o.car || 'bmw'), { ...stock(), ...o.tuning }), event);
   const car = new VehiclePhysics(physics, spec, layout.start);
   car.grip = grip;
   const rivals = new Rivals(physics);

@@ -8,8 +8,9 @@ const SWEEP = 1.36; // radians
 const PERIOD = 1.45; // seconds there and back
 
 export class Wipers {
-  /** @param trim mesh with the wipers in it @param glass mesh of all windows @param material for the blades */
-  constructor(trim, glass, material, panels) {
+  /** @param places from and to of each blade and arm, across the car @param trim mesh with the wipers in it @param glass mesh of all windows @param material for the blades */
+  constructor(trim, glass, material, panels, places) {
+    this.places = places;
     this.panels = panels; // uniforms: how far the doors are open
     this.phase = 0;
     this.blades = [];
@@ -107,9 +108,9 @@ export class Wipers {
       if (!boxes.has(r)) boxes.set(r, { box: new THREE.Box3(), r });
       boxes.get(r).box.expandByPoint(v.fromBufferAttribute(p, i));
     }
-    const near = (a, b, d = 0.02) => Math.abs(a - b) < d;
+    const near = (a, b, d = 0.006) => Math.abs(a - b) < d;
     const pick = (x0, x1) => [...boxes.values()].find(({ box: b }) => b.min.y > 0.7 && b.max.y - b.min.y < 0.2 && near(b.min.x, x0) && near(b.max.x, x1));
-    const sides = [[pick(0.099, 0.705), pick(0.398, 0.686)], [pick(-0.563, 0.021), pick(-0.273, 0.002)]];
+    const sides = [0, 4].map((k) => [pick(...this.places.slice(k, k + 2)), pick(...this.places.slice(k + 2, k + 4))]);
     const out = [];
     const taken = new Set();
     for (const [blade, arm] of sides) {

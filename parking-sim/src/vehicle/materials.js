@@ -2,6 +2,7 @@
 // Blender exports every surface with a material name; the names below are that contract.
 import * as THREE from 'three';
 import { mulberry32, makeCanvas, normalFromHeight } from '../world/textures.js';
+import PICTURES from './bmwPictures.js';
 import { cabinOf } from './cabins.js';
 
 function canvasTexture(c, { srgb = true, repeat = false, anisotropy = 4 } = {}) {
@@ -315,6 +316,33 @@ export function boxUV(geo, metres) {
   });
 }
 
+const picture = (name, repeat = false) =>
+  once('picture-' + name, () => {
+    const t = new THREE.TextureLoader().load(PICTURES[name]);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.flipY = false;
+    t.anisotropy = 8;
+    if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  });
+
+/** Many small parts in one draw: colour, roughness and metal come with the points of the mesh. */
+function plainMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, emissive: 0xffffff, emissiveIntensity: 0.1 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 aFinish;\nvarying vec2 vFinish;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = aFinish;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFinish;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vFinish.x;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vFinish.y;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor * (1.0 - vFinish.y); // light that bounces around the cabin');
+  };
+  m.customProgramCacheKey = () => 'plain';
+  return m;
+}
+
 /**
  * @param {number} paintColor
  * @param {{plate: string, detail: 'high'|'low', shows?: Record<string, THREE.Texture>, id?: string}} o
@@ -345,7 +373,7 @@ export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' })
     lens: phys({ color: 0x9fb0c0, metalness: 0.9, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, emissive: 0xdfeaff, emissiveIntensity: 0 }),
     lamp_glass: phys({ color: 0xdfe8ef, roughness: 0.02, transparent: true, opacity: 0.14, envMapIntensity: 2.2, depthWrite: false }),
     drl: std({ color: 0xffffff, emissive: 0xeaf3ff, emissiveIntensity: 1.8, roughness: 0.3 }),
-    amber: phys({ color: 0x8a3b06, roughness: 0.18, clearcoat: 1, map: led }),
+    amber: std({ color: 0x000000, roughness: 1, envMapIntensity: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
     taillight: phys({ color: 0x7a0a0c, roughness: 0.15, clearcoat: 1, emissive: 0xff1a14, emissiveMap: led, emissiveIntensity: 0.55 }),
     brake_light: phys({ color: 0x5a0608, roughness: 0.15, clearcoat: 1, map: led, emissive: 0xff1a10, emissiveMap: led, emissiveIntensity: 0 }),
     tail_glass: phys({ color: 0x3a0304, roughness: 0.03, transparent: true, opacity: 0.42, envMapIntensity: 1.8, depthWrite: false }),
@@ -372,11 +400,21 @@ export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' })
     rim_dark: std({ color: 0x1d1f22, roughness: 0.35, metalness: 0.75 }),
     brake_disc: std({ color: 0x8b8d90, roughness: 0.38, metalness: 1 }),
     caliper: std({ color: 0xb3241b, roughness: 0.4, metalness: 0.2 }),
+    // what only the BMW has
+    plain: plainMaterial(),
+    m_carbon: (high ? phys : std)({ color: 0xffffff, map: picture('carbon', true), roughness: 0.38, metalness: 0.5, ...(high ? { clearcoat: 1, clearcoatRoughness: 0.04 } : {}) }),
+    m_badge: std({ color: 0xffffff, map: picture('badge'), roughness: 0.25, metalness: 0.2 }),
+    m_leather: std({ color: C.seat, roughness: 0.56, ...soft }),
+    m_perforated: std({ color: 0xffffff, map: picture('perforated', true), roughness: 0.62 }),
+    m_suede: std({ color: 0xc9ced6, map: picture('suede', true), roughness: 1, envMapIntensity: 0.6 }),
+    m_buttons: std({ color: 0xffffff, map: picture('buttons'), emissive: 0xffffff, emissiveMap: picture('buttons'), emissiveIntensity: 0.25, roughness: 0.3 }),
+    m_laser: phys({ color: 0x16243a, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.55, clearcoat: 1 }),
+    m_disc: std({ color: 0xffffff, map: picture('disc'), roughness: 0.32, metalness: 0.75 }),
   };
 }
 
 /** Prepares one exported mesh for its material: uvs and shadow flags. */
-const CASTERS = new Set(['paint', 'glass', 'frit', 'underbody', 'wheelwell', 'tire']); // the big surfaces are enough for a full shadow
+const CASTERS = new Set(['paint', 'glass', 'frit', 'underbody', 'wheelwell', 'tire', 'm_carbon']); // the big surfaces are enough for a full shadow
 
 export function dress(mesh, name, materials, extras = {}) {
   const mat = materials[name];
@@ -411,12 +449,12 @@ export function dress(mesh, name, materials, extras = {}) {
       if (Math.abs(z - ahead - 0.13) < 0.024) return [x / size, (y + z) / size];
       return Math.abs(x) < 0.12 && z > back - 0.4 ? [z / size, (x + y) / size] : [z / size, (y + Math.abs(x)) / size];
     });
-  } else if (['interior', 'lower', 'carpet', 'seat'].includes(name)) {
+  } else if (['interior', 'lower', 'carpet', 'seat', 'm_leather'].includes(name)) {
     boxUV(geo, 0.055);
   } else if (['taillight', 'brake_light', 'amber', 'reverse_light'].includes(name)) {
     projectUV(geo, (x, y) => [x * 45, y * 45]);
   } else if (name === 'tread' && !geo.userData.dressed) {
-    geo.userData.dressed = true; // the tyre is shared by all cars
+    geo.userData.dressed = true;
     const uv = geo.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 34);
   }

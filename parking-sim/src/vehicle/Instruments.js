@@ -146,7 +146,8 @@ function arrow(g, x, y, side) {
 }
 
 class GaugeCluster {
-  constructor({ dials, accent }) {
+  constructor({ dials, accent, revs = 7, speed = 240, red = 6.45 }) {
+    Object.assign(this, { revs, speed });
     this.s = STYLES[dials];
     this.accent = dials === 'digital' ? accent : null;
     const c = canvas(W, H);
@@ -155,8 +156,8 @@ class GaugeCluster {
     const f = this.face.getContext('2d');
     f.fillStyle = this.s.back;
     f.fillRect(0, 0, W, H);
-    dial(f, this.s, 118, 112, 100, 7, 1, 'об/мин ×1000', 6.45);
-    dial(f, this.s, W - 118, 112, 100, 240, 40, 'км/ч', Infinity);
+    dial(f, this.s, 118, 112, 100, revs, 1, 'об/мин ×1000', red);
+    dial(f, this.s, W - 118, 112, 100, speed, speed > 240 ? 50 : 40, 'км/ч', Infinity);
     this.texture = texture(c);
     this.shown = '';
     this.update({ kmh: 0, rpm: 0, gear: 'D1', fuel: 1, lit: false });
@@ -168,8 +169,8 @@ class GaugeCluster {
     this.shown = key;
     const { g, s } = this;
     g.drawImage(this.face, 0, 0);
-    needle(g, s, 118, 112, 100, rpm / 7000, this.accent);
-    needle(g, s, W - 118, 112, 100, kmh / 240, this.accent);
+    needle(g, s, 118, 112, 100, rpm / 1000 / this.revs, this.accent);
+    needle(g, s, W - 118, 112, 100, kmh / this.speed, this.accent);
     const low = fuel < 0.15;
     if (this.accent) {
       text(g, gear, W / 2, 76, '700 64px', this.accent);

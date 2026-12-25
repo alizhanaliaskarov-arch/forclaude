@@ -9,7 +9,6 @@ import { NEAT, clean as isClean } from './upkeep.js';
 
 const KEY = 'parking-sim';
 const CHOICE = { paint: PAINTS, rim: RIMS, rimColor: RIM_COLORS, tint: TINTS, spoiler: SPOILERS, wrap: WRAPS, wrapColor: WRAP_COLORS, banner: BANNERS };
-const GOODS = CARS.filter((c) => c.price); // everything else in the garage is free
 // before there was money, stars opened these: whoever had them keeps them
 const ONCE_FOR_STARS = { suv: 12, van: 25, coupe: 45 };
 const OLD_TRIP = 700;
@@ -47,7 +46,7 @@ export class Progress {
       }
       if (whole(saved.money)) {
         this.money = saved.money;
-        for (const { id } of GOODS) if (saved.owned?.includes(id)) this.owned.add(id);
+        if (Array.isArray(saved.owned)) for (const id of saved.owned) if (typeof id === 'string') this.owned.add(id); // cars that are not in the garage now stay bought
       } else {
         this.money = this.stars * NEW_STAR + this.trips.done * OLD_TRIP;
         for (const [id, stars] of Object.entries(ONCE_FOR_STARS)) if (this.stars >= stars) this.owned.add(id);

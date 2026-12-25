@@ -25,7 +25,7 @@ const site = await loadSite();
 const parked = townCars(130);
 const R = site.RAPIER;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const sedan = carById('sedan');
+const [mine] = CARS;
 const newWorld = () => new PhysicsWorld(R, [...site.solids, ...carSolids(parked, site.shapes)]);
 const START = { x: -2.5, z: 118, yaw: 0 };
 
@@ -168,19 +168,19 @@ for (const spec of CARS) {
   const r = chauffeur(spec, 3, false);
   check(`${spec.id}: drives through the empty city`, !r.hits && r.d >= r.total - 14, `${r.total.toFixed(0)} m to "${r.title}" in ${r.t.toFixed(0)} s, ${r.hits} hits, at ${r.p.x.toFixed(0)}, ${r.p.z.toFixed(0)}`);
 }
-for (const [id, seed, withTraffic] of [['sedan', 3, false], ['super', 4, false], ['u44', 5, false], ['sedan', 6, true]]) {
+for (const [id, seed, withTraffic] of [['bmw', 3, false], ['suv', 5, false], ['bmw', 6, true]]) {
   const r = chauffeur(carById(id), seed, withTraffic, true);
   check(`${id}: from city to city${withTraffic ? ' through the traffic' : ''}`, r.hits < (withTraffic ? 40 : 1) && r.d >= r.total - 14, `${r.total.toFixed(0)} m to "${r.title}" in ${r.t.toFixed(0)} s, ${r.hits} hits, at ${r.p.x.toFixed(0)}, ${r.p.z.toFixed(0)}`);
 }
 for (const seed of [3, 5]) {
-  const r = chauffeur(sedan, seed, true);
+  const r = chauffeur(mine, seed, true);
   check(`through the traffic (${seed})`, r.hits < 40 && r.d >= r.total - 14, `${r.total.toFixed(0)} m to "${r.title}" in ${r.t.toFixed(0)} s, waited ${r.slow.toFixed(0)} s, touched for ${(r.hits * STEP).toFixed(1)} s`);
 }
 
 // ---------------------------------------------------------------- accidents
 {
   const physics = newWorld();
-  const car = new VehiclePhysics(physics, sedan, { x: 60, z: 163.5, yaw: Math.PI / 2 }); // stands in the lane going east
+  const car = new VehiclePhysics(physics, mine, { x: 60, z: 163.5, yaw: Math.PI / 2 }); // stands in the lane going east
   const bodies = new TrafficBodies(physics);
   const traffic = new Traffic(types, { count: 40, seed: 4, bodies, near: [0, 330] });
   const me = () => ({ ...car.pose(), length: 4.7, halfWidth: 0.93 });
@@ -221,7 +221,7 @@ for (const seed of [3, 5]) {
 // ---------------------------------------------------------------- arriving, records
 {
   const spot = freeSpots(parked).find((s) => s.kind === 'stall');
-  const s = new Session({ mode: 'any', par: Infinity }, spot, sedan);
+  const s = new Session({ mode: 'any', par: Infinity }, spot, mine);
   let done = null;
   for (let i = 0; i < 200 && !done; i++) done = s.update(STEP, { x: spot.x, z: spot.z, yaw: spot.yaw + Math.PI, speed: 0 }, null);
   check('either way round counts', done === 'done');

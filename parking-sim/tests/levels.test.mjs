@@ -17,7 +17,7 @@ const tuned = process.argv.includes('--tuned');
 const wet = process.argv.includes('--wet');
 const manual = process.argv.includes('--manual'); // gears by hand
 const stance = process.argv.find((a) => a.startsWith('--stance='))?.slice(9) || 'factory';
-const spec = tune(carById(which ? which.slice(6) : 'sedan'), tuned ? { engine: 3, brakes: 3, chassis: 3, weight: 3 } : {}, STANCES.find((x) => x.id === stance).drop);
+const spec = tune(carById(which ? which.slice(6) : 'bmw'), tuned ? { engine: 3, brakes: 3, chassis: 3, weight: 3 } : {}, STANCES.find((x) => x.id === stance).drop);
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (!args.length) {
   const jobs = [...LEVELS.map((l) => String(l.number)), ...Array.from({ length: 10 }, (_, i) => 'r' + (i + 1))];

@@ -19,6 +19,7 @@ import { carMaterials, contactShadowTexture, dress, projectUV } from './material
 
 const PLATE_TEXT = 'P 707 RK';
 const MODEL_RADIUS = 0.335; // the wheels are modelled for this size
+const RIM_RADIUS = 0.242; // and the shared rims for a tyre with a hole of this size
 const WHITE = new THREE.Color(1, 1, 1);
 let wheels = null; // the same for all cars, loaded once
 
@@ -43,9 +44,12 @@ export class CarModel {
     wearable(M);
 
     const body = scene.getObjectByName('body');
-    const tyreSrc = wheelSet.getObjectByName('tyre').clone();
-    const caliperSrc = wheelSet.getObjectByName('caliper').clone();
+    // the car brings its own tyres, brakes and one set of rims; the other rims are shared
+    const tyres = ['tyre_front', 'tyre'].map((n) => scene.getObjectByName(n));
+    const calipers = ['caliper_front', 'caliper'].map((n) => scene.getObjectByName(n));
     this.wheelSet = wheelSet;
+    this.ownRim = scene.getObjectByName('rim_m4');
+    this.rimFit = body.userData.rim_radius / RIM_RADIUS;
     // the rims have their own metal: its colour is the player's choice, the trim inside the car stays
     this.rimMaterials = { ...M, rim: M.rim.clone(), trim: M.trim };
     M.rim.roughness = 0.38; // brushed, or it would blind the driver
@@ -56,7 +60,7 @@ export class CarModel {
     const coating = { ...this.panels.uniforms, ...this.soil };
     for (const [name, m] of Object.entries(M)) coat(m, name, coating);
     coat(this.rimMaterials.rim, 'wheel', coating);
-    for (const name of ['paint', 'headlight', 'lens', 'taillight', 'brake_light', 'amber', 'reflector', 'reverse_light']) mirrorsSurroundings(M[name], 'coat');
+    for (const name of ['paint', 'headlight', 'lens', 'taillight', 'brake_light', 'reflector', 'reverse_light']) mirrorsSurroundings(M[name], 'coat');
     for (const name of ['glass', 'frit', 'chrome', 'lamp_glass', 'tail_glass', 'mirror']) mirrorsSurroundings(M[name], 'outside');
     mirrorsSurroundings(this.rimMaterials.rim, 'face');
     this.shadowMaterial = shadowCoat(this.panels.uniforms);
@@ -74,7 +78,11 @@ export class CarModel {
     const swap = (o) => {
       o.traverse((m) => {
         if (!m.isMesh) return;
-        const { _panel: panel } = m.geometry.attributes;
+        const { _panel: panel, _finish: finish } = m.geometry.attributes;
+        if (finish) {
+          m.geometry.setAttribute('aFinish', finish);
+          m.geometry.deleteAttribute('_finish');
+        }
         if (panel) {
           m.geometry.setAttribute('aPanel', panel);
           m.geometry.deleteAttribute('_panel');
@@ -93,11 +101,10 @@ export class CarModel {
       });
     };
     swap(body);
-    swap(tyreSrc);
-    swap(caliperSrc);
+    for (const o of [...tyres, ...calipers]) swap(o);
     swap(steering);
     this.root.add(body, steering);
-    this.own = [body, steering];
+    this.own = [body, steering, ...tyres, ...calipers, this.ownRim];
     const part = (name) => {
       let found = null;
       body.traverse((m) => m.isMesh && m.userData.surface === name && (found ??= m));
@@ -105,7 +112,7 @@ export class CarModel {
     };
     this.spoilers = {};
     this.addSpoilers(body, id);
-    this.wipers = new Wipers(part('trim'), part('glass'), M.trim, this.panels.uniforms);
+    this.wipers = new Wipers(part('trim'), part('glass'), M.trim, this.panels.uniforms, ud.wipers);
     M.glass.userData.uniforms = this.wipers.uniforms;
     this.bodywork = new Bodywork(body);
     this.wipers.drops.geometry = part('glass').geometry; // that has just been cut finer
@@ -142,9 +149,9 @@ export class CarModel {
       const k = wheelRadius / MODEL_RADIUS;
       const spin = new THREE.Group();
       hub.scale.set(ud.tyre_width ?? 1, k, k); // narrow tyres on small cars
-      spin.add(tyreSrc.clone());
+      spin.add(tyres[i >> 1].clone());
       hub.add(spin);
-      const cal = caliperSrc.clone();
+      const cal = calipers[i >> 1].clone();
       cal.scale.set((right ? -1 : 1) * (ud.tyre_width ?? 1), k, k); // mirrored, so it stays behind the axle
       pivot.add(hub, cal);
       this.root.add(pivot);
@@ -340,6 +347,7 @@ export class CarModel {
     // the stand-ins for light that bounces around the cabin go down with the daylight
     const inside = a.time === 'night' ? 0.1 : a.time === 'sunset' ? 0.5 : a.weather === 'clear' ? 1 : 0.75;
     this.materials.headliner.emissiveIntensity = this.liningMaterial.emissiveIntensity = inside;
+    this.materials.plain.emissiveIntensity = 0.7 * inside;
     this.materials.gauges.emissiveIntensity = a.time === 'night' ? 0.8 : 1.25;
     this.materials.screen.emissiveIntensity = a.time === 'night' ? 0.6 : 1.1;
     this.materials.climate.emissiveIntensity = this.materials.shifter.emissiveIntensity = a.time === 'night' ? 0.5 : 0.9;
@@ -367,7 +375,12 @@ export class CarModel {
   }
 
   setRims(name, color) {
-    const src = this.wheelSet.getObjectByName('rim_' + name).clone();
+    const own = name === 'm4';
+    const src = (own ? this.ownRim : this.wheelSet.getObjectByName('rim_' + name)).clone();
+    if (!own) {
+      src.scale.set(1.12, this.rimFit, this.rimFit);
+      src.add(this.barrel());
+    }
     src.traverse((m) => m.isMesh && dress(m, m.userData.surface ??= m.material.name, this.rimMaterials));
     for (const { spin } of this.wheels) {
       if (spin.rim) spin.remove(spin.rim);
@@ -382,11 +395,24 @@ export class CarModel {
     rim.roughness = l > 0.45 ? 0.2 : 0.32;
   }
 
+  /** The inside of the wheel behind a shared rim; the BMW's own rim has one. */
+  barrel() {
+    if (!this.well) {
+      const g = new THREE.LatheGeometry([[0.237, 0.09], [0.224, 0.075], [0.219, -0.085], [0.236, -0.1]].map(([r, x]) => new THREE.Vector2(r, x)), 48);
+      g.rotateZ(-Math.PI / 2);
+      this.well = new THREE.Mesh(g, this.rimMaterials.rim_dark);
+      this.well.userData.surface = 'rim_dark';
+      this.well.material.side = THREE.DoubleSide;
+    }
+    return this.well.clone();
+  }
+
   /** Frees what belongs to this car only; wheels and painted textures are shared. */
   dispose() {
     const own = new Set();
     for (const part of this.own) part.traverse((m) => m.isMesh && own.add(m.geometry));
     own.add(this.shadow.geometry);
+    if (this.well) own.add(this.well.geometry);
     own.forEach((g) => g.dispose());
     for (const m of new Set([...Object.values(this.materials), ...Object.values(this.rimMaterials), this.shadow.material, this.liningMaterial, this.shadowMaterial])) m.dispose();
     this.instruments.dispose();

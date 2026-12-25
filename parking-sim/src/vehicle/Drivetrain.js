@@ -107,7 +107,9 @@ export class Drivetrain {
     const limit = this.gear < 0 && Math.abs(speed) > 9 ? 0 : 1; // about 32 km/h in reverse
     // by hand one can be in too high a gear: the engine labours
     const labour = this.manual && this.gear > 1 ? Math.min(1, Math.max(0.8 - 0.12 * this.gear, coupled / 1100)) : 1;
-    const f = (this.torqueAt(revs) * labour * pedal * this.ratio() * gearbox.efficiency * limit) / this.spec.wheelRadius;
+    // strong engines are held back in the low gears, or they would only spin the tyres
+    const share = (this.gear > 0 && gearbox.share?.[this.gear - 1]) || 1;
+    const f = (this.torqueAt(revs) * share * labour * pedal * this.ratio() * gearbox.efficiency * limit) / this.spec.wheelRadius;
     return this.gear < 0 ? -f : f;
   }
 

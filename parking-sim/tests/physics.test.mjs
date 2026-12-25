@@ -11,26 +11,7 @@ import { chooseParked } from '../src/world/ParkedCars.js';
 await RAPIER.init();
 // what differs from car to car: lowest and highest value that still feels like this kind of car
 const EXPECT = {
-  sedan: { hundred: [6.5, 8.5], stop: [34, 50], top: [190, 260], circle: [7.5, 11.5], grip: [0.7, 1.15], roll: [1, 7] },
-  hatch: { hundred: [8, 11], stop: [34, 50], top: [170, 230], circle: [6.5, 10], grip: [0.7, 1.15], roll: [1, 7] },
-  u70: { hundred: [9.5, 13], stop: [34, 52], top: [160, 215], circle: [6.5, 10], grip: [0.65, 1.1], roll: [1, 7] },
-  u01: { hundred: [12, 17], stop: [36, 56], top: [135, 180], circle: [6, 9.5], grip: [0.6, 1.05], roll: [1.5, 8] },
-  u09: { hundred: [10, 14], stop: [35, 54], top: [150, 200], circle: [6.5, 10], grip: [0.62, 1.05], roll: [1, 7] },
-  u44: { hundred: [12, 17], stop: [36, 56], top: [130, 175], circle: [5.5, 9], grip: [0.6, 1.02], roll: [1.5, 8.5] },
-  suv: { hundred: [7, 9.5], stop: [34, 52], top: [175, 240], circle: [7, 11], grip: [0.65, 1.1], roll: [1.5, 8] },
-  van: { hundred: [9, 12.5], stop: [34, 52], top: [165, 230], circle: [7, 11], grip: [0.65, 1.1], roll: [1.5, 8] },
-  coupe: { hundred: [4, 5.5], stop: [31, 45], top: [240, 320], circle: [7, 11.5], grip: [0.75, 1.3], roll: [0.5, 5] },
-  u24: { hundred: [13, 20], stop: [36, 58], top: [130, 180], circle: [7.5, 11.5], grip: [0.6, 1.02], roll: [1.5, 9] },
-  pickup: { hundred: [8.5, 12], stop: [35, 54], top: [150, 215], circle: [8, 12.5], grip: [0.62, 1.05], roll: [1.5, 8.5] },
-  frame: { hundred: [5.5, 8], stop: [35, 54], top: [170, 240], circle: [7.5, 11.5], grip: [0.62, 1.05], roll: [1.5, 9] },
-  exec: { hundred: [4.5, 6.5], stop: [33, 48], top: [230, 300], circle: [8, 12], grip: [0.72, 1.2], roll: [1, 7] },
-  karvon: { hundred: [10.5, 14], stop: [35, 54], top: [150, 205], circle: [6.5, 10], grip: [0.62, 1.05], roll: [1, 8] },
-  gilos: { hundred: [14, 19], stop: [36, 56], top: [125, 170], circle: [6, 9.5], grip: [0.6, 1.02], roll: [1, 8] },
-  non: { hundred: [17, 26], stop: [38, 60], top: [105, 150], circle: [4.8, 8.5], grip: [0.5, 0.95], roll: [1.5, 9.5] },
-  osmon: { hundred: [10.5, 14], stop: [35, 54], top: [155, 210], circle: [6.5, 10], grip: [0.65, 1.1], roll: [1, 8] },
-  shamol: { hundred: [10, 13], stop: [34, 52], top: [160, 215], circle: [6.5, 10], grip: [0.68, 1.1], roll: [1, 7] },
-  sulton: { hundred: [6, 8.5], stop: [33, 50], top: [205, 275], circle: [7.5, 11.5], grip: [0.7, 1.2], roll: [1, 7] },
-  super: { hundred: [2.5, 3.6], stop: [28, 42], top: [280, 370], circle: [7, 11.5], grip: [0.8, 1.45], roll: [0.3, 4] },
+  bmw: { hundred: [3.4, 4.8], stop: [30, 44], top: [250, 330], circle: [8, 12], grip: [0.75, 1.35], roll: [0.5, 5] },
 };
 let spec;
 let expect;

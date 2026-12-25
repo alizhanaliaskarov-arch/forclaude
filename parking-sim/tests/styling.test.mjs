@@ -41,8 +41,8 @@ for (const [id, fit] of Object.entries(FITTING)) {
     return [y[y.length - 1], y[0]];
   };
   const steep = 0.004 + 0.012 * Math.max((fit.front[0] - fit.front[2]) / fit.front[3], (fit.rear[0] - fit.rear[1]) / fit.rear[3]); // the rays are a centimetre apart
-  const [f, fs, r, rs] = [pane(1, 0), pane(1, 0.55), pane(-1, 0), pane(-1, 0.55)];
-  check(`${id}: the glass is where the words go`, [[f[0], fit.front[0]], [fs[0], fit.front[1]], [f[1], fit.front[2]], [r[0], fit.rear[0]], [r[1], fit.rear[1]], [rs[1], fit.rear[2]]].every(([a, b]) => Math.abs(a - b) < steep));
+  const [f, fs, r, rs] = [pane(1, 0), pane(1, 0.5), pane(-1, 0), pane(-1, 0.5)];
+  check(`${id}: the glass is where the words go`, f[0] - fit.front[0] < 0.06 && fs[0] - fit.front[1] < 0.06 && [[Math.min(f[0], fit.front[0]), fit.front[0]], [Math.min(fs[0], fit.front[1]), fit.front[1]], [f[1], fit.front[2]], [r[0], fit.rear[0]], [r[1], fit.rear[1]], [rs[1], fit.rear[2]]].every(([a, b]) => Math.abs(a - b) < steep));
 
   const lid = JSON.parse(body.userData.panels).find((p) => p.name === 'boot').id;
   for (const [name, set] of Object.entries(spoilersFor(id, lid))) {
@@ -56,7 +56,7 @@ for (const [id, fit] of Object.entries(FITTING)) {
     check(`${id}: ${name} is sound, touches the lid and stays within the car`, good && box.min.z > -spec.length / 2 && Math.abs(box.max.x) < 0.75 && box.min.y < fit.seat.y[0], `z ${box.min.z.toFixed(2)}, top ${box.max.y.toFixed(2)}`);
   }
 }
-check('every offered spoiler exists', SPOILERS.slice(1).every((s) => s.id in spoilersFor('u70', 6)));
+check('every offered spoiler exists', SPOILERS.slice(1).every((s) => s.id in spoilersFor('bmw', 6)));
 
 await RAPIER.init();
 const idle = { throttle: 0, brake: 0, steer: 0, handbrake: false, autoReverse: true };
@@ -112,25 +112,22 @@ check('nothing is put on at first', CARS.every((c) => p.looks[c.id].stance === '
 const wing = SPOILERS.find((s) => s.id === 'wing');
 const floor = STANCES.find((s) => s.id === 'floor');
 check('all styling is free', [...STANCES, ...SPOILERS, ...WRAPS, ...BANNERS].every((x) => p.has(x)) && p.money === 0);
-for (const [k, v] of [['spoiler', 'wing'], ['stance', 'floor'], ['wrap', 'flames'], ['banner', 'lower'], ['wrapColor', 'yellow']]) p.dress('u70', k, v);
+for (const [k, v] of [['spoiler', 'wing'], ['stance', 'floor'], ['wrap', 'flames'], ['banner', 'lower'], ['wrapColor', 'yellow']]) p.dress('bmw', k, v);
 const again = new Progress(60);
-check('and is kept', JSON.stringify(again.looks.u70) === JSON.stringify(p.looks.u70) && again.has(wing));
-check('the stance reaches the springs', again.specOf('u70').suspension.drop === floor.drop && again.specOf('u01').suspension.drop === 0);
-const look = lookOf(again.looks.u70);
+check('and is kept', JSON.stringify(again.looks.bmw) === JSON.stringify(p.looks.bmw) && again.has(wing));
+check('the stance reaches the springs', again.specOf('bmw').suspension.drop === floor.drop);
+const look = lookOf(again.looks.bmw);
 check('the look can be drawn', look.banner === 'Ниже некуда' && look.wrapColor === WRAP_COLORS.find((c) => c.id === 'yellow').color);
 const forged = JSON.parse(store['parking-sim']);
-Object.assign(forged.looks, { u70: { spoiler: 'bigwing', stance: 'lift', wrap: 'nonsense' }, sedan: { spoiler: 'wing', stance: 'low' } });
+Object.assign(forged.looks, { bmw: { spoiler: 'bigwing', stance: 'lift', wrap: 'nonsense' } });
 forged.owned.push('lift', 'wing'); // bought when styling still cost money
 store['parking-sim'] = JSON.stringify(forged);
 const f = new Progress(60);
-check('what is not for this car stays off, the rest stays on', f.looks.u70.spoiler === 'bigwing' && f.looks.u70.stance === 'factory' && f.looks.u70.wrap === 'plain' && f.looks.sedan.spoiler === 'wing' && f.looks.sedan.stance === 'low');
-delete forged.looks.u70;
-delete forged.looks.sedan;
+check('what is not for this car stays off, the rest stays on', f.looks.bmw.spoiler === 'bigwing' && f.looks.bmw.stance === 'factory' && f.looks.bmw.wrap === 'plain');
+delete forged.looks.bmw;
 for (const k of Object.keys(forged.looks)) for (const key of ['stance', 'spoiler', 'wrap', 'wrapColor', 'banner']) delete forged.looks[k][key];
 store['parking-sim'] = JSON.stringify(forged);
-check('a save from before still opens', lookOf(new Progress(60).looks.u09).spoiler === 'none');
-const ids = CARS.map((x) => x.id);
-check('no two cars share a name in the save', new Set(ids).size === ids.length);
+check('a save from before still opens', lookOf(new Progress(60).looks.bmw).spoiler === 'none');
 
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

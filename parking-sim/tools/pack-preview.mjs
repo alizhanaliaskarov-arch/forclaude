@@ -12,7 +12,7 @@ for (const f of readdirSync('dist/assets')) copyFileSync(`dist/assets/${f}`, `${
 
 // one module per model, so that a car is only fetched when somebody wants to see it; zipped, or a
 // phone would download two and a half times as much
-const models = readdirSync('dist/models');
+const models = ['bmw.glb', 'parked.glb', 'wheels.glb']; // what the game loads
 for (const f of models) writeFileSync(`${OUT}/assets/${f.replace('.glb', '.model.js')}`, `export default '${gzipSync(readFileSync(`dist/models/${f}`), { level: 9 }).toString('base64')}';\n`);
 
 // for browsers that cannot unzip by themselves
@@ -24,7 +24,7 @@ const body = html.match(/<body>([\s\S]*)<\/body>/)[1];
 writeFileSync(
   `${OUT}/index.html`,
   `<title>Парковка: симулятор</title>
-<meta name="claude:search" content="Парковка: 3D car parking simulator, a game in Russian. 60 parking tasks, two open cities joined by a highway, with traffic and trips by address, a beach and a lighthouse, driving trials, drift, street races, duels, knockout and a cup. Day, sunset or night; clear, cloudy, rain with wet roads, or fog; headlights, wipers and turn signals. Skid marks, tyre smoke and a horn. Crashes dent cars, a workshop repairs them. Filling station, car wash, opening doors, bonnet and boot. Earn money, buy twenty cars; free tuning, rims, spoilers and stickers. Stars, parking sensors, a different engine sound for every car, live reflections on the paint, living cabin view, automatic or manual gearbox. Keyboard on a computer, on-screen wheel and pedals on a phone.">
+<meta name="claude:search" content="Парковка: 3D car parking simulator, a game in Russian. 60 parking tasks, two open cities joined by a highway, with traffic and trips by address, a beach and a lighthouse, driving trials, drift, street races, duels, knockout and a cup. Day, sunset or night; clear, cloudy, rain with wet roads, or fog; headlights, wipers and turn signals. Skid marks, tyre smoke and a horn. Crashes dent cars, a workshop repairs them. Filling station, car wash, opening doors, bonnet and boot. Drive a detailed BMW M4 with a full cabin; earn money; free tuning, rims, spoilers and stickers. Stars, parking sensors, a live engine sound, live reflections on the paint, living cabin view, automatic or manual gearbox. Keyboard on a computer, on-screen wheel and pedals on a phone.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script>
   // answers the game's request for models/*.glb from the bundled modules

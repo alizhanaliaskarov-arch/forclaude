@@ -49,6 +49,7 @@ function rimSvg(id) {
   const ring = (n, d, w, shift = 0) => Array.from({ length: n }, (_, i) => arm((i * 360) / n + shift, d, w)).join('');
   const straight = 'M0-3V-16';
   const arms = {
+    m4: () => ring(5, 'M-1.400-3L-2.700-10L-6-14.800M-2.700-10L-.800-15.800M1.400-3L2.700-10L6-14.800M2.700-10L.800-15.800', 1.3),
     twin: () => ring(5, straight, 1.9, -8) + ring(5, straight, 1.9, 8),
     star: () => ring(5, straight, 4.6),
     eight: () => ring(8, straight, 2.6),
@@ -155,7 +156,7 @@ export class Menu {
       <h1>Парковка</h1>
       <p class="lead">${first ? `${LEVELS.length} заданий от первого заезда до ночного экзамена в дождь. Заденете что-нибудь — начнёте сначала.` : `Собрано звёзд: ${p.stars} из ${LEVELS.length * 3}`}</p>
       <p class="wallet">${roubles(p.money)}</p>
-      <div class="acts">${main}${finished ? '' : button('levels', 'Все задания')}${button('random', 'Случайное место')}${button('events', 'Испытания и гонки')}${button('free', 'Кататься по городу')}${button('garage', `Гараж: ${carById(p.car).name.toLowerCase()}`)}${button('sky', `Погода: ${this.skyName()}`)}</div>
+      <div class="acts">${main}${finished ? '' : button('levels', 'Все задания')}${button('random', 'Случайное место')}${button('events', 'Испытания и гонки')}${button('free', 'Кататься по городу')}${button('garage', `Гараж: ${carById(p.car).name}`)}${button('sky', `Погода: ${this.skyName()}`)}</div>
       ${this.switches()}<p class="notice" role="status" hidden></p></div>`);
   }
 
@@ -194,7 +195,7 @@ export class Menu {
     const own = p.has(car);
     const old = this.screen === 'garage' && this.root.querySelector('.panel');
     const scroll = old && this.shownTab === this.tab ? old.scrollTop : 0;
-    const along = old ? old.querySelector('.row').scrollLeft : null;
+    const along = (old && old.querySelector('.row')?.scrollLeft) || null;
     const focus = old && this.root.contains(document.activeElement) ? document.activeElement.dataset.act : null;
     const paint = (c) => css(PAINTS.find((x) => x.id === p.looks[c.id].paint).color);
     const stall = (c) => `<button type="button" class="stall ${c.id === id ? 'next' : ''} ${p.has(c) ? '' : 'locked'}" data-act="car:${c.id}" aria-pressed="${c.id === id}" aria-label="${c.name}${p.has(c) ? '' : `, стоит ${roubles(c.price)}`}">
@@ -206,20 +207,23 @@ export class Menu {
     const page = { tuning: () => this.tuning(car), style: () => this.styling(id), look: () => this.wardrobe(id) };
     this.show('garage', `<div class="panel">
       <header>${button('home', 'Назад', 'small')}<h1>Гараж</h1><span class="total">${roubles(p.money)}</span></header>
-      <div class="row">${CARS.map(stall).join('')}</div>
+      ${CARS.length > 1 ? `<div class="row">${CARS.map(stall).join('')}</div>` : ''}
       <h2>${car.name}</h2>
       ${own ? `<div class="tabs">${tab('look', 'Внешний вид')}${tab('style', 'Стайлинг')}${tab('tuning', 'Тюнинг')}</div>${page[this.tab]()}` : `<p class="lead">${car.about}</p>${this.offer(car.price, `buycar:${id}`, 'Купить')}`}
       ${own ? `<p class="lead story">${car.about}</p>` : ''}
       <dl class="facts">${fact('Длина', `${comma(car.length, 2)} м`)}${fact('Разворот', `${comma(turningCircle(car))} м`)}${fact('Мощность', `${power(spec)} л. с.`)}${fact('До 100 км/ч', `${comma(sprint(spec))} с`)}${fact('Масса', `${spec.mass} кг`)}${fact('Привод', DRIVE[car.drive])}</dl>
+      ${car.credit ? `<p class="credit">${car.credit}</p>` : ''}
       <p class="notice" role="status" hidden></p></div><div class="openall"><span>Нажмите на дверь, капот или багажник</span><div>${button('rev', 'Завести', 'small')}${button('panels', this.ajar ? 'Закрыть всё' : 'Открыть всё', 'small')}</div></div>`);
     this.shownTab = this.tab;
     this.root.querySelector('.panel').scrollTop = scroll;
     // on a phone the cars stand in one long row: keep the chosen one in view
     const row = this.root.querySelector('.row');
-    const { offsetLeft, offsetWidth } = row.querySelector('.next');
-    const middle = offsetLeft - row.offsetLeft + offsetWidth / 2 - row.clientWidth / 2;
-    row.scrollLeft = along ?? middle;
-    if (along !== null) row.scrollTo({ left: middle, behavior: 'smooth' });
+    if (row) {
+      const { offsetLeft, offsetWidth } = row.querySelector('.next');
+      const middle = offsetLeft - row.offsetLeft + offsetWidth / 2 - row.clientWidth / 2;
+      row.scrollLeft = along ?? middle;
+      if (along !== null) row.scrollTo({ left: middle, behavior: 'smooth' });
+    }
     if (focus) this.root.querySelector(`[data-act="${focus}"]`)?.focus({ preventScroll: true });
   }
 
@@ -395,7 +399,7 @@ export class Menu {
     const last = level.number === LEVELS.length;
     const next = !level.number ? button('random', 'Ещё одно место', 'main') : last ? button('levels', 'Все задания', 'main') : button(`level:${level.number + 1}`, `Дальше: ${LEVELS[level.number].title}`, 'main');
     this.show('card result', `<div class="panel">${stars(r.stars)}<h1>${r.stars === 3 ? 'Идеально' : 'Припарковано'}</h1>${this.goals(level, r)}
-      <p class="earned"><b>+${roubles(pay)}</b><span>Всего ${roubles(this.progress.money)}${within.length ? `, хватает на ${within.map((c) => c.name.toLowerCase()).join(' и ')}` : ''}</span></p>
+      <p class="earned"><b>+${roubles(pay)}</b><span>Всего ${roubles(this.progress.money)}${within.length ? `, хватает на ${within.map((c) => c.name).join(' и ')}` : ''}</span></p>
       <div class="acts">${next}${within.length ? button(`car:${within.at(-1).id}`, 'Посмотреть в гараже') : ''}${button('restart', 'Ещё раз')}${last ? '' : button(level.number ? 'levels' : 'home', level.number ? 'Все задания' : 'В меню')}</div></div>`);
     this.screen = 'result';
   }

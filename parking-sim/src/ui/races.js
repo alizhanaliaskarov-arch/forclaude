@@ -98,7 +98,7 @@ export function eventResult(e, r, standings, { pay, within, record }, p) {
       ${r.medal < 3 ? `<div><dt>${['До бронзы', 'До серебра', 'До золота'][r.medal]}</dt><dd>${counts(e) ? e.medals[2 - r.medal] - r.points : `${comma(Math.max(0.1, r.time - e.medals[2 - r.medal]))} с`}</dd></div>` : ''}</dl>`;
   return `<div class="panel">${medal(r.medal)}<h1>${title}</h1>${list}
     ${record ? '<p class="lead">Новый личный рекорд.</p>' : ''}
-    <p class="earned">${pay ? `<b>+${roubles(pay)}</b>` : ''}<span>${pay ? '' : 'Приз дают за медаль. '}Всего ${roubles(p.money)}${within.length ? `, хватает на ${within.map((c) => c.name.toLowerCase()).join(' и ')}` : ''}</span></p>
+    <p class="earned">${pay ? `<b>+${roubles(pay)}</b>` : ''}<span>${pay ? '' : 'Приз дают за медаль. '}Всего ${roubles(p.money)}${within.length ? `, хватает на ${within.map((c) => c.name).join(' и ')}` : ''}</span></p>
     <div class="acts">${r.medal === 3 && next ? button(`event:${next.id}`, `Дальше: ${next.title}`, 'main') + button('restart', 'Ещё раз') : button('restart', 'Ещё раз', 'main')}${within.length ? button(`car:${within.at(-1).id}`, 'Посмотреть в гараже') : ''}${button('events', 'Все испытания')}</div></div>`;
 }
 

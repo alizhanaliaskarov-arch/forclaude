@@ -606,6 +606,8 @@ body:not(.race-mode) .race-only { display: none; }
 .tuning p { font-size: 14px; line-height: 1.35; color: #cfd2d4; }
 .tuning .work { display: grid; gap: 8px; align-self: start; }
 .tuning .work .act[data-act^="stock"] { background: none; border-color: rgba(242, 240, 232, 0.4); color: var(--paint); font-weight: 600; }
+.garage .credit { margin-top: 16px; font-size: 13px; opacity: 0.8; }
+.garage .credit a { color: inherit; }
 .garage .free { margin-top: 12px; font-weight: 700; color: var(--accent); }
 .tuning .after { color: var(--paint); }
 .tuning .act { min-width: 96px; text-align: center; padding-inline: 10px; }

@@ -4,7 +4,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { VehiclePhysics, rotate } from '../src/vehicle/VehiclePhysics.js';
 import { HeadMotion, Pendulum } from '../src/controls/HeadMotion.js';
-import { CARS, carById } from '../src/vehicle/specs.js';
+import { CARS } from '../src/vehicle/specs.js';
 
 await RAPIER.init();
 let failed = 0;
@@ -58,11 +58,11 @@ for (const spec of CARS) {
   check(`${spec.id}: everything calms down`, Math.abs(rest.last.z) < 0.004 && Math.abs(rest.last.x) < 0.004 && Math.abs(rest.last.pitch) < 0.004 && Math.abs(rest.last.dz) < 0.08);
   check(`${spec.id}: stays inside the cabin`, [still, go, bend, stop, rest].every(inside));
 }
-const sedan = carById('sedan');
-const nose = sedan.outline[0][0];
+const [car] = CARS;
+const nose = car.outline[0][0];
 const wall = { type: 'box', x: 0, z: nose + 1.5, w: 30, d: 1, h: 3, wall: true };
 const crash = (v) => {
-  const t = ride(sedan, [wall]);
+  const t = ride(car, [wall]);
   t.sim.body.setLinvel({ x: 0, y: 0, z: v }, true);
   return t.run(5);
 };
@@ -75,7 +75,7 @@ const crash = (v) => {
 {
   const kerb = { type: 'box', x: 0, z: 8, w: 30, d: 3, h: 0.13 };
   const over = (solids, rough) => {
-    const t = ride(sedan, solids);
+    const t = ride(car, solids);
     t.sim.body.setLinvel({ x: 0, y: 0, z: 5 }, true);
     const r = t.run(2.5, {}, rough);
     return r.max('y') - r.min('y');

@@ -2,12 +2,13 @@
 Builds the 3D cars for Realistic Car Parking Simulator and exports them as glTF binary.
 
 Run (Blender 4.x, no window needed):  npm run model
-or only some of the files:  npm run model -- coupe wheels
+or only some of the files:  npm run model -- wheels
 
 Everything comes from numbers (car_specs.py), so the models can be rebuilt or tweaked without
 any binary source files. The brand is invented.
 
-sedan, hatch, karvon, gilos, non, osmon, shamol, sulton, suv, coupe, van, u70, u01, u09, u44, u24, pickup, frame, exec, super: the player's cars. The game looks their nodes up by name:
+wheels and parked are what the game uses. The former cars of the player (sedan, hatch, suv and so on, see
+car_specs.py) are not in the game any more; they are built only when asked for by name:
     body            all fixed parts, several materials; custom properties hold its measures
     steering_wheel  turns around its column (custom property "axis")
 wheels: "tyre", "caliper" and one "rim_NAME" for every design, shared by all cars.
@@ -41,7 +42,7 @@ def export(name):
 BUILD = {name: (lambda spec=spec: player_car.build(spec)) for name, spec in PLAYERS.items()}
 BUILD["wheels"] = wheels.build
 BUILD["parked"] = parked_cars.build
-for name in WANTED or BUILD:
+for name in WANTED or ["wheels", "parked"]:
     reset_scene()
     BUILD[name]()
     export(name)
