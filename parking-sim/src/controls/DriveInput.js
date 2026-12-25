@@ -38,11 +38,11 @@ export class DriveInput {
         if (e.code === 'KeyT') actions.respawn();
         if (e.code === 'KeyM') actions.map();
         if (e.code === 'KeyL') actions.lights();
-        if (e.code === 'KeyZ') actions.turn(1);
-        if (e.code === 'KeyX') actions.turn(-1);
+        if (e.code === 'KeyQ') actions.turn(1);
+        if (e.code === 'KeyE') actions.turn(-1);
         if (e.code === 'KeyV') actions.hazard();
-        if (e.code === 'KeyE') actions.gear(1);
-        if (e.code === 'KeyQ') actions.gear(-1);
+        if (e.code === 'KeyX') actions.gear(1);
+        if (e.code === 'KeyZ') actions.gear(-1);
         if (e.code === 'KeyO') actions.doors();
         if (e.code === 'KeyF') actions.main();
       }

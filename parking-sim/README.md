@@ -43,7 +43,7 @@ Add `?q=low` or `?q=high` to the address to force a quality preset. By default p
 | Throttle, brake | W / S or the up / down arrows; S also reverses once the car has stopped | «Газ», «Тормоз»; press higher for more |
 | Steering | A / D or the left / right arrows | turn the on-screen wheel |
 | Reverse | hold S after stopping | the D / R selector |
-| Gears by hand: up, down | E, Q | the two arrows beside P |
+| Gears by hand: up, down | X, Z | the two arrows beside P |
 | Handbrake | Space | P |
 | Next camera | C | «Камера» |
 | Start the task again | R | «Заново» |
@@ -52,7 +52,7 @@ Add `?q=low` or `?q=high` to the address to force a quality preset. By default p
 | City: back on the wheels, back to the start | R, T | «На колёса», «На старт» |
 | Headlights | L | the lamp button |
 | Horn | H | the middle of the wheel |
-| Turn signals (they spring back after the turn) | Z left, X right | the arrows above the wheel |
+| Turn signals (they spring back after the turn) | Q left, E right | the arrows above the wheel |
 | Hazard lights | V | the triangle between the arrows |
 | Burnout | gas and brake together, standing | the same |
 | City: doors, bonnet, boot | O, or click the part of the car | the door button, or tap the car |

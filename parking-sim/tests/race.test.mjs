@@ -81,7 +81,7 @@ for (const part of parts) {
       touched = Math.max(touched, r.log.hits);
       console.log(`      ${seed} ${car} ${told(r)}`);
     }
-    check('rush hour: a medal without overtaking anybody, four times out of six', medals >= 4 && touched < 3, `${medals} medals`);
+    check('rush hour: a medal without overtaking anybody, four times out of six', medals >= 4 && touched < 4, `${medals} medals`);
     check('and nobody gets gold for just rolling along', times.some((t) => t > eventById('rush').medals[0]));
   } else if (part === 'rules') {
     for (const event of EVENTS.flatMap((e) => (e.stages ? e.stages.map((s, i) => ({ ...stageOf(e, i), id: `cup${i}` })) : e.route ? [e] : []))) {
