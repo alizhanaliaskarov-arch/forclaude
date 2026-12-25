@@ -1,12 +1,12 @@
-// Makes public/models/porsche.glb from "(FREE) Porsche 911 Turbo S" by 3D Cars Studio (CC BY 4.0, see CREDITS.md).
+// Makes public/models/porsche.glb from "Porsche 911 Turbo S" by 3d cars studio (CC BY 4.0, see CREDITS.md).
 // Run: node tools/porsche/convert.mjs FOLDER (with scene.gltf and scene.bin)
 import * as THREE from 'three';
-import { islands, outside, pick } from '../cars/lib.mjs';
-import { Builder, boxOf, join, load, within } from '../cars/build.mjs';
+import { outside } from '../cars/lib.mjs';
+import { Builder, join, load, within } from '../cars/build.mjs';
 
 const LENGTH = 4.535;
 const { parts } = await load(process.argv[2], LENGTH, 3);
-const car = new Builder({ id: 'porsche', rim: 'turbo', length: LENGTH, credit: '"(FREE) Porsche 911 Turbo S" by 3D Cars Studio, https://sketchfab.com/3d-models/free-porsche-911-turbo-s-081cf9a708bb4b8b8f14d55b56ffdfe9, CC BY 4.0, changed', plain: { m_insert: [0x202124, 0.75, 0], m_crest: [0xb08a3c, 0.35, 0.8] } });
+const car = new Builder({ id: 'porsche', rim: 'turbo', length: LENGTH, credit: '"Porsche 911 Turbo S" by 3d cars studio, https://sketchfab.com/3d-models/porsche-911-turbo-s-081cf9a708bb4b8b8f14d55b56ffdfe9, CC BY 4.0, changed', plain: { m_insert: [0x202124, 0.75, 0], m_crest: [0xb08a3c, 0.35, 0.8] } });
 
 const inside = (b, x, y, z) => b.min.x >= x[0] && b.max.x <= x[1] && b.min.y >= y[0] && b.max.y <= y[1] && b.min.z >= z[0] && b.max.z <= z[1];
 const onWheel = (b) => inside(b, [0.15, 0.53], [0.62, 0.99], [0.18, 0.365]);
@@ -25,7 +25,7 @@ const WHEELS = { 0: tyre, 9: [], 16: [], 70: [], 71: [], 2: [] };
 car.sort(parts, ({ mat, name }, n) => {
   const door = /door_1/.test(name) ? 2 : /door_2/.test(name) ? 1 : 0;
   if (n in WHEELS && n !== 2) return null;
-  if ([72, 44].includes(n)) return null; // printed dots of the glass, number plate
+  if ([72, 44, 38, 39].includes(n)) return null; // printed dots of the glass, number plate, panes over the mirrors
   if (/^windows$/.test(mat)) return (b, i, g) => (car.add('glass', outside(g), door), null);
   if (mat === 'windows_edge') return ['frit', door];
   if (mat === 'Mirror') return [{ 1: 'mirror_l', 2: 'mirror_r', 0: 'mirror_c' }[door], door];
@@ -93,4 +93,3 @@ const corner = (z) => {
 car.swings([[1, 0.68], [2, 0.68]], { pivot: [0.88, 0.8], angle: -55 }, { pivot: [0.93, -1.78], angle: 38 }, 0.84);
 car.extras.decor = 'carbon';
 car.write({ ahead: corner(1), behind: corner(-1), eye: [0.342, 1.05, -0.35] });
-void [islands, pick, boxOf];

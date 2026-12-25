@@ -21,7 +21,8 @@ stage 26 (one real car instead of twenty invented ones: a BMW M4 Competition wit
 stage 27 (a second one: a Mercedes E-Class W212 with four doors)
 stage 28 (a third one: a Toyota Land Cruiser 200, a tall SUV with a tailgate),
 stage 29 (the same real cars in the traffic, on the car parks and as rivals)
-and stage 30 (a new suspension: every wheel with its own spring, damper and tyre; height, springs and dampers can be set in the garage).
+stage 30 (a new suspension: every wheel with its own spring, damper and tyre; height, springs and dampers can be set in the garage)
+and stage 31 (two more cars: a Porsche 911 Turbo S and an Audi A5 Sportback).
 
 ## Run
 
@@ -86,7 +87,7 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   With rules of their own: a quarter mile and a duel against one rival, a knockout where the last of every lap is out, gates that add
   seconds to a clock. The rivals of the first three are matched to the player's car. A cup adds up the points of three races. Gold, silver and bronze pay a prize once,
   a better medal pays the difference. A cone costs 2 s, a touched car 5 s. Afterwards the car is repaired for free.
-- The garage («Гараж») has three cars, a BMW M4 Competition, a Mercedes E-Class W212 and a Toyota Land Cruiser 200, all yours from the start. Paint, rims and window tints are free. The «Тюнинг» tab improves the chosen car.
+- The garage («Гараж») has five cars, a BMW M4 Competition, a Mercedes E-Class W212, a Toyota Land Cruiser 200, a Porsche 911 Turbo S and an Audi A5 Sportback, all yours from the start. Paint, rims and window tints are free. The «Тюнинг» tab improves the chosen car.
   The «Стайлинг» tab changes its looks: how high they sit, spoilers, stickers and words on the glass. 
 - «Погода» sets the hour (day, sunset, night) and the weather (clear, cloudy, rain, fog), from the start screen or from the pause;
   it can also change before every drive. In the rain tyres and brakes hold 14% less, contests against the clock allow 8% more time.
@@ -107,6 +108,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 
 - **The Mercedes.** By Peter_D, see `CREDITS.md`. `tools/mercedes/pictures.py` cuts the small pictures out of the original's and notes
   which colour is where, `tools/mercedes/convert.mjs` sorts the faces by that and halves their number. What both scripts need is in `tools/cars/lib.mjs`.
+- **The Porsche and the Audi.** By 3d cars studio and Unn Interativa, see `CREDITS.md`. Their scripts share `tools/cars/build.mjs`: a script says what each piece
+  is, the builder thins it out, hangs it on its door or lid and writes the file. `tools/cars/measure.mjs ID` prints the numbers `specs.js` and `styling.js` need.
 - **The Land Cruiser.** By Jean-llace cars™, see `CREDITS.md`. `tools/landcruiser/convert.mjs` sorts the pieces by mesh and place, cuts their number
   to a third and adds the engine bay. Its faces point both ways in the original, so its materials are two-sided; the screen and the mirror are turned round.
 - **The BMW.** A detailed model of a BMW M4 Competition (98,000 triangles) by Ricy, see `CREDITS.md`. `tools/bmw/convert.mjs` makes it fit the
@@ -149,7 +152,7 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - **Phones.** Fewer trees and parked cars, smaller shadows, lighter models at a distance, and a resolution that adapts to the frame rate.
 
 All textures are generated in code, apart from those of the BMW and the Mercedes. The BMW
-and the Mercedes are downloaded models with a few small pictures of their own (`src/vehicle/*Pictures.js`), the Land Cruiser is one without.
+and the Mercedes are downloaded models with a few small pictures of their own (`src/vehicle/*Pictures.js`), the other three are without.
 
 ## Structure
 
@@ -197,6 +200,8 @@ src/world/World.js            builds everything below from the plan
 tools/traffic/make.mjs        makes parked.glb, the light cars of the car park, the traffic and the races, from the player's models
 tools/mercedes/               the same for the Mercedes: pictures.py, then convert.mjs
 tools/landcruiser/convert.mjs the same for the Land Cruiser
+tools/porsche, tools/audi     the same for the Porsche and the Audi
+tools/cars/                   what these two share: lists, builder, measuring
 tools/bmw/convert.mjs         turns the downloaded BMW into public/models/bmw.glb
 tools/blender/                make_cars.py: generates wheels.glb (and, by name, the former cars). car_specs (numbers), player_car (the body), cabin (everything inside), panels (doors, bonnet, boot), wheels, carlib
 tools/outline.mjs             measures a model's outline for src/vehicle/specs.js

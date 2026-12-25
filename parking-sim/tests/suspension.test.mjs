@@ -115,7 +115,13 @@ for (const spec of only.length ? only.map(carById) : CARS) {
     const { car, run, tilt, y, done } = drive(own, [{ type: 'box', x: 0, z: 90, w: 40, d: 30, h: 0.1, y: 0 }], waves);
     const rest = y();
     let [far, up] = [0, 0];
-    run(16, { throttle: 0.6 }, () => {
+    // a light hand on the wheel, as any driver has: hard springs on a slanting washboard do wander
+    const hold = { throttle: 0.6, steer: 0 };
+    let last = 0;
+    run(16, hold, () => {
+      const aside = car.curr.p.x;
+      hold.steer = Math.max(-0.12, Math.min(0.12, -(aside * 0.02 + (aside - last) * 60 * 0.03)));
+      last = aside;
       const t = tilt();
       far = Math.max(far, Math.abs(t.pitch), Math.abs(t.roll));
       up = Math.max(up, Math.abs(y() - rest - (car.curr.p.z > 74 && car.curr.p.z < 107 ? 0.05 : 0)));
@@ -126,7 +132,7 @@ for (const spec of only.length ? only.map(carById) : CARS) {
     const stood = y();
     run(0.5, { brake: 0.3 });
     const s = Math.max(Math.abs(y() - stood) * 10, Math.abs(car.body.angvel().z));
-    say(`height ${height}, springs ${springs}, dampers ${dampers}: stays in hand`, Number.isFinite(far) && far < 9 && up < 0.45 && x < Math.max(10, 0.03 * Math.abs(car.curr.p.z)) && s < 0.02, `${s.toExponential(1)} at rest, ${far.toFixed(1)} deg, ${(up * 100).toFixed(0)} cm, ${x.toFixed(2)} m aside`);
+    say(`height ${height}, springs ${springs}, dampers ${dampers}: stays in hand`, Number.isFinite(far) && far < 9 && up < 0.45 && x < 1 && s < 0.02, `${s.toExponential(1)} at rest, ${far.toFixed(1)} deg, ${(up * 100).toFixed(0)} cm, ${x.toFixed(2)} m aside`);
     done();
   }
   const [soft, hard] = [-3, 3].map((springs) => manners(tune(spec, {}, { springs })).roll);

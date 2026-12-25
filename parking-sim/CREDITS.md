@@ -29,5 +29,22 @@ Changes: scaled, fewer triangles, materials merged and replaced, live instrument
 some parts left out. See `tools/landcruiser/convert.mjs`. Toyota and Land Cruiser are trademarks of their owner; this is a hobby
 project without any connection to the company.
 
-The parked cars, the traffic and the rivals in the races are lighter versions of these three models, made by `tools/traffic/make.mjs`.
+This work is based on "Porsche 911 Turbo S"
+(https://sketchfab.com/3d-models/porsche-911-turbo-s-081cf9a708bb4b8b8f14d55b56ffdfe9)
+by 3d cars studio (https://sketchfab.com/3DC_STUDIO), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/).
+
+Changes: scaled, fewer triangles, materials replaced, live instruments, wipers, number plates, wheel arches and the space under
+both lids added, some parts left out. See `tools/porsche/convert.mjs`. Porsche and 911 are trademarks of their owner; there is no
+connection to the company.
+
+This work is based on "Audi A5 Sportback S Line - 2021"
+(https://sketchfab.com/3d-models/audi-a5-sportback-s-line-2021-aa9b8d495d324fa1adfe6eab519e21a9)
+by Unn Interativa (https://sketchfab.com/unninterativa), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/).
+
+Changes: scaled, fewer triangles, materials replaced, live instruments, screen, wipers, number plates and engine bay added, some
+parts left out. See `tools/audi/convert.mjs`. Audi and A5 are trademarks of their owner; there is no connection to the company.
+
+The parked cars, the traffic and the rivals in the races are lighter versions of the BMW, the Mercedes and the Land Cruiser, made by `tools/traffic/make.mjs`.
 The same licences and credits apply to them.

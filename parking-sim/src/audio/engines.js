@@ -27,6 +27,8 @@ export const ENGINES = {
   landcruiser: { ...V8, cut: 1350, uneven: 0.05, breath: 0.24, loud: 1.05 },
   // a flat six behind the driver's back: hoarse, with two turbines
   porsche: { ...FOUR, at: [0, 0.16, 0.335, 0.5, 0.67, 0.83], pipe: [0, 0, 0, 1, 1, 1], length: [5.3, 5.8], ring: 0.58, body: [[122, 3, 0.95], [318, 4, 0.9], [980, 4, 0.5]], cut: 3000, uneven: 0.05, tick: 0.05, breath: 0.45, turbo: 0.85, pops: 1, loud: 1.2 },
+  // a turbo four that keeps its manners
+  audi: { ...FOUR, length: [6.6], ring: 0.5, body: [[106, 3, 1], [246, 4, 0.7], [700, 4, 0.35]], cut: 1950, uneven: 0.05, tick: 0.03, breath: 0.32, turbo: 0.55, pops: 1, loud: 1 },
   sedan: FOUR,
   hatch: { ...FOUR, length: [5.3], body: [[136, 3, 0.9], [310, 4, 0.6], [740, 5, 0.28]], cut: 1700 },
   suv: { ...FOUR, at: even(6), pipe: [0, 1, 0, 1, 0, 1], length: [7, 7.9], body: [[104, 3, 1], [236, 4, 0.6], [560, 5, 0.25]], cut: 1500, uneven: 0.06 },

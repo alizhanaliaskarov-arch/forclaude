@@ -48,8 +48,9 @@ export async function load(dir, length, turn = 0, skip = () => false) {
 
 const SMALL = 0.02; // metres
 /** Fewer triangles, as long as nothing moves by more than `error` metres.
+ * @param dense the original spends many triangles on small shapes, too: these are thinned out like the rest
  * @param pictured keeps the texture coordinates @param bend how much a turned normal counts, in metres: high for what mirrors its surroundings */
-export function lighter(g, error, pictured = false, bend = 0.006) {
+export function lighter(g, error, pictured = false, bend = 0.006, dense = false) {
   if (!error) return g;
   const { position: p, normal: n, uv } = g.attributes;
   const seen = new Map();
@@ -69,7 +70,7 @@ export function lighter(g, error, pictured = false, bend = 0.006) {
   const stride = pictured ? 5 : 3;
   const weights = pictured ? [bend, bend, bend, 0.03, 0.03] : [bend, bend, bend];
   let keep = null; // small shapes weigh next to nothing in the sum of errors: they stay as they are
-  if (error < 0.0005) {
+  if (error < 0.0005 && !dense) {
     const long = new Float32Array(pos.length / 3);
     for (let i = 0; i < index.length; i++) {
       const [a, b] = [index[i], index[i % 3 === 2 ? i - 2 : i + 1]];
@@ -79,7 +80,7 @@ export function lighter(g, error, pictured = false, bend = 0.006) {
     }
     keep = Uint8Array.from(long, (d) => (d < SMALL ? 1 : 0));
   }
-  const [idx] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(index), new Float32Array(pos), 3, new Float32Array(extra), stride, weights, keep, 0, error, error < 0.0005 ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute', 'Prune']);
+  const [idx] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(index), new Float32Array(pos), 3, new Float32Array(extra), stride, weights, keep, 0, error, error < 0.0005 && !dense ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute', 'Prune']);
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   const count = pos.length / 3;
@@ -88,6 +89,19 @@ export function lighter(g, error, pictured = false, bend = 0.006) {
   if (pictured) out.setAttribute('uv', pull(3, 2));
   out.setIndex([...idx]);
   return out;
+}
+
+/** Keeps one of two faces that lie on each other back to back: the one that looks out of the car. */
+export function single(g) {
+  const { position: p, normal: n } = g.attributes;
+  const best = new Map();
+  for (let f = 0; f < g.index.count / 3; f++) {
+    const ids = [0, 1, 2].map((k) => g.index.getX(f * 3 + k));
+    const key = ids.map((i) => [p.getX(i), p.getY(i), p.getZ(i)].map((x) => Math.round(x * 2e4)).join()).sort().join('|');
+    const out = ids.reduce((s, i) => s + p.getX(i) * n.getX(i) + (p.getY(i) - 0.6) * n.getY(i) + (p.getZ(i) + 0.4) * n.getZ(i), 0);
+    if (!best.has(key) || best.get(key)[1] < out) best.set(key, [f, out]);
+  }
+  return pick(g, [...best.values()].map(([f]) => f).sort((a, b) => a - b));
 }
 
 /** Many pieces as one geometry without an order. */
@@ -143,8 +157,8 @@ export const PLAIN = {
 
 /** Collects the surfaces of a car and writes it. */
 export class Builder {
-  constructor({ id, rim, credit, length, plain = {}, error = {} }) {
-    Object.assign(this, { id, rim, credit, length, error: { ...ERROR, ...error }, plain: { ...PLAIN, ...plain } });
+  constructor({ id, rim, credit, length, plain = {}, error = {}, dense = false }) {
+    Object.assign(this, { id, rim, credit, length, dense, error: { ...ERROR, ...error }, plain: { ...PLAIN, ...plain } });
     this.found = new Map(); // `surface|panel` -> geometries, thinned out at the end
     this.buckets = new Map(); // surface -> [{g, panel}]
     this.steering = new Map();
@@ -183,8 +197,8 @@ export class Builder {
       const [name, panel] = key.split('|');
       let g = join(list);
       const before = g.index.count / 3;
-      if (name === 'mirror_c' || name === 'screen' || name === 'gauges') g = facing(g);
-      g = lighter(g, this.error[name] ?? 0.0005, false, BEND[name]);
+      if (name.startsWith('mirror_') || name === 'screen' || name === 'gauges') g = facing(g);
+      g = lighter(g, this.error[name] ?? 0.0005, false, BEND[name], this.dense);
       const r = (this.report[name] ??= [0, 0]);
       r[0] += before;
       r[1] += g.index.count / 3;
@@ -236,7 +250,7 @@ export class Builder {
     const [column] = axisOf(points([{ g: ring.toNonIndexed() }]));
     if (column.z > 0) column.negate(); // towards the driver
     const centre = boxOf(ring).getCenter(new THREE.Vector3());
-    for (const [name, g] of pieces) (this.steering.get(name) ?? this.steering.set(name, []).get(name)).push({ g: lighter(g, 0.0004).translate(-centre.x, -centre.y, -centre.z) });
+    for (const [name, g] of pieces) (this.steering.get(name) ?? this.steering.set(name, []).get(name)).push({ g: lighter(g, 0.0004, false, 0.006, this.dense).translate(-centre.x, -centre.y, -centre.z) });
     this.column = round(column.toArray());
     this.centre = centre;
   }
@@ -271,7 +285,7 @@ export class Builder {
       put('tyre', i ? 'tread' : 'tire', around(h, !i));
     });
     const FINE = { rim: 0.0002, brake_disc: 0.0005, caliper: 0.0005, m_grey: 0.0008 };
-    for (const [set, list] of Object.entries(rest)) for (const [name, q] of list) if (q.index.count) put(set, name, lighter(q.clone().applyMatrix4(fit), FINE[name] ?? 0.0003));
+    for (const [set, list] of Object.entries(rest)) for (const [name, q] of list) if (q.index.count) put(set, name, lighter(q.clone().applyMatrix4(fit), FINE[name] ?? 0.0003, false, 0.006, this.dense));
     return out;
   }
 

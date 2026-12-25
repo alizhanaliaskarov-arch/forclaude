@@ -13,6 +13,7 @@ await RAPIER.init();
 const EXPECT = {
   bmw: { hundred: [3.4, 4.8], stop: [30, 44], top: [250, 330], circle: [8, 12], grip: [0.75, 1.35], roll: [0.5, 5] },
   landcruiser: { hundred: [7.8, 9.4], stop: [36, 52], top: [185, 225], circle: [8, 12], grip: [0.6, 1.1], roll: [2, 8] },
+  audi: { hundred: [5.1, 6.4], stop: [31, 45], top: [220, 275], circle: [8, 12], grip: [0.7, 1.3], roll: [0.8, 5.5] },
   porsche: { hold: 5, hundred: [2.6, 3.4], stop: [28, 42], top: [280, 340], circle: [8, 12], grip: [0.85, 1.45], roll: [0.4, 4.5] },
   mercedes: { hundred: [5.9, 7.2], stop: [32, 46], top: [220, 262], circle: [8, 12], grip: [0.7, 1.25], roll: [1, 6] },
 };

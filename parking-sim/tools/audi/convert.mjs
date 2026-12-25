@@ -1,10 +1,13 @@
-// Makes public/models/audi.glb from "2021 Audi A5 Sportback S-Line" by Unn Interativa (CC BY 4.0, see CREDITS.md).
+// Makes public/models/audi.glb from "Audi A5 Sportback S Line - 2021" by Unn Interativa (CC BY 4.0, see CREDITS.md).
 // Run: node tools/audi/convert.mjs FOLDER (with scene.gltf and scene.bin)
-import { Builder, boxOf, join, load, within } from '../cars/build.mjs';
+import * as THREE from 'three';
+import { split } from '../cars/lib.mjs';
+import { Builder, boxOf, join, load, single, within } from '../cars/build.mjs';
 
 const LENGTH = 4.757;
 const { parts } = await load(process.argv[2], LENGTH);
-const car = new Builder({ id: 'audi', rim: 'sline', length: LENGTH, credit: '"2021 Audi A5 Sportback S-Line" by Unn Interativa, https://sketchfab.com/3d-models/2021-audi-a5-sportback-s-line-aa9b8d495d324fa1adfe6eab519e21a9, CC BY 4.0, changed' });
+for (const p of parts) p.g = single(p.g); // every face is there twice, once for each side
+const car = new Builder({ id: 'audi', rim: 'sline', length: LENGTH, dense: true, error: { lens: 0.0012, drl: 0.0008, m_orange: 0.0008, amber: 0.001, reverse_light: 0.001, taillight: 0.0008, brake_light: 0.0008, reflector: 0.001, m_gloss: 0.001, trim: 0.001, m_satin: 0.0008, stitch: 0.001 }, credit: '"Audi A5 Sportback S Line - 2021" by Unn Interativa, https://sketchfab.com/3d-models/audi-a5-sportback-s-line-2021-aa9b8d495d324fa1adfe6eab519e21a9, CC BY 4.0, changed' });
 const between = (n, a, b) => n >= a && n <= b;
 const wheel = [];
 const kind = (p) => p.mat.replace('2021_Audi_A5_Sportback_S-Line_', '');
@@ -31,7 +34,7 @@ function panelOf(n, m, b) {
 }
 function cabin(n, b) {
   if (n === 616) return 'carpet';
-  if (n === 221) return 'screen';
+  if (n === 221) return 'm_gloss';
   if (between(n, 280, 292)) return 'seat';
   if (between(n, 617, 622) || between(n, 626, 629) || n === 124) return 'headliner';
   if (n === 623 || n === 132 || n === 133 || n === 856) return 'lower';
@@ -59,7 +62,7 @@ car.sort(parts, (part, n) => {
     return [cabin(n, b), panel];
   }
   if (m === 'DRLs') {
-    if (n === 138 || n === 139) return ['m_orange', panel];
+    if (n === 138 || n === 139) return car.add('m_orange', within(part.g, [[-2, 2], [0, 2], [0.565, 1]]), panel), null;
     if (b.max.z < 0) return ['reverse_light', panel];
     if (n === 636 || n === 637) car.add('amber', part.g);
     return [n === 184 || n === 185 ? 'headlight' : [251, 252, 253, 254, 354, 355].includes(n) ? 'lens' : 'drl', panel];
@@ -68,13 +71,20 @@ car.sort(parts, (part, n) => {
   if (between(n, 386, 389)) return ['reflector', panel];
   if (n === 659) return ['underbody', 0];
   if (m === 'lambert1' && b.max.z < 1.4) return ['m_satin', 0];
-  if (n === 276 || n === 277) return (box, i, g) => ['glass', (g.attributes.position && box.getCenter(box.min.clone()).z > -0.25 ? 1 : 3) + (n === 276 ? 1 : 0)];
+  if (n === 276 || n === 277) {
+    // one pane for both doors: cut between them
+    const turn = new THREE.Matrix4().set(0, 0, 1, 10, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1); // the cut runs across x
+    const [back, front] = split(part.g.clone().applyMatrix4(turn), 10 - 0.265);
+    for (const [g, door] of [[front, 1], [back, 3]]) car.add('glass', g.applyMatrix4(turn.clone().invert()), door + (n === 276 ? 1 : 0));
+    return null;
+  }
   if (!SURFACE[m]) throw new Error('mesh ' + n + ' ' + m);
   return [SURFACE[m], panel];
 });
 
 car.thin();
 car.pane('gauges', 0.405, 0.918, 0.63, 0.3, 0.103, 0.35);
+car.pane('screen', 0.001, 0.989, 0.655, 0.236, 0.108, 0.1);
 car.arches([[1.46, 0.375], [-1.33, 0.375]], 0.6, 0.88);
 car.engine({ z0: 1.1, z1: 1.95, half: 0.56, floor: 0.4, top: 0.74, v: 2 });
 car.plate(1, 0.475, 2.386, -0.04);

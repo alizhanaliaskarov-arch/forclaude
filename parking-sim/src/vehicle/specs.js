@@ -250,18 +250,50 @@ export const PORSCHE = car({
   levels: [0.22, 0.3, 0.72, 0.88],
   roof: { y: 1.05, z: -0.42, half: [0.5, 0.16, 0.75] },
   glass: [0.978, 0.228, -0.878, -1.618],
-  springs: { hz: [1.95, 2.05], bump: 0.4, rebound: 0.64, bar: [1.1, 0.6], up: 0.065, down: 0.07, centre: [0.05, 0.1], anti: 0.4, unsprung: [42, 48], tyre: 300000 },
+  springs: { hz: [1.85, 1.95], bump: 0.4, rebound: 0.64, bar: [0.95, 0.6], up: 0.065, down: 0.07, centre: [0.05, 0.1], anti: 0.4, unsprung: [42, 48], tyre: 300000 },
   grip: { front: 1.13, rear: 1.3, handbrakeRear: 0.6 },
   steer: { max: 31 * deg, wheelTurns: 1.1, lateralLimit: 12.2 },
   brakes: { max: 20500, handbrake: 8400 },
   drive: 'all',
   engine: { idle: 800, redline: 7000, torque: [[800, 200], [1500, 480], [2200, 740], [2500, 800], [4000, 800], [5500, 780], [6750, 676], [7200, 560]], braking: 70, shake: 0.9 },
-  gearbox: { ratios: [4.89, 3.17, 2.15, 1.56, 1.18, 0.94, 0.76, 0.61], reverse: 3.99, final: 3.02, shiftTime: 0.08, share: [0.6, 0.9] },
+  gearbox: { ratios: [4.89, 3.17, 2.15, 1.56, 1.18, 0.94, 0.76, 0.61], reverse: 3.99, final: 3.02, shiftTime: 0.08, share: [0.62, 0.8] },
   drag: 0.48,
 });
 
+export const AUDI = car({
+  id: 'audi',
+  tank: 58, // litres
+  range: 11.5, // kilometres with a full tank, scaled to a small town
+  flap: [3.85, 0.85], // fuel door on the right: metres behind the front bumper, height
+  name: 'Audi A5 Sportback',
+  about: 'Пятидверное купе: 265 сил и полный привод. Цепкий и предсказуемый в любую погоду, а в багажник влезет что угодно.',
+  credit: credit('Audi A5 Sportback S Line - 2021', 'audi-a5-sportback-s-line-2021-aa9b8d495d324fa1adfe6eab519e21a9', 'Unn Interativa', 'unninterativa'),
+  price: 0,
+  zeroToHundred: 5.7,
+  mass: 1610,
+  comHeight: 0.49,
+  comForward: 0.1,
+  wheelbase: 2.792,
+  axles: 0.064,
+  trackHalf: 0.792,
+  wheelRadius: 0.341,
+  length: 4.757,
+  outline: [[2.391, 0.26], [2.334, 0.451], [2.187, 0.707], [2.089, 0.806], [2.003, 0.861], [1.885, 0.905], [1.834, 0.913], [-1.395, 0.93], [-1.695, 0.915], [-1.946, 0.851], [-2.175, 0.768], [-2.213, 0.747], [-2.274, 0.671], [-2.334, 0.504], [-2.369, 0.261]],
+  levels: [0.23, 0.33, 0.82, 0.97],
+  roof: { y: 1.13, z: -0.45, half: [0.52, 0.17, 0.9] },
+  glass: [1.089, 0.299, -1.169, -1.859],
+  springs: { hz: [1.55, 1.7], bump: 0.36, rebound: 0.58, bar: [1.3, 0.75], up: 0.08, down: 0.085, centre: [0.05, 0.1], anti: 0.38, unsprung: [44, 42], tyre: 250000 },
+  grip: { front: 1.06, rear: 1.13, handbrakeRear: 0.62 },
+  steer: { max: 35 * deg, wheelTurns: 1.2, lateralLimit: 10.8 },
+  brakes: { max: 16500, handbrake: 7800 },
+  drive: 'all',
+  engine: { idle: 800, redline: 6500, torque: [[800, 170], [1300, 300], [1600, 370], [4300, 370], [5250, 354], [6000, 305], [6500, 270], [6700, 210]], braking: 48, shake: 0.6 },
+  gearbox: { ratios: [3.19, 2.19, 1.52, 1.06, 0.74, 0.56, 0.43], reverse: 2.75, final: 5.3, shiftTime: 0.1, share: [0.72, 0.8] },
+  drag: 0.42,
+});
+
 // the garage: the first one is where everybody starts. A new car goes in here
-export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE];
+export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE, AUDI];
 // what the others drive in the races: only numbers, they look like the cars in the car park
 const RIVALS = [SEDAN, HATCH, SUV];
 export const carById = (id) => [...CARS, ...RIVALS].find((c) => c.id === id);
@@ -293,6 +325,7 @@ export const RIMS = [
   ['e', 'Заводские', 'mercedes'],
   ['lc', 'Заводские', 'landcruiser'],
   ['turbo', 'Заводские', 'porsche'],
+  ['sline', 'Заводские', 'audi'],
   ['twin', 'Двойные спицы'],
   ['star', 'Пять лучей'],
   ['steel', 'Штампованные'],
@@ -323,6 +356,7 @@ const FIRST_LOOK = {
   mercedes: { paint: 'silver', rim: 'e', rimColor: 'silver' },
   landcruiser: { paint: 'white', rim: 'lc', rimColor: 'silver' },
   porsche: { paint: 'silver', rim: 'turbo', rimColor: 'silver' },
+  audi: { paint: 'cherry', rim: 'sline', rimColor: 'silver' },
 };
 export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 

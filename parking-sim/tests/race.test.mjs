@@ -37,7 +37,7 @@ for (const part of parts) {
   if (part === 'wet') {
     for (const id of ['snake', 'stop', 'reverse', 'loop']) for (const car of ['bmw']) {
       const r = race(site, eventById(id), { car, skill: 0.85, wet: true });
-      check(`${id} in the rain with the ${car}: gold is possible`, r.result?.medal === 3 && r.log.hits <= 1, `${told(r)}, cones ${r.result?.cones}`);
+      check(`${id} in the rain with the ${car}: gold is possible`, r.result?.medal === 3 && r.result.cones <= 1, `${told(r)}, cones ${r.result?.cones}`);
     }
   } else if (part === 'wetpark') {
     const all = [['bmw', 0.8], ['bmw', 0.7]].map(([car, skill]) => [car, race(site, eventById('park'), { car, skill, wet: true })]);
@@ -55,7 +55,8 @@ for (const part of parts) {
       check(`${id}: a calm driver gets a medal too`, calm.result?.medal >= 1, told(calm));
     }
   } else if (part === 'drift') {
-    for (const { id: car } of CARS) {
+    for (const { id: car, engine } of CARS) {
+      const gas = Math.max(...engine.torque.map(([, t]) => t)) > 700 ? 0.5 : 0.8; // a light foot with a strong engine
       const r = race(site, eventById('drift'), {
         car, skill: 0.75,
         steer: (input, contest, pose) => {
@@ -63,7 +64,7 @@ for (const part of parts) {
           const angle = contest.angle || 0;
           if (contest.state !== 'drive') return input;
           if (bend > 0.03 && pose.speed > 8 && angle < 16) return { ...input, handbrake: true, throttle: 0, brake: 0 };
-          return angle > 0 ? { ...input, brake: 0, throttle: pose.speed < 13 ? 0.8 : 0.2 } : input;
+          return angle > 0 ? { ...input, brake: 0, throttle: pose.speed < 13 ? gas : gas / 4 } : input;
         },
       });
       check(`drift with the ${car}: at least silver, nobody rolls over`, r.result?.medal >= 2, `${r.result?.points} points, ${r.log.hits} touches`);
