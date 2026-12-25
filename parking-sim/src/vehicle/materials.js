@@ -403,13 +403,14 @@ export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' })
     brake_disc: std({ color: 0x8b8d90, roughness: 0.38, metalness: 1 }),
     caliper: std({ color: 0xb3241b, roughness: 0.4, metalness: 0.2 }),
     plain: plainMaterial(),
-    ...(OWN[id] ?? OWN.bmw)({ std, phys, high, C, soft }),
+    ...(OWN[id] ?? OWN.landcruiser)({ std, phys, high, C, soft }),
   };
-  if (BOTH_SIDES[id]) for (const name of BOTH_SIDES[id]) all[name].side = THREE.DoubleSide;
+  if (!ONE_SIDED.has(id)) for (const name of BOTH_SIDES) all[name].side = THREE.DoubleSide;
   return all;
 }
-/** Where the faces of a downloaded model look either way. */
-const BOTH_SIDES = { landcruiser: ['paint', 'trim', 'chrome', 'plain', 'interior', 'lower', 'carpet', 'headliner', 'm_saddle', 'm_walnut', 'wheelwell', 'underbody', 'screen', 'gauges'] };
+/** The faces of most downloaded models look either way. */
+const ONE_SIDED = new Set(['bmw', 'mercedes']);
+const BOTH_SIDES = ['paint', 'trim', 'chrome', 'plain', 'interior', 'lower', 'carpet', 'headliner', 'm_saddle', 'm_walnut', 'wheelwell', 'underbody', 'screen', 'gauges', 'frit', 'seat'];
 
 /** What only one of the cars has; no other loads its pictures. */
 const OWN = {
@@ -438,7 +439,7 @@ const OWN = {
 
 OWN.landcruiser = ({ std, phys, high, C, soft }) => ({
   m_saddle: std({ color: C.seat, roughness: 0.56, ...soft }),
-  m_walnut: (high ? phys : std)({ color: C.decorColor, map: once('decorwood', () => decorTexture('wood')), roughness: high ? 0.28 : 0.15, ...(high ? { clearcoat: 1, clearcoatRoughness: 0.05 } : {}) }),
+  m_walnut: (high ? phys : std)({ color: C.decorColor, map: once('decor' + C.decor, () => decorTexture(C.decor)), roughness: high ? 0.28 : 0.15, metalness: DECOR[C.decor].metalness, ...(high ? { clearcoat: 1, clearcoatRoughness: 0.05 } : {}) }),
 });
 
 /** Prepares one exported mesh for its material: uvs and shadow flags. */
@@ -481,7 +482,7 @@ export function dress(mesh, name, materials, extras = {}) {
   } else if (['interior', 'lower', 'carpet', 'seat', 'm_leather', 'm_saddle'].includes(name)) {
     boxUV(geo, 0.055);
   } else if (name === 'm_walnut') {
-    boxUV(geo, 0.34);
+    boxUV(geo, DECOR[extras.decor ?? 'wood'].size);
   } else if (['taillight', 'brake_light', 'amber', 'reverse_light'].includes(name)) {
     projectUV(geo, (x, y) => [x * 45, y * 45]);
   } else if (name === 'tread' && !geo.userData.dressed) {

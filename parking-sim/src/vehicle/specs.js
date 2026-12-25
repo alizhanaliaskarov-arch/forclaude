@@ -131,6 +131,8 @@ export const SUV = car({
   drag: 0.66,
 });
 
+const credit = (title, model, author, page) => `3D-модель: <a href="https://sketchfab.com/3d-models/${model}" target="_blank" rel="noopener">${title}</a>, автор <a href="https://sketchfab.com/${page}" target="_blank" rel="noopener">${author}</a>, лицензия <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, с изменениями.`;
+
 export const BMW = car({
   id: 'bmw',
   tank: 59, // litres
@@ -226,8 +228,40 @@ export const LANDCRUISER = car({
   drag: 0.72,
 });
 
+export const PORSCHE = car({
+  id: 'porsche',
+  tank: 67, // litres
+  range: 9.5, // kilometres with a full tank, scaled to a small town
+  flap: [1.35, 0.95], // fuel door on the right: metres behind the front bumper, height
+  name: 'Porsche 911 Turbo S',
+  about: 'Мотор за задней осью, 650 сил и полный привод. Стартует быстрее всех и держится за дорогу, как приклеенный. Багажник спереди.',
+  credit: credit('Porsche 911 Turbo S', 'porsche-911-turbo-s-081cf9a708bb4b8b8f14d55b56ffdfe9', '3d cars studio', '3DC_STUDIO'),
+  price: 0,
+  zeroToHundred: 3.1,
+  mass: 1640,
+  comHeight: 0.45,
+  comForward: -0.1,
+  wheelbase: 2.452,
+  axles: 0.027,
+  trackHalf: 0.782,
+  wheelRadius: 0.345,
+  length: 4.535,
+  outline: [[2.281, 0.26], [2.187, 0.464], [1.985, 0.79], [1.914, 0.842], [1.818, 0.879], [1.663, 0.912], [-0.924, 0.95], [-1.551, 0.948], [-1.636, 0.936], [-1.899, 0.832], [-1.985, 0.787], [-2.098, 0.693], [-2.207, 0.513], [-2.252, 0.275]],
+  levels: [0.22, 0.3, 0.72, 0.88],
+  roof: { y: 1.05, z: -0.42, half: [0.5, 0.16, 0.75] },
+  glass: [0.978, 0.228, -0.878, -1.618],
+  springs: { hz: [1.95, 2.05], bump: 0.4, rebound: 0.64, bar: [1.1, 0.6], up: 0.065, down: 0.07, centre: [0.05, 0.1], anti: 0.4, unsprung: [42, 48], tyre: 300000 },
+  grip: { front: 1.13, rear: 1.3, handbrakeRear: 0.6 },
+  steer: { max: 31 * deg, wheelTurns: 1.1, lateralLimit: 12.2 },
+  brakes: { max: 20500, handbrake: 8400 },
+  drive: 'all',
+  engine: { idle: 800, redline: 7000, torque: [[800, 200], [1500, 480], [2200, 740], [2500, 800], [4000, 800], [5500, 780], [6750, 676], [7200, 560]], braking: 70, shake: 0.9 },
+  gearbox: { ratios: [4.89, 3.17, 2.15, 1.56, 1.18, 0.94, 0.76, 0.61], reverse: 3.99, final: 3.02, shiftTime: 0.08, share: [0.6, 0.9] },
+  drag: 0.48,
+});
+
 // the garage: the first one is where everybody starts. A new car goes in here
-export const CARS = [BMW, MERCEDES, LANDCRUISER];
+export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE];
 // what the others drive in the races: only numbers, they look like the cars in the car park
 const RIVALS = [SEDAN, HATCH, SUV];
 export const carById = (id) => [...CARS, ...RIVALS].find((c) => c.id === id);
@@ -258,6 +292,7 @@ export const RIMS = [
   ['m4', 'Кованые M', 'bmw'], // comes with one car and fits no other
   ['e', 'Заводские', 'mercedes'],
   ['lc', 'Заводские', 'landcruiser'],
+  ['turbo', 'Заводские', 'porsche'],
   ['twin', 'Двойные спицы'],
   ['star', 'Пять лучей'],
   ['steel', 'Штампованные'],
@@ -287,6 +322,7 @@ const FIRST_LOOK = {
   bmw: { paint: 'blue', rim: 'm4', rimColor: 'black' },
   mercedes: { paint: 'silver', rim: 'e', rimColor: 'silver' },
   landcruiser: { paint: 'white', rim: 'lc', rimColor: 'silver' },
+  porsche: { paint: 'silver', rim: 'turbo', rimColor: 'silver' },
 };
 export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 

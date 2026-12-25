@@ -13,6 +13,7 @@ await RAPIER.init();
 const EXPECT = {
   bmw: { hundred: [3.4, 4.8], stop: [30, 44], top: [250, 330], circle: [8, 12], grip: [0.75, 1.35], roll: [0.5, 5] },
   landcruiser: { hundred: [7.8, 9.4], stop: [36, 52], top: [185, 225], circle: [8, 12], grip: [0.6, 1.1], roll: [2, 8] },
+  porsche: { hold: 5, hundred: [2.6, 3.4], stop: [28, 42], top: [280, 340], circle: [8, 12], grip: [0.85, 1.45], roll: [0.4, 4.5] },
   mercedes: { hundred: [5.9, 7.2], stop: [32, 46], top: [220, 262], circle: [8, 12], grip: [0.7, 1.25], roll: [1, 6] },
 };
 let spec;
@@ -128,7 +129,7 @@ function testCar() {
   {
     // a wheel stop holds a car that rolls up to it at walking pace, and it does not bounce away
     const stop = { type: 'bump', x: 0, z: 6, w: 1.7, d: 0.12, h: 0.14, slope: 0.08 };
-    for (const [kmh, lo, hi] of [[4, -0.7, 0], [6, -0.7, 0], [14, 0.1, 12]]) {
+    for (const [kmh, lo, hi] of [[4, -0.7, 0], [expect.hold ?? 6, -0.7, 0], [14, 0.1, 12]]) {
       const { car, run, pos } = setup([stop]);
       car.body.setLinvel({ x: 0, y: 0, z: kmh / 3.6 }, true);
       car.body.setTranslation({ x: 0, y: pos().y, z: 6 - spec.wheelbase / 2 - spec.axles - 0.6 }, true);

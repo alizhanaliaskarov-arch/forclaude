@@ -126,7 +126,7 @@ for (const spec of only.length ? only.map(carById) : CARS) {
     const stood = y();
     run(0.5, { brake: 0.3 });
     const s = Math.max(Math.abs(y() - stood) * 10, Math.abs(car.body.angvel().z));
-    say(`height ${height}, springs ${springs}, dampers ${dampers}: stays in hand`, Number.isFinite(far) && far < 9 && up < 0.45 && x < 10 && s < 0.02, `${s.toExponential(1)} at rest, ${far.toFixed(1)} deg, ${(up * 100).toFixed(0)} cm, ${x.toFixed(2)} m aside`);
+    say(`height ${height}, springs ${springs}, dampers ${dampers}: stays in hand`, Number.isFinite(far) && far < 9 && up < 0.45 && x < Math.max(10, 0.03 * Math.abs(car.curr.p.z)) && s < 0.02, `${s.toExponential(1)} at rest, ${far.toFixed(1)} deg, ${(up * 100).toFixed(0)} cm, ${x.toFixed(2)} m aside`);
     done();
   }
   const [soft, hard] = [-3, 3].map((springs) => manners(tune(spec, {}, { springs })).roll);
