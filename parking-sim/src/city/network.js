@@ -1,5 +1,6 @@
 // Lanes of the streets and the ways through the junctions, as paths a car can follow.
 import { BOX, DIR, EDGES, LANE, NODES, STOP_LINE } from './plan.js';
+import { HIGHWAY, SLIPS } from './highway.js';
 
 const LEGS = ['n', 'e', 's', 'w']; // clockwise on the map
 const LIMIT = 11.8; // m/s on a street
@@ -68,6 +69,16 @@ function bend(a, d, b, e) {
   return trail(points);
 }
 
+const trace = (w) => Array.from({ length: Math.ceil(w.length) + 1 }, (_, i) => ({ s: Math.min(i, w.length), ...w.at(Math.min(i, w.length)) }));
+/** Notes where two ways come closer than two cars can pass each other. */
+function cross(a, b) {
+  const [pa, pb] = [trace(a), trace(b)];
+  const hit = pa.filter((p) => pb.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 2.5)).map((p) => p.s);
+  const hitB = pb.filter((p) => pa.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 2.5)).map((p) => p.s);
+  if (hit.length) a.conflicts.push({ way: b, enter: hit[0], leave: hitB[hitB.length - 1], merge: a.to === b.to });
+}
+const MOVE = 48; // metres it takes to move over to a slip road
+
 export function buildNetwork() {
   const lanes = [];
   const byLeg = {}; // `${node}${leg}` -> {in: [], out: []}: lanes towards and away from the junction, the left one first
@@ -76,55 +87,120 @@ export function buildNetwork() {
     (byLeg[to.id + legTo] ||= { in: [], out: [] }).in.push(lane);
     (byLeg[from.id + legFrom] ||= { in: [], out: [] }).out.push(lane);
   };
-  const add = (from, to, legFrom, legTo) => {
+  const add = (from, to, legFrom, legTo, road = null) => {
     const d = DIR[legFrom]; // travelling away from `from`
     const n = right(d);
     const p = (node, k) => [node.x + d[0] * k + n[0] * LANE, node.z + d[1] * k + n[1] * LANE];
     const lane = { ...line(p(from, BOX), p(to, -BOX)), kind: 'lane', id: lanes.length, speed: LIMIT, off: LANE, from: from.id, node: to.id, leg: legTo, next: [] };
+    if (road?.bridge) { // over the flyover
+      const { at } = lane;
+      lane.at = (s) => ({ ...at(s), y: road.y(legFrom === 'n' ? s + BOX : road.length - BOX - s) });
+    }
     lane.stop = lane.length - (to.lights ? STOP_LINE - BOX : 1.4); // where the front bumper waits
     join(from, legFrom, to, legTo, lane);
   };
-  const highway = (a, b, road) => {
-    const span = road.length - 2 * BOX;
-    const n = Math.round(span / 4);
-    for (const back of [false, true]) {
-      const pair = road.lanes.map((off, k) => {
+  const ways = []; // through the junctions, and where slip roads leave or join
+  const nodes = [...NODES];
+  /** Both lanes one way, from u0 to u1 metres after the beginning. */
+  const pieces = (road, back, u0, u1, more) => {
+    const span = u1 - u0;
+    const n = Math.max(2, Math.round(span / 4));
+    return road.lanes.map((off, k) => {
         const points = Array.from({ length: n + 1 }, (_, i) => {
-          const s = BOX + (span * i) / n;
+          const s = u0 + (span * i) / n;
           const p = road.at(back ? road.length - s : s, back ? -off : off);
           return back ? { ...p, yaw: p.yaw - Math.PI } : p;
         });
-        const [from, to, leg, legTo] = back ? [b, a, 'w', 'e'] : [a, b, 'e', 'w'];
-        const lane = { ...trail(points), kind: 'lane', id: lanes.length, speed: road.fast[k], off, highway: true, road, from: from.id, node: to.id, leg: legTo, next: [] };
-        lane.stop = lane.length - (STOP_LINE - BOX);
-        join(from, leg, to, legTo, lane);
-        return lane;
-      });
-      [pair[0].beside, pair[1].beside] = [pair[1], pair[0]]; // one can change over
+        return { ...trail(points), speed: road.fast[k], off, highway: true, road, next: [], ...more };
+    });
+  };
+  const highway = (a, b, road) => {
+    for (const back of [false, true]) {
+      const [from, to, leg, legTo] = back ? [b, a, 'w', 'e'] : [a, b, 'e', 'w'];
+      const stretch = (u0, u1, first, last) => {
+        const pair = pieces(road, back, u0, u1, { kind: 'lane', from: first.id, node: last.id, leg: legTo });
+        for (const lane of pair) {
+          lane.id = lanes.length;
+          lanes.push(lane);
+          lane.stop = lane.length - (last === to ? STOP_LINE - BOX : 0.5);
+          if (first === from) (byLeg[from.id + leg] ||= { in: [], out: [] }).out.push(lane);
+          if (last === to) (byLeg[to.id + legTo] ||= { in: [], out: [] }).in.push(lane);
+        }
+        [pair[0].beside, pair[1].beside] = [pair[1], pair[0]]; // one can change over
+        return pair;
+      };
+      if (road !== HIGHWAY) {
+        stretch(BOX, road.length - BOX, from, to);
+        continue;
+      }
+      // the interchange: first somebody can leave, further on somebody joins
+      const [off, on] = [true, false].map((leaves) => SLIPS.find((r) => r.back === back && r.off === leaves));
+      const u = (s) => (back ? road.length - s : s);
+      const [u1, u2] = [u(off.meets), u(on.meets)];
+      const [o1, o2] = [[u1, u1 + MOVE], [u2 - MOVE, u2]];
+      const place = (at, slip) => {
+        const p = road.at(u(at), back ? -7 : 7);
+        return nodes[nodes.push({ id: nodes.length, x: p.x, z: p.z, legs: {}, lights: false, reach: 40, slip }) - 1];
+      };
+      const [away, entry] = [place((o1[0] + o1[1]) / 2, off), place((o2[0] + o2[1]) / 2, on)];
+      const parts = [stretch(BOX, o1[0], from, away), stretch(o1[1], o2[0], away, entry), stretch(o2[1], road.length - BOX, entry, to)];
+      const way = (node, turn, path, a1, b1, speed, rank, free) => {
+        const w = { ...path, kind: 'way', id: ways.length, node: node.id, leg: legTo, turn, rank, speed, from: a1, to: b1, conflicts: [], free, next: [b1] };
+        ways.push(w);
+        a1.next.push(w);
+        return w;
+      };
+      const through = [[away, o1], [entry, o2]].map(([node, [p, q]], i) => pieces(road, back, p, q).map((path, k) => way(node, 'straight', path, parts[i][k], parts[i + 1][k], path.speed, 2, true)));
+      /** The lane of a slip road between two places, `out` metres from its highway end. */
+      const slip = (r, p, q) => trail(Array.from({ length: Math.round(Math.abs(q - p) / 3) + 1 }, (_, i) => {
+        const at = r.at(r.place(p + ((q - p) * i) / Math.round(Math.abs(q - p) / 3)));
+        return back ? { ...at, yaw: at.yaw - Math.PI } : at;
+      }));
+      for (const r of [off, on]) {
+        const n = NODES.find((q) => q.z === r.at(r.place(r.length)).z - r.k * 2.5 && q.town === -1);
+        const l = r.side < 0 ? 'w' : 'e';
+        const lane = { ...slip(r, ...(r.off ? [MOVE, r.length] : [r.length, MOVE])), kind: 'lane', id: lanes.length, speed: r.fast[0], off: LANE, highway: true, slip: true, road: r, next: [] };
+        lanes.push(lane);
+        const legs = (byLeg[n.id + l] ||= { in: [], out: [] });
+        if (r.off) {
+          Object.assign(lane, { from: away.id, node: n.id, leg: l, stop: lane.length - (STOP_LINE - BOX) });
+          legs.in.push(lane);
+          way(away, 'exit', slip(r, 0, MOVE), parts[0][1], lane, 17, 2, true);
+        } else {
+          Object.assign(lane, { from: n.id, node: entry.id, leg: l, stop: lane.length - 1.4 });
+          legs.out.push(lane);
+          const w = way(entry, 'merge', slip(r, MOVE, 0), lane, parts[2][1], 17, 0, false);
+          const t = through[1][1];
+          w.alongside = [t];
+          t.alongside = [w];
+          cross(w, t);
+          parts[1][1].lets = lane;
+        }
+      }
     }
   };
   for (const e of EDGES) {
     const [a, b] = [NODES[e.a], NODES[e.b]];
     const [la, lb] = e.alongX ? ['e', 'w'] : ['s', 'n'];
+    if (e.slip) continue; // together with their highway
     if (e.highway) {
       highway(a, b, e.road);
       continue;
     }
-    add(a, b, la, lb);
-    add(b, a, lb, la);
+    add(a, b, la, lb, e.road);
+    add(b, a, lb, la, e.road);
   }
 
-  const ways = []; // through the junctions
   for (const node of NODES) {
     const own = [];
     for (const [i, leg] of LEGS.entries()) {
       const lanesIn = byLeg[node.id + leg]?.in;
-      if (!lanesIn) continue;
+      if (!lanesIn?.length) continue;
       const d = DIR[LEGS[(i + 2) % 4]]; // the way it travels
       for (const [turn, k] of [['right', 3], ['straight', 2], ['left', 1]]) {
         const out = LEGS[(i + k) % 4];
         const lanesOut = byLeg[node.id + out]?.out;
-        if (!lanesOut) continue;
+        if (!lanesOut?.length) continue;
         // the left one of two lanes is for turning left, everything else happens on the right
         const [from, to] = turn === 'left' ? [lanesIn[0], lanesOut[0]] : [lanesIn.at(-1), lanesOut.at(-1)];
         const start = [node.x - d[0] * BOX + right(d)[0] * from.off, node.z - d[1] * BOX + right(d)[1] * from.off];
@@ -141,19 +217,9 @@ export function buildNetwork() {
         way.next = [to];
       }
     }
-    // where two ways come closer than two cars can pass each other
-    const trace = (w) => Array.from({ length: Math.ceil(w.length) + 1 }, (_, i) => ({ s: Math.min(i, w.length), ...w.at(Math.min(i, w.length)) }));
-    for (const a of own) {
-      for (const b of own) {
-        if (a.from === b.from) continue;
-        const [pa, pb] = [trace(a), trace(b)];
-        const hit = pa.filter((p) => pb.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 2.5)).map((p) => p.s);
-        const hitB = pb.filter((p) => pa.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 2.5)).map((p) => p.s);
-        if (hit.length) a.conflicts.push({ way: b, enter: hit[0], leave: hitB[hitB.length - 1], merge: a.to === b.to });
-      }
-    }
+    for (const a of own) for (const b of own) if (a.from !== b.from) cross(a, b);
   }
-  return { lanes, ways, byLeg };
+  return { lanes, ways, byLeg, nodes };
 }
 
 // ---------------------------------------------------------------- traffic lights

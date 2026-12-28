@@ -14,13 +14,13 @@ const ACROSS = {
   lanes: [2.6, 6], // middle of the fast and of the slow lane
 };
 
-function createRoad({ lead, sway = 0, height, ...more }) {
+function createRoad({ lead, sway = 0, height, line: shape, ...more }) {
   const road = { ...ACROSS, ...more };
   const [[x0, z0], [x1, z1]] = [road.from, road.to];
-  const line = (x) => { // straight for `lead` metres at both ends
+  const line = shape || ((x) => { // straight for `lead` metres at both ends
     const t = Math.min(1, Math.max(0, (x - x0 - lead) / (x1 - x0 - 2 * lead)));
     return z0 + (z1 - z0) * t ** 3 * (10 - 15 * t + 6 * t * t) + sway * Math.sin(Math.PI * t) ** 4;
-  };
+  });
   const fine = [];
   for (let x = x0; x <= x1 + 1e-6; x += 0.25) fine.push([x, line(x)]);
   const at = [0];
@@ -36,8 +36,13 @@ function createRoad({ lead, sway = 0, height, ...more }) {
   }
   points.forEach((p, i) => {
     const [a, b] = [points[Math.max(0, i - 1)], points[Math.min(n, i + 1)]];
-    p.yaw = i && i < n ? Math.atan2(b.x - a.x, b.z - a.z) : Math.PI / 2;
+    p.yaw = shape || (i && i < n) ? Math.atan2(b.x - a.x, b.z - a.z) : Math.PI / 2;
   });
+  if (shape) { // half a step away from the ends the direction is known, so go on from there
+    const turn = (i, j, k) => Math.atan2(points[j].x - points[i].x, points[j].z - points[i].z) * k;
+    points[0].yaw = turn(0, 1, 1.5) + turn(1, 2, -0.5);
+    points[n].yaw = turn(n - 1, n, 1.5) + turn(n - 2, n - 1, -0.5);
+  }
   road.length = points.at(-1).s;
   const gap = points[1].s;
   const [low, high] = [Math.min(...points.map((p) => p.z)), Math.max(...points.map((p) => p.z))];
@@ -109,6 +114,93 @@ export function hillAt(s, q, open = s < HILL_ROAD.tunnel[0] || s > HILL_ROAD.tun
   return ridge(s) * across * (open ? smooth((Math.abs(q) - HILL.cut) / 15) : 1);
 }
 
+// ---------------------------------------------------------------- the interchange
+/**
+ * Where a road from the business district crosses the highway on a flyover and goes on to the works in the
+ * north. Its two junctions lie on level ground, S south and N north of the highway; four slip roads connect
+ * them with it: each leaves (or joins) the slow lane sideways.
+ */
+export const CROSS = (() => {
+  const x = 900;
+  const { s, z } = HIGHWAY.near(x, -14);
+  return { x, s, z, south: 126, north: -154, deck: 6.5 };
+})();
+/** A straight road from south to north with the same abilities as the others; q = metres to the east. */
+function createStreet({ name, x, from, to, height = () => 0, ...more }) {
+  const length = from - to;
+  return {
+    name, x, from: [x, from], to: [x, to], length, half: 5, edge: 5.7, rail: 5.35, limit: 60, straight: true, ...more,
+    y: height,
+    at: (s, q = 0) => ({ x: x + q, z: from - s, yaw: Math.PI, y: height(s) }),
+    near: (px, pz) => {
+      const s = Math.min(length, Math.max(0, from - pz));
+      return { s, q: px - x, d: Math.hypot(px - x, pz - from + s), x, z: from - s };
+    },
+    covers: (px, pz, margin = 0) => Math.abs(px - x) < 5.7 + margin && pz < from + margin && pz > to - margin,
+  };
+}
+const CLIMB = [16, 108]; // from the junction: where the flyover begins to rise, and how long it does
+/** From the business district over the highway to the works, in three pieces. */
+export const LINKS = [
+  createStreet({ name: 'Заводская дорога', x: CROSS.x, from: 250, to: CROSS.south }),
+  createStreet({
+    name: 'Заводская дорога', x: CROSS.x, from: CROSS.south, to: CROSS.north,
+    height: (s) => CROSS.deck * smooth((s - CLIMB[0]) / CLIMB[1]) * smooth((CROSS.south - CROSS.north - CLIMB[0] - s) / CLIMB[1]),
+  }),
+  createStreet({ name: 'Заводская дорога', x: CROSS.x, from: CROSS.north, to: -245 }),
+];
+export const FLYOVER = LINKS[1];
+/** The part that stands on pillars, from wall to wall. */
+FLYOVER.bridge = [CROSS.south - CROSS.z - 15.5, CROSS.south - CROSS.z + 15.5];
+
+const [TAPER, BESIDE, CURVE] = [45, 55, 200]; // of a slip road, from the highway: moving over, the lane beside the slow one, the way to the junction
+const [SLOW, AUX] = [ACROSS.lanes[1], 9.7]; // middle of the slow lane, and of the lane beside it
+/** Where a line `q` metres beside the highway has a given x, in metres along the highway. */
+function alongHighway(x, q) {
+  let { s } = HIGHWAY.near(x, CROSS.z);
+  for (let i = 0; i < 6; i++) {
+    const p = HIGHWAY.at(s, q);
+    s += (x - p.x) / Math.sin(p.yaw);
+  }
+  return s;
+}
+/**
+ * One slip road; its middle line is the middle of its lane. `side` -1: west of the crossing, 1: east;
+ * `k` 1: south of the highway, -1: north.
+ */
+function slipRoad(side, k) {
+  const [near, far] = [CROSS.x + side * 13, CROSS.x + side * (13 + 4 + CURVE + BESIDE + TAPER)];
+  const goal = (k > 0 ? CROSS.south : CROSS.north) + k * 2.5;
+  const line = (x) => {
+    const u = Math.abs(x - far); // from the highway
+    const q = k * (SLOW + (AUX - SLOW) * smooth(u / TAPER));
+    const along = HIGHWAY.at(alongHighway(x, q), q).z;
+    const t = Math.min(1, Math.max(0, (u - TAPER - BESIDE) / CURVE));
+    return along + (goal - along) * t ** 3 * (10 - 15 * t + 6 * t * t);
+  };
+  const [a, b] = side < 0 ? [far, near] : [near, far];
+  const back = k < 0; // traffic runs from east to west
+  const off = (side < 0) !== back; // it leaves the highway
+  const road = createRoad({
+    name: off ? 'Съезд с шоссе' : 'Выезд на шоссе', from: [a, line(a)], to: [b, line(b)], line,
+    half: 5.9, edge: 3.4, rail: 3.1, lanes: [0], fast: [12.5], limit: 60, slip: true, back, off, side, k, taper: TAPER,
+  });
+  /** The place on the highway where the two meet: at the beginning of a way off, at the end of a way on. */
+  const [xm] = side < 0 ? road.from : road.to;
+  road.meets = alongHighway(xm, k * SLOW);
+  /** Metres from its highway end to a place `s`. */
+  road.out = (s) => (side < 0 ? s : road.length - s);
+  /** The same the other way round. */
+  road.place = (out) => (side < 0 ? out : road.length - out);
+  return road;
+}
+export const SLIPS = [slipRoad(-1, 1), slipRoad(1, 1), slipRoad(1, -1), slipRoad(-1, -1)]; // off, on (to the east), off, on (to the west)
+
+/** Everything outside the cities one can drive on. */
+const WAYS = [...ROADS, ...LINKS, ...SLIPS];
+/** The slip road or the link at a place, or null. */
+export const linkAt = (x, z, margin = 0) => [...LINKS, ...SLIPS].find((r) => r.covers(x, z, margin)) || null;
+
 /** The highway at a place, not more than `margin` metres beside it: {road, s, q, d, x, z}, or null. */
 export function roadAt(x, z, margin = 0) {
   let best = null;
@@ -119,11 +211,14 @@ export function roadAt(x, z, margin = 0) {
   }
   return best;
 }
-export const nearHighway = (x, z, margin = 0) => ROADS.some((r) => r.covers(x, z, margin));
+export const nearHighway = (x, z, margin = 0) => WAYS.some((r) => r.covers(x, z, margin));
 /** Between the cities, away from their streets? */
-export const outOfTown = (x, z) => ROADS.some((r) => x > r.from[0] + 40 && x < r.to[0] - 40 && r.covers(x, z, 50));
-/** Height of the road under a point: 0 everywhere but on the bridge and its ramps. */
-export const deckAt = (x, z) => (LAKE_ROAD.covers(x, z) ? LAKE_ROAD.y(LAKE_ROAD.near(x, z).s) : 0);
+export const outOfTown = (x, z) => ROADS.some((r) => x > r.from[0] + 40 && x < r.to[0] - 40 && r.covers(x, z, 50)) || !!linkAt(x, z, 25);
+/** Height of the road under a point: 0 everywhere but on the two bridges and their ramps. */
+export function deckAt(x, z) {
+  const road = [LAKE_ROAD, FLYOVER].find((r) => r.covers(x, z));
+  return road ? road.y(road.near(x, z).s) : 0;
+}
 /** Height of the open ground: 0 everywhere but on the hill. */
 export function landAt(x, z) {
   if (!HILL_ROAD.covers(x, z, HILL.wide)) return 0;

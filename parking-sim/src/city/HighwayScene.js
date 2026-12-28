@@ -8,12 +8,12 @@ import { PAINT_Y } from '../world/Paving.js';
 import { share } from '../world/ambience.js';
 import { mulberry32 } from '../world/random.js';
 import { BOX, STOP_LINE } from './plan.js';
-import { HIGHWAY, HILL_ROAD, LAKE_ROAD, ROADS, landAt, onLake } from './highway.js';
+import { CROSS, FLYOVER, HIGHWAY, HILL_ROAD, LAKE_ROAD, ROADS, SLIPS, landAt, nearHighway, onLake } from './highway.js';
 
 const BARRIER = [[-0.3, 0], [-0.24, 0.09], [-0.11, 0.34], [-0.085, 0.82], [0.085, 0.82], [0.11, 0.34], [0.24, 0.09], [0.3, 0]];
 const BEAM = [[-0.05, 0.44], [-0.09, 0.52], [-0.05, 0.6], [-0.09, 0.68], [-0.05, 0.76], [0.05, 0.76], [0.05, 0.44], [-0.05, 0.44]];
 const RAILS = 28; // from the junctions
-const BRIDGE = { s: 600, deck: 5.7, width: 9, reach: 15.5, foot: 66 };
+const BRIDGE = { s: 250, deck: 5.7, width: 9, reach: 15.5, foot: 66 };
 
 /** Rows of points `q` metres beside the middle line. */
 export const beside = (road, q, s0, s1, step = 4) => {
@@ -48,6 +48,26 @@ export function strip(road, q0, q1, s0, s1, y, step = 8) {
   return raise(road, g);
 }
 
+/** What the wheels roll on. */
+export function roadSolids(paving, road, s0, s1) {
+  const step = road.bridge ? 4 : 10;
+  for (let s = s0; s < s1; s += step) {
+    if (road.y(s) || road.y(s + step)) {
+      // a wedge from one height to the next, wider at the foot where it stands on the ground
+      const points = [s, Math.min(s1, s + step + 0.05)].flatMap((at) => [-1, 1].flatMap((k) => {
+        const y = road.y(at);
+        const high = at > road.bridge[0] && at < road.bridge[1];
+        const [top, foot] = [road.at(at, k * (road.edge + 0.6)), road.at(at, k * (road.edge + 0.6 + (high ? 0 : 1.7 * y)))];
+        return [top.x, y, top.z, foot.x, high ? y - 0.8 : -0.4, foot.z];
+      }));
+      paving.solids.push({ type: 'hull', points: new Float32Array(points), x: 0, z: 0, low: true });
+      continue;
+    }
+    const p = road.at(s + step / 2);
+    paving.solids.push({ type: 'box', x: p.x, z: p.z, w: 2 * road.edge, d: step + 1.2, h: 1, y: -1, rot: p.yaw });
+  }
+}
+
 /** Everything flat, laid with the same materials as the streets. @returns soil for the lawn */
 export function buildHighwayGround(paving, road) {
   const L = road.length;
@@ -68,22 +88,7 @@ export function buildHighwayGround(paving, road) {
       paving.add('asphalt', g);
     }
   }
-  const step = road.bridge ? 4 : 10;
-  for (let s = s0; s < s1; s += step) {
-    if (road.y(s) || road.y(s + step)) {
-      // a wedge from one height to the next, wider at the foot where it stands on the ground
-      const points = [s, Math.min(s1, s + step + 0.05)].flatMap((at) => [-1, 1].flatMap((k) => {
-        const y = road.y(at);
-        const high = at > road.bridge[0] && at < road.bridge[1];
-        const [top, foot] = [road.at(at, k * (road.edge + 0.6)), road.at(at, k * (road.edge + 0.6 + (high ? 0 : 1.7 * y)))];
-        return [top.x, y, top.z, foot.x, high ? y - 0.8 : -0.4, foot.z];
-      }));
-      paving.solids.push({ type: 'hull', points: new Float32Array(points), x: 0, z: 0, low: true });
-      continue;
-    }
-    const p = road.at(s + step / 2);
-    paving.solids.push({ type: 'box', x: p.x, z: p.z, w: 2 * road.edge, d: step + 1.2, h: 1, y: -1, rot: p.yaw });
-  }
+  roadSolids(paving, road, s0, s1);
   for (let s = 40, i = 0; s < L - 40; s += 23, i++) {
     const p = road.at(s, [4.4, -5.2, 6.2, -3.4][i % 4]);
     if (!p.y) paving.age([p.x - 2.6, p.z - 2.6, p.x + 2.6, p.z + 2.6], 60);
@@ -92,7 +97,7 @@ export function buildHighwayGround(paving, road) {
   const [m0, m1] = [STOP_LINE + 0.4, L - STOP_LINE - 0.4];
   const D = L > 600 ? 80 : 50;
   for (const k of [-1, 1]) {
-    paint(k * 7.75, 0.16, BOX + 6, L - BOX - 6);
+    for (const [a, b] of openEdge(road, k, BOX + 6, L - BOX - 6)) paint(k * 7.75, 0.16, a, b);
     paint(k * 0.95, 0.16, m0, m1);
     // dashes between the lanes; before the junctions nobody changes over any more
     for (let s = D; s < L - D; s += 12) paint(k * 4.3, 0.14, s, s + 5);
@@ -100,6 +105,27 @@ export function buildHighwayGround(paving, road) {
     paint(k * 4.3, 0.14, k > 0 ? BOX + 6 : L - D + 4, k > 0 ? D - 4 : L - BOX - 6);
   }
   return road === HIGHWAY ? slopes() : [];
+}
+
+/** The parts of a road's edge, right (k = 1) or left, where no slip road leaves or joins: [[from, to], ...]. */
+function openEdge(road, k, s0, s1, more = 0) {
+  if (road !== HIGHWAY) return [[s0, s1]];
+  const cuts = SLIPS.filter((r) => r.k === k).map((r) => {
+    let o = 60; // until there is room for a line and a rail between them
+    for (; o < r.length; o++) {
+      const p = r.at(r.place(o), -k * r.edge);
+      if (HIGHWAY.near(p.x, p.z).q * k > HIGHWAY.edge) break;
+    }
+    const p = r.at(r.place(o + more));
+    return [r.meets, HIGHWAY.near(p.x, p.z).s].sort((a, b) => a - b);
+  }).sort((a, b) => a[0] - b[0]);
+  const out = [];
+  let from = s0;
+  for (const [a, b] of cuts) {
+    out.push([from, a]);
+    from = b;
+  }
+  return [...out, [from, s1]];
 }
 
 const bridgeFrame = () => {
@@ -142,8 +168,8 @@ function slopes() {
 // ---------------------------------------------------------------- the panels
 const [CW, CH] = [512, 256];
 const GREEN = '#0c6b41';
-const PANELS = ['far2', 'lanes2', 'far1', 'lanes1', 'town2', 'town1', 'hotelA', 'hotelB', 'lakeEast', 'lakeWest', 'hillEast', 'hillWest', 'town3', 'lake', 'tunnel'];
-const ROWS = 8;
+const PANELS = ['far2', 'lanes2', 'far1', 'lanes1', 'town2', 'town1', 'hotelA', 'hotelB', 'lakeEast', 'lakeWest', 'hillEast', 'hillWest', 'town3', 'lake', 'tunnel', 'exitEast', 'exitWest', 'soonEast', 'soonWest', 'town4'];
+const ROWS = 10;
 
 function panelAtlas(anisotropy) {
   const c = document.createElement('canvas');
@@ -194,6 +220,13 @@ function panelAtlas(anisotropy) {
     text(right, (CW * 3) / 4, 56, 42, '#fff', 'center', 226);
     arrow((CW * 3) / 4, 226);
   };
+  const exit = (first, second, note) => {
+    plate(GREEN, '#fff');
+    text(first, 34, 66, 66, '#fff', 'left', 340);
+    text(second, 34, 138, 66, '#fff', 'left', 340);
+    text(note, 34, 206, 42, '#ffd34d', 'left', 340);
+    arrow(400, 206, 1);
+  };
   const entry = (name) => {
     plate('#f4f4f0', '#16181a');
     text(name, CW / 2, CH / 2 + 4, 82, '#16181a', 'center', 450);
@@ -221,6 +254,11 @@ function panelAtlas(anisotropy) {
     town3: () => entry('Сити'),
     lake: () => hotelLike('Озеро', 'ТИХОЕ'),
     tunnel: () => hotelLike('Тоннель', 'КАМЕННЫЙ'),
+    exitEast: () => exit('Сити', 'Промзона', 'ВЫЕЗД'),
+    exitWest: () => exit('Промзона', 'Сити', 'ВЫЕЗД'),
+    soonEast: () => exit('Сити', 'Промзона', 'через 100 м'),
+    soonWest: () => exit('Промзона', 'Сити', 'через 100 м'),
+    town4: () => entry('Промзона'),
   };
   PANELS.forEach((name, i) => {
     g.save();
@@ -279,22 +317,25 @@ export function furnishHighway(props, panels, road) {
     matte.box(0x1b1d20, p.x, 0.36, p.z, 0.64, 0.2, 0.52, p.yaw);
   }
   for (const k of [-1, 1]) {
-    metal.add(raise(road, sweep(beside(road, k * road.rail, s0, s1), BEAM)), 0xaab0b5);
+    const parts = openEdge(road, k, s0, s1, 14);
+    for (const [a, b] of parts) metal.add(raise(road, sweep(beside(road, k * road.rail, a, b), BEAM)), 0xaab0b5);
     for (let s = s0; s <= s1; s += 4) {
+      if (!parts.some(([a, b]) => s >= a && s <= b)) continue;
       const p = road.at(s, k * (road.rail + 0.1));
       metal.box(0x8f959b, p.x, p.y - 0.06, p.z, 0.1, 0.78, 0.14, p.yaw);
       if (Math.round(s) % 24 < 4) matte.box(k > 0 ? 0xffe9c0 : 0xc3202a, p.x - k * -Math.cos(p.yaw) * 0.12, p.y + 0.8, p.z - k * Math.sin(p.yaw) * 0.12, 0.1, 0.09, 0.04, p.yaw);
     }
   }
-  for (const [q, w] of [[0, 0.5], [road.rail, 0.24], [-road.rail, 0.24]]) {
-    const n = Math.ceil((s1 - s0) / (road.bridge ? 3 : 9));
+  for (const [q, w, from, to] of [[0, 0.5, s0, s1], ...[1, -1].flatMap((k) => openEdge(road, k, s0, s1, 14).map(([a, b]) => [k * road.rail, 0.24, a, b]))]) {
+    const n = Math.ceil((to - from) / (road.bridge ? 3 : 9));
     for (let i = 0; i < n; i++) {
-      const [a, b] = [road.at(s0 + ((s1 - s0) * i) / n, q), road.at(s0 + ((s1 - s0) * (i + 1)) / n, q)];
+      const [a, b] = [road.at(from + ((to - from) * i) / n, q), road.at(from + ((to - from) * (i + 1)) / n, q)];
       solids.push({ type: 'box', x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, w, d: Math.hypot(b.x - a.x, b.z - a.z) + 0.1, h: 0.84, y: (a.y + b.y) / 2, rot: Math.atan2(b.x - a.x, b.z - a.z) });
     }
   }
   for (let s = 52; s < L - 40; s += 41) {
     if (road === HIGHWAY && Math.abs(s - BRIDGE.s) < 9) continue;
+    if (road === HIGHWAY && Math.abs(s - CROSS.s) < 9) continue; // the flyover
     if (road.tunnel && s > road.tunnel[0] - 12 && s < road.tunnel[1] + 12) continue;
     if (road.bridge && Math.abs(s - L / 2) < 9) continue;
     const p = road.at(s);
@@ -325,6 +366,8 @@ export function furnishHighway(props, panels, road) {
   gantry(main ? 96 : 37, 1, there);
   gantry(L - (main ? 96 : 37), -1, back);
   if (main) {
+    gantry(SLIPS[0].meets - 62, 1, 'soonEast');
+    gantry(SLIPS[2].meets + 50, -1, 'soonWest');
     gantry(L - 150, 1, 'lanes2');
     gantry(150, -1, 'lanes1');
   }
@@ -332,7 +375,7 @@ export function furnishHighway(props, panels, road) {
     const p = road.at(s, k * (road.rail + 0.8));
     draw(p, p.yaw + (k > 0 ? Math.PI : 0));
   };
-  for (const [s, k, name] of main ? [[62, 1, 'speed90'], [L - 62, -1, 'speed90'], [L - 205, 1, 'speed60'], [205, -1, 'speed60']] : [[52, 1, 'speed60'], [L - 52, -1, 'speed60']]) small(s, k, (p, face) => props.sign(name, p.x, p.z, face, { y: p.y - 0.06, size: 0.9, h: 2 }));
+  for (const [s, k, name] of main ? [[62, 1, 'speed90'], [L - 62, -1, 'speed90'], [L - 172, 1, 'speed60'], [205, -1, 'speed60']] : [[52, 1, 'speed60'], [L - 52, -1, 'speed60']]) small(s, k, (p, face) => props.sign(name, p.x, p.z, face, { y: p.y - 0.06, size: 0.9, h: 2 }));
   for (const [s, k, name] of main ? [[L - 66, 1, 'town2'], [66, -1, 'town1']] : [[L - 34, 1, road === LAKE_ROAD ? 'town3' : 'town2'], [34, -1, road === LAKE_ROAD ? 'town1' : 'town3']]) {
     small(s, k, (p, face) => {
       const [ux, uz] = [Math.cos(face), -Math.sin(face)];
@@ -391,7 +434,7 @@ export function roadsideTrees(share) {
     for (let k = 0; out.length < goal && k < count * 20; k++) {
       const p = road.at(from + rnd() * (road.length - 2 * from), (rnd() < 0.5 ? -1 : 1) * (14.5 + rnd() ** 1.6 * reach));
       if (Math.hypot(p.x - mid[0], p.z - mid[1]) < 72 && Math.abs((p.x - mid[0]) * Math.sin(p.yaw) + (p.z - mid[1]) * Math.cos(p.yaw)) < 19) continue;
-      if (ROADS.some((r) => r.covers(p.x, p.z, 4.2 + (r.bridge ? 7 : 0))) || onLake(p.x, p.z, 4) || out.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 5)) continue;
+      if (nearHighway(p.x, p.z, 4.2) || LAKE_ROAD.covers(p.x, p.z, 11.2) || (FLYOVER.covers(p.x, p.z, 15) && FLYOVER.y(FLYOVER.near(p.x, p.z).s) > 0.1) || onLake(p.x, p.z, 4) || out.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 5)) continue;
       if (p.x < 330 || p.x > 1368 || (p.x > 610 && p.x < 1060 && p.z > 220)) continue;
       const y = landAt(p.x, p.z);
       const tall = rnd() < 0.35;

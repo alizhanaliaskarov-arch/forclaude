@@ -6,6 +6,7 @@ import { CELL, Quads, WALLS, litWindows } from '../world/City.js';
 import { shine } from '../world/ambience.js';
 import { Batch } from '../world/geometry.js';
 import { finish, fractalNoise, makeCanvas, mulberry32 } from '../world/textures.js';
+import { drawWorks } from './Industry.js';
 import { Glass, curtainWall, skyscraper } from './Skyscrapers.js';
 import { BLOCK, BUILDINGS, DIR, FENCES, LAWN_Y, STATIONS } from './plan.js';
 
@@ -18,11 +19,11 @@ const S = 1024;
 /** Pixel rectangle of the atlas as [u0, v0, u1, v1]. */
 const uvOf = (x, y, w, h) => [(x + 1) / S, 1 - (y + h - 1) / S, (x + w - 1) / S, 1 - (y + 1) / S];
 const SIGN = SHOPS.map((_, i) => uvOf((i % 4) * 256, 704 + Math.floor(i / 4) * 64, 256, 64));
-const FRONT = Array.from({ length: 4 }, (_, i) => uvOf(i * 256, 0, 256, 256)); // shop windows, the last one with the door
-const GLASS = Array.from({ length: 4 }, (_, i) => uvOf(i * 256, 256, 256, 256)); // storey-high office glazing
-const BRICK = uvOf(0, 512, 256, 192);
-const PLASTER = uvOf(256, 512, 256, 192);
-const GATE = uvOf(512, 512, 256, 192);
+export const FRONT = Array.from({ length: 4 }, (_, i) => uvOf(i * 256, 0, 256, 256)); // shop windows, the last one with the door
+export const GLASS = Array.from({ length: 4 }, (_, i) => uvOf(i * 256, 256, 256, 256)); // storey-high office glazing
+export const BRICK = uvOf(0, 512, 256, 192);
+export const PLASTER = uvOf(256, 512, 256, 192);
+export const GATE = uvOf(512, 512, 256, 192);
 const BANK = uvOf(768, 512, 256, 192);
 
 function streetAtlas(size, anisotropy) {
@@ -144,7 +145,7 @@ function streetAtlas(size, anisotropy) {
 }
 
 /** A roof with two slopes; the ridge runs along x. */
-function gable(w, d, h, over = 0.5) {
+export function gable(w, d, h, over = 0.5) {
   const [a, b] = [w / 2 + over, d / 2 + over];
   const drop = (h / (d / 2)) * over;
   const t = 0.14;
@@ -165,7 +166,7 @@ function gable(w, d, h, over = 0.5) {
   g.computeVertexNormals();
   return g;
 }
-function triangle(w, h) {
+export function triangle(w, h) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([-w / 2, 0, 0, w / 2, 0, 0, 0, h, 0], 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(6), 2));
@@ -202,8 +203,12 @@ export class TownBuildings {
     for (const h of BUILDINGS) {
       if (h.block !== id) continue;
       if (h.kind === 'flats') this.flats(this.walls, h, WALLS[n++ % WALLS.length], batches);
-      else {
-        this[h.kind](h);
+      else if (h.round) {
+        drawWorks(this, h);
+        this.solids.push({ type: 'pole', x: h.x, z: h.z, r: h.w / 2 + 0.2, h: h.h });
+      } else {
+        if (h.kind === 'works') drawWorks(this, h);
+        else this[h.kind](h);
         const [x0, z0, x1, z1] = h.rect;
         this.solids.push({ type: 'box', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: h.floors * CELL + 1.4, wall: true });
       }

@@ -5,13 +5,13 @@ import { onStreet } from './route.js';
 import { PAINTS } from '../world/ParkedCars.js';
 import { mulberry32 } from '../world/random.js';
 
-const NEAR = { W4: 'у магазинов', S2: 'у магазинов', S3: 'у парка', W1: 'у частных домов', E1: 'у частных домов', A1: 'у частных домов', B1: 'у магазинов', B2: 'у магазинов', B3: 'у магазинов', C1: 'у гостиницы', C2: 'у парка', C3: 'у гостиницы', K1: 'у башен', L1: 'у башен', M1: 'у жилых домов', K2: 'у парка с видом на озеро', L2: 'на площади у «Иглы»', M2: 'у офисов', K3: 'у жилых домов', L3: 'у магазинов' };
-const YARD = { E4: 'Торговый центр', E2: 'Офисы', C1: 'Гостиница «Маяк»', C3: 'Гостиница «Прибой»', K1: 'Башни «Север»', M2: 'Банк' };
+const NEAR = { W4: 'у магазинов', S2: 'у магазинов', S3: 'у парка', W1: 'у частных домов', E1: 'у частных домов', A1: 'у частных домов', B1: 'у магазинов', B2: 'у магазинов', B3: 'у магазинов', C1: 'у гостиницы', C2: 'у парка', C3: 'у гостиницы', K1: 'у башен', L1: 'у башен', M1: 'у жилых домов', K2: 'у парка с видом на озеро', L2: 'на площади у «Иглы»', M2: 'у офисов', K3: 'у жилых домов', L3: 'у магазинов', P1: 'у нефтебазы', Q1: 'у электростанции', R1: 'у контейнеров', P2: 'у складов', Q2: 'у завода', R2: 'у бетонного завода' };
+const YARD = { E4: 'Торговый центр', E2: 'Офисы', C1: 'Гостиница «Маяк»', C3: 'Гостиница «Прибой»', K1: 'Башни «Север»', M2: 'Банк', P2: 'Складской комплекс', Q2: 'Завод «Маяк»' };
 
 /** @param from where the way starts @returns {title, about}: a name for the place and how to stand there */
 export function describe(spot, from = null) {
   const place = name(spot);
-  if (from && spot.town !== undefined && townOf(from.x) !== spot.town) {
+  if (from && spot.town !== undefined && townOf(from.x, from.z) !== spot.town) {
     const { name: city, where } = TOWNS[spot.town];
     place.title += `, ${city}`;
     place.about = `Это ${where}, по шоссе. ${place.about}`;
@@ -36,7 +36,7 @@ function name(spot) {
 }
 
 /** Fills about 60 % of the places by the kerb and in the yards with cars; pumps stay free. @param count for the first city */
-export const townCars = (count) => [...carsOf(0, count, 21), ...carsOf(1, Math.round(count * 0.6), 22), ...carsOf(2, Math.round(count * 0.6), 23)];
+export const townCars = (count) => [...carsOf(0, count, 21), ...carsOf(1, Math.round(count * 0.6), 22), ...carsOf(2, Math.round(count * 0.6), 23), ...carsOf(3, Math.round(count * 0.5), 24)];
 
 function carsOf(town, count, seed) {
   const rnd = mulberry32(seed);
@@ -66,17 +66,17 @@ export function freeSpots(cars) {
   return SPOTS.filter((_, i) => !taken.has(i));
 }
 
-/** Another city than the one at x. */
-export const elsewhere = (x, rnd = Math.random) => {
-  const others = TOWNS.map((_, i) => i).filter((i) => i !== townOf(x));
+/** Another city than the one somebody is in. */
+export const elsewhere = ({ x, z }, rnd = Math.random) => {
+  const others = TOWNS.map((_, i) => i).filter((i) => i !== townOf(x, z));
   return others[Math.floor(rnd() * others.length)];
 };
 
 /** A place that is neither around the corner nor the one we have just been to. */
 export function pickSpot(free, from, rnd = Math.random, town = null) {
   // mostly in the same city, now and then in another one
-  const here = townOf(from.x);
-  const there = town ?? (rnd() < 0.2 ? elsewhere(from.x, rnd) : here);
+  const here = townOf(from.x, from.z);
+  const there = town ?? (rnd() < 0.2 ? elsewhere(from, rnd) : here);
   const far = free.filter((s) => s.town === there && Math.hypot(s.x - from.x, s.z - from.z) > 130);
   // the few pumps and the many stalls get the same chance as the kerb
   const kinds = ['bay', 'bay', 'bay', 'stall', 'stall', 'pump'];

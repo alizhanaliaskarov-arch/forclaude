@@ -13,6 +13,8 @@ import { beside, raise, strip } from './HighwayScene.js';
 const [A0, A1] = LAKE_ROAD.bridge;
 const [T0, T1] = HILL_ROAD.tunnel;
 const shoulder = LAKE_ROAD.edge + 0.6;
+const lakeBanks = () => banks(LAKE_ROAD, 40);
+export { lakeBanks };
 /** Triangles of four corners each, as grass that belongs to the lawn. */
 function soil(quads) {
   const pos = quads.flatMap(([p, q, r, s]) => [...p, ...q, ...r, ...p, ...r, ...s]);
@@ -24,21 +26,23 @@ function soil(quads) {
 }
 
 // ---------------------------------------------------------------- the lake
-/** The banks that carry the road up to the bridge. */
-export function lakeBanks() {
+/** The banks that carry a road up to its bridge. @param start metres from its ends where it begins to climb */
+export function banks(road, start) {
   const quads = [];
+  const shoulder = road.edge + 0.6;
+  const [A0, A1] = road.bridge;
   const at = (s, k, out, y) => {
-    const p = LAKE_ROAD.at(s, k * out);
+    const p = road.at(s, k * out);
     return [p.x, y, p.z];
   };
-  for (const [from, to] of [[40, A0], [A1, LAKE_ROAD.length - 40]]) {
+  for (const [from, to] of [[start, A0], [A1, road.length - start]]) {
     const n = Math.round((to - from) / 4);
     for (let i = 0; i < n; i++) {
       const [a, b] = [i, i + 1].map((j) => from + ((to - from) * j) / n);
       for (const k of [-1, 1]) {
         const row = (s) => {
-          const y = LAKE_ROAD.y(s);
-          return [at(s, k, LAKE_ROAD.edge - 0.12, y - 0.03), at(s, k, shoulder, y - 0.05), at(s, k, shoulder + 1.7 * y, GRASS_Y)];
+          const y = road.y(s);
+          return [at(s, k, road.edge - 0.12, y - 0.03), at(s, k, shoulder, y - 0.05), at(s, k, shoulder + 1.7 * y, GRASS_Y)];
         };
         const [p, q] = [row(a), row(b)];
         for (let j = 0; j < 2; j++) quads.push(k > 0 ? [p[j], p[j + 1], q[j + 1], q[j]] : [p[j], q[j], q[j + 1], p[j + 1]]);

@@ -102,7 +102,7 @@ export class Traffic {
   choose(car, lane) {
     const { rnd } = this;
     const ways = lane.next.length > 1 && car.bus ? lane.next.filter((w) => w.turn !== 'right') : lane.next;
-    const weight = (w) => (w.turn === 'straight' ? 2.2 : 1);
+    const weight = (w) => (w.from.slip && w.to.slip ? 0.1 : w.turn === 'straight' ? 2.2 : 1); // hardly anybody leaves the highway only to join it again
     let k = rnd() * ways.reduce((a, w) => a + weight(w), 0);
     return ways.find((w) => (k -= weight(w)) < 0) || ways[0];
   }
@@ -145,10 +145,15 @@ export class Traffic {
         if (gap < best.gap) best = { gap, v: o.state === 'hit' ? 0 : o.v };
       }
     };
-    look(car.path, -car.s, car.s);
+    // where two lanes become one, those on the other way count as if they were on this one
+    const both = (way, offset, from) => {
+      look(way, offset, from);
+      for (const w of way.alongside || []) look(w, offset + way.length - w.length, from < 0 ? -1 : from - way.length + w.length);
+    };
+    both(car.path, -car.s, car.s);
     let offset = car.path.length - car.s;
     if (car.path.kind === 'lane') {
-      look(car.way, offset, -1);
+      both(car.way, offset, -1);
       // somebody who left the same lane for another way may still have the tail in ours
       for (const w of car.path.next) {
         if (w === car.way) continue;
@@ -169,7 +174,7 @@ export class Traffic {
     if (player) things.push(player);
     for (const o of this.cars) if (o !== car && (o.state === 'hit' || o.shift || o.slide)) things.push(o);
     for (const o of things) {
-      if (Math.hypot(o.x - car.x, o.z - car.z) > reach + 12) continue;
+      if (Math.hypot(o.x - car.x, o.z - car.z) > reach + 12 || Math.abs((o.up || 0) - (car.up || 0)) > 3) continue; // one of them is on a bridge
       if (o.slide && o.path === car.path) continue; // the usual rule for the car in front sees to it
       const speed = o === player ? player.speed : o.slide ? o.v : 0;
       const [fx, fz] = [Math.sin(o.yaw), Math.cos(o.yaw)];
@@ -204,7 +209,8 @@ export class Traffic {
   /** May this car, first at the line, go into the junction now? */
   mayEnter(car, distance) {
     const { way } = car;
-    const node = NODES[way.node];
+    if (way.free) return true;
+    const node = this.nodes[way.node];
     if (node.lights) {
       const light = lightAt(node, way.leg, this.time);
       if (light !== 'green' && !(light === 'yellow' && distance < stopping(car))) return false;
@@ -248,7 +254,7 @@ export class Traffic {
 
   /** False when the light changed while there is still room to stop. */
   lightHolds(car, lane) {
-    const node = NODES[car.way.node];
+    const node = this.nodes[car.way.node];
     if (!node.lights) return true;
     const d = lane.stop - car.s - car.length / 2;
     return d < Math.max(0.3, stopping(car)) || lightAt(node, car.way.leg, this.time) === 'green';
@@ -258,12 +264,12 @@ export class Traffic {
   playerInWay(car, node) {
     const p = this.player;
     const [dx, dz] = [p.x - node.x, p.z - node.z];
-    if (Math.max(Math.abs(dx), Math.abs(dz)) > BOX + 1 + Math.abs(p.speed) * 1.6) return false;
+    if (Math.max(Math.abs(dx), Math.abs(dz)) > (node.reach || BOX) + 1 + Math.abs(p.speed) * 1.6) return false;
     const { way } = car;
     const [fx, fz] = [Math.sin(p.yaw), Math.cos(p.yaw)];
     for (let t = 0; t <= 2.4; t += 0.4) {
       const [x, z] = [p.x + fx * p.speed * t, p.z + fz * p.speed * t];
-      if (Math.max(Math.abs(x - node.x), Math.abs(z - node.z)) > BOX) continue;
+      if (Math.max(Math.abs(x - node.x), Math.abs(z - node.z)) > (node.reach || BOX)) continue;
       for (let s = 0; s <= way.length; s += 2) {
         const q = way.at(s);
         if (Math.hypot(q.x - x, q.z - z) < car.halfWidth + p.halfWidth + 1.4) return true;
@@ -355,10 +361,11 @@ export class Traffic {
       }
     }
     Object.assign(car, p);
+    car.up = p.y || 0;
     car.spin += car.v * dt;
     const signal = car.slide ? (car.slide.from < 0 ? 'left' : 'right') : lane && lane.length - car.s < 45 ? car.way.turn : car.path.kind === 'way' ? car.path.turn : '';
-    car.left = signal === 'left' ? 1 : 0;
-    car.right = signal === 'right' ? 1 : 0;
+    car.left = signal === 'left' || signal === 'merge' ? 1 : 0;
+    car.right = signal === 'right' || signal === 'exit' ? 1 : 0;
     this.bodies?.drive(car, dt);
   }
 
@@ -379,9 +386,12 @@ export class Traffic {
 
   /** On the highway: past a slower one on the other lane, if there is room. */
   overtake(car, lane, block, want, dt) {
-    const slow = block.gap < 22 + car.v * 1.6 && block.v < want - 2.5;
+    // somebody wants to join from a slip road: those who can make room for him
+    const left = lane.length - car.s;
+    const kind = lane.lets && left > 70 && left < 230 && (this.on.get(lane.lets) || []).some((o) => o.path.length - o.s < 110);
+    const slow = kind || (block.gap < 22 + car.v * 1.6 && block.v < want - 2.5);
     car.held = slow ? car.held + dt : 0;
-    if (car.held < 0.8 || car.slide || car.shift || car.s < 40 || car.s > lane.length - 260) return;
+    if (car.held < 0.8 || car.slide || car.shift || car.s < 20 || left < (lane.node < NODES.length ? 190 : 70)) return;
     const other = lane.beside;
     let s = (car.s / lane.length) * other.length;
     for (let i = 0; i < 2; i++) { // the place right beside the car: bends make the lanes unequal

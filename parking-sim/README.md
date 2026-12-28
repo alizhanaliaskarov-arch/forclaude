@@ -24,7 +24,8 @@ stage 29 (the same real cars in the traffic, on the car parks and as rivals)
 stage 30 (a new suspension: every wheel with its own spring, damper and tyre; height, springs and dampers can be set in the garage)
 stage 31 (two more cars: a Porsche 911 Turbo S and an Audi A5 Sportback)
 stage 32 (six more: Toyota GT86, Mercedes-AMG CLS, Audi RS e-tron GT, Rolls-Royce Ghost and Phantom, Toyota Innova)
-and stage 33 (a third town with skyscrapers, a lake with a bridge, a hill with a tunnel; see docs/CITY.md).
+and stage 33 (a third town with skyscrapers, a lake with a bridge, a hill with a tunnel; see docs/CITY.md)
+and stage 34 (an interchange with a flyover and slip roads, the works north of the highway).
 
 ## Run
 
@@ -174,6 +175,8 @@ src/game/upkeep.js            what petrol and washing cost, how fast a car gets 
 src/game/                     Session (rules), Progress (saved results, wallet, purchases), Marker (what glows), Obstacles (cones, barriers)
 src/city/plan.js              the city as plain numbers: streets, blocks, buildings, places to park, trees, lamps
 src/city/highway.js           the three highways: curves, places along and across them, heights, the lake and the hill
+src/city/Interchange.js        the flyover, the slip roads, the road to the works
+src/city/Industry.js           warehouses, power station, tanks, containers, factory, lorries, steam
 src/city/Skyscrapers.js, LakeAndHill.js   glass towers with lit windows; banks, bridge, slopes, tunnel
 src/city/HighwayScene.js, Coast.js, Palms.js   bridge, barriers, gantries; promenade, pier, sea; palm trees
 src/world/regions.js          the parts of the world that share the lamp map and the lawn map

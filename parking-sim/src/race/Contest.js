@@ -152,7 +152,9 @@ export class Contest {
       const before = this.along;
       this.along = m.along;
       if (this.missed && (this.missed += dt) > 6) this.missed = 0;
-      if (!(before < 0 && m.along >= 0 && m.along < 4) || pose.speed * Math.cos(m.turn) < 0) return null;
+      if (!(before < 0 && m.along >= 0 && m.along < 4)) return null;
+      // backwards only where that is the task - but in a race one may be pushed through, that counts
+      if (!this.layout.arch && pose.speed * Math.cos(m.turn) < 0) return null;
       if (Math.abs(m.side) >= g.w / 2) {
         if (this.missed || Math.abs(m.side) > 25) return null;
         this.missed = dt;

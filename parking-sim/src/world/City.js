@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BLOCKS } from './layout.js';
-import { DIR, TOWN2, TOWN3, inEast, inWest } from '../city/plan.js';
+import { DIR, TOWN2, TOWN3, TOWN4, inEast, inWest } from '../city/plan.js';
 import { HIGHWAY } from '../city/highway.js';
 import { share, shine } from './ambience.js';
 import { canopyTexture, finish, fractalNoise, makeCanvas, mulberry32, woodTexture } from './textures.js';
@@ -452,6 +452,12 @@ export class City {
       const n = Math.round((T.x1 - T.x0) / 20);
       lines.push(Array.from({ length: n }, (_, i) => [T.x0 + i * 20, T.z1 + d + wave(i * 20), 0, -1]));
       lines.push(Array.from({ length: n }, (_, i) => [T.x0 + i * 20, T.z0 - d * 0.3 + wave(i * 23), 0, 1]));
+    }
+    // behind the works
+    for (const d of [0, 85]) {
+      const wave = (v) => 10 * Math.sin(v / 27 + d);
+      lines.push(Array.from({ length: 27 }, (_, i) => [TOWN4.x0 - 65 + i * 20, TOWN4.z0 - 60 - d + wave(i * 20), 0, 1]));
+      for (const [x, n] of [[TOWN4.x0 - 62 - d, 1], [TOWN4.x1 + 62 + d, -1]]) lines.push(Array.from({ length: 17 }, (_, i) => [x + wave(i * 22), TOWN4.z0 - 60 + i * 20, n, 0]));
     }
     lines.push(Array.from({ length: 13 }, (_, i) => [T.x1 + 9 * Math.sin(i), 470 + i * 20, -1, 0]));
     lines.forEach((line, k) => {

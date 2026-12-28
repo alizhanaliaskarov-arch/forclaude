@@ -1,7 +1,7 @@
 // Things that stand in the streets of the city: traffic lights, lamps, signs, benches, a playground,
 // the pond.
 import * as THREE from 'three';
-import { BLOCK, BOX, DIR, HALF, ISLANDS, LAMPS, LAWN_Y, NODES, PLAY, PLAZA, POND, SPOTS, STOP_LINE, halfOf } from './plan.js';
+import { BLOCK, BOX, DIR, HALF, ISLANDS, LAMPS, LAWN_Y, NODES, PLAY, PLAZA, POND, SPOTS, STOP_LINE, arrives, halfOf } from './plan.js';
 import { lightAt } from './network.js';
 import { glowTexture } from '../world/ambience.js';
 
@@ -98,6 +98,7 @@ export class Signals {
     const { matte, metal } = batches;
     for (const n of NODES) {
       for (const leg of Object.keys(n.legs)) {
+        if (!arrives(n, leg)) continue;
         const d = DIR[leg]; // from the junction to the arriving driver
         const r = [d[1], -d[0]]; // to the driver's right
         const at = (s, q) => [n.x + d[0] * s + r[0] * q, n.z + d[1] * s + r[1] * q];
@@ -127,7 +128,7 @@ export class Signals {
             spots.push({ node: n, leg, lamp: i, x: cx + d[0] * 0.116, y: ly, z: cz + d[1] * 0.116, face });
           }
         }
-        props.sign('crosswalk', ...at(STOP_LINE - 0.9, half + 0.75), face);
+        if (n.town >= 0) props.sign('crosswalk', ...at(STOP_LINE - 0.9, half + 0.75), face);
       }
     }
     const disc = new THREE.CircleGeometry(0.125, 16);

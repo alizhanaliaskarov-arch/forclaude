@@ -327,9 +327,9 @@ export class VehiclePhysics {
 
   /** Heading (0 = south, growing towards east) and place on the plan. */
   pose() {
-    const { x, z } = this.body.translation();
+    const { x, y, z } = this.body.translation();
     const f = rotate(this.body.rotation(), { x: 0, y: 0, z: 1 });
-    return { x, z, yaw: Math.atan2(f.x, f.z), speed: this.speed };
+    return { x, z, yaw: Math.atan2(f.x, f.z), speed: this.speed, up: y };
   }
 
   afterStep() {

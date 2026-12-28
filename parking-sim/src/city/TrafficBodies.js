@@ -71,6 +71,7 @@ export class TrafficBodies {
     const ahead = (o, v) => ({ ...o, x: o.x + Math.sin(o.yaw) * v * soon, z: o.z + Math.cos(o.yaw) * v * soon });
     for (const car of traffic.cars) {
       if (Math.abs(car.x - player.x) + Math.abs(car.z - player.z) > (car.length + player.length) / 2 + 4) continue;
+      if (Math.abs((car.up || 0) - (player.up || 0)) > 3) continue; // one is on the bridge, the other below it
       const v = car.state === 'hit' ? 0 : car.v;
       if (Math.abs(v) + Math.abs(player.speed) < 0.15) continue;
       if (!overlap(ahead(player, player.speed), ahead({ x: car.x, z: car.z, yaw: car.yaw, length: car.length, halfWidth: car.halfWidth }, v), 0.02)) continue;

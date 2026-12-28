@@ -51,7 +51,7 @@ function run(name, { count, seconds, seed, player, near = [0, 3000], start = { x
       hop = Math.max(hop, Math.hypot(c.x - x, c.z - z) - c.v * STEP);
       distance += c.v * STEP;
       if (path !== c.path && path !== c.path.beside && path.kind === 'lane') {
-        const n = NODES[path.node];
+        const n = net.nodes[path.node];
         if (n.lights && lightAt(n, path.leg, t.time) === 'red' && c.v > 4 && t.time > 4) red++; // those put down right at the line do not count
       }
       if (c.v > 0.2) jerk = Math.max(jerk, (v - c.v) / STEP); // the last centimetres do not count
@@ -61,7 +61,7 @@ function run(name, { count, seconds, seed, player, near = [0, 3000], start = { x
       for (let a = 0; a < t.cars.length; a++) {
         for (let b = a + 1; b < t.cars.length; b++) {
           const [p1, p2] = [t.cars[a], t.cars[b]];
-          if (Math.abs(p1.x - p2.x) + Math.abs(p1.z - p2.z) < 14 && overlap(p1, p2, -0.1)) {
+          if (Math.abs(p1.x - p2.x) + Math.abs(p1.z - p2.z) < 14 && Math.abs(p1.up - p2.up) < 3 && overlap(p1, p2, -0.1)) {
             if (!touch) where = `${p1.path.kind} ${p1.path.turn || ''} / ${p2.path.kind} ${p2.path.turn || ''} at ${p1.x.toFixed(0)}, ${p1.z.toFixed(0)} t ${t.time.toFixed(0)}`;
             touch++;
           }
@@ -89,6 +89,7 @@ const PARTS = {
   skyline: () => run('in the business district', { count: 60, seconds: 300, seed: 8, near: [40, 260], start: { x: 835, z: 380 } }),
   lake: () => run('over the bridge', { count: 50, seconds: 260, seed: 3, near: [40, 260], start: { x: 470, z: 340 } }),
   hill: () => run('through the tunnel', { count: 50, seconds: 260, seed: 6, near: [40, 260], start: { x: 1215, z: 265 } }),
+  works: () => run('at the interchange and the works', { count: 70, seconds: 400, seed: 11, near: [40, 300], start: { x: 900, z: -150 } }),
   queue,
 };
 

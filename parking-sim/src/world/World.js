@@ -18,6 +18,8 @@ import { Panels, buildHighwayGround, furnishHighway } from '../city/HighwayScene
 import { buildSea, furnishCoast } from '../city/Coast.js';
 import { buildSpeedBumps, signSpeedBumps } from '../city/SpeedBumps.js';
 import { CarWash } from '../city/CarWash.js';
+import { buildInterchangeGround, furnishInterchange } from '../city/Interchange.js';
+import { Yards, buildSteam } from '../city/Industry.js';
 import { ROADS, HILL_ROAD, LAKE_ROAD } from '../city/highway.js';
 import { buildLake, furnishHill, furnishLake, hillSoil, lakeBanks } from '../city/LakeAndHill.js';
 import { lightTheLamps, shared } from './ambience.js';
@@ -46,6 +48,10 @@ export class World {
     lawns.push(...buildTownGround(paving, 1));
     paving.zone = 'third';
     lawns.push(...buildTownGround(paving, 2));
+    paving.zone = 'works';
+    lawns.push(...buildTownGround(paving, 3));
+    paving.zone = 'interchange';
+    lawns.push(...buildInterchangeGround(paving));
     ROADS.forEach((road, i) => {
       paving.zone = `highway${i}`;
       lawns.push(...buildHighwayGround(paving, road));
@@ -54,13 +60,17 @@ export class World {
     this.distant = []; // {box, reach, object}: not drawn from further away than `reach`
     const town = new TownBuildings(quality, anisotropy, city.facade, (walls, house, colour, batches) => city.blockInto(batches, walls, house, colour), matte);
     this.town = town;
-    for (const id of Object.keys(BLOCK)) {
+    const yards = new Yards();
+    for (const [id, block] of Object.entries(BLOCK)) {
       const batches = newBatches();
       town.block(id, batches);
-      props.into(batches, () => furnish(id, props));
+      props.into(batches, () => {
+        furnish(id, props);
+        if (block.works) yards.furnish(id, props);
+      });
       const [coloured, bright] = [batches.matte.mesh(matte, `props-${id}`), batches.metal.mesh(metal, `metal-${id}`)];
       this.group.add(coloured, bright);
-      this.fade(coloured, 800);
+      this.fade(coloured, block.works ? 1500 : 800); // cooling towers and chimneys are seen from afar
       this.fade(bright, 350);
     }
     for (const { mesh } of town.meshes) this.fade(mesh, mesh.name.startsWith('glass') ? 2600 : 1500);
@@ -75,6 +85,7 @@ export class World {
         furnishHighway(props, panels, HILL_ROAD);
         this.tunnelLamps = furnishHill(props, panels);
       }],
+      ['interchange', () => furnishInterchange(props, panels)],
       ['coast', () => {
         for (const l of LAMPS) if (l.shore) props.lamp(l.x, l.z, 0.13, [l.dir]);
         furnishCoast(props, panels);
@@ -124,7 +135,8 @@ export class World {
     this.paving = paving;
     this.glare = new Glare(props.glows);
     this.beacons = new Glare(town.beacons, [1, 0.1, 0.06]);
-    this.group.add(this.glare.points, this.beacons.points);
+    this.steam = buildSteam(town.steam);
+    this.group.add(this.steam, this.glare.points, this.beacons.points);
     lightTheLamps();
 
     this.solids = [paving, this.lot, props, shop, city, town, greenery, this.wash].flatMap((p) => p.solids);

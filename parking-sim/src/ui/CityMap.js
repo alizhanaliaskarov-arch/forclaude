@@ -1,6 +1,6 @@
 // The map of the city: a small one that turns with the car, and a big one to choose a place on.
-import { BLOCK, BUILDINGS, COAST, EDGES, HALF, ISLANDS, HIGH_PATHS, LAWNS, NODES, PARK_PATHS, PLAZA, POND, SEA_PATHS, STATIONS, STREETS, TOWN, TOWN2, TOWN3, TOWNS, WASHING, blockOutline, notchRect, townOf } from '../city/plan.js';
-import { HIGHWAY, HILL_ROAD, LAKE, LAKE_ROAD, ROADS } from '../city/highway.js';
+import { BLOCK, BUILDINGS, COAST, EDGES, HALF, ISLANDS, HIGH_PATHS, LAWNS, NODES, PARK_PATHS, PLAZA, POND, SEA_PATHS, STATIONS, STREETS, TOWN, TOWN2, TOWN3, TOWN4, TOWNS, WASHING, YARDS, blockOutline, notchRect, townOf } from '../city/plan.js';
+import { FLYOVER, HIGHWAY, HILL_ROAD, LAKE, LAKE_ROAD, ROADS, SLIPS } from '../city/highway.js';
 import { hillOutline } from '../city/LakeAndHill.js';
 import { BLOCKS, LOT, ROAD, SHOP, STREET } from '../world/layout.js';
 
@@ -11,20 +11,22 @@ const PIECES = [
   { x0: TOWN.x0 - EDGE, z0: TOWN.z0 - EDGE, x1: TOWN.x1 + EDGE, z1: TOWN.z1 + EDGE, fine: 1 },
   { x0: TOWN2.x0 - EDGE, z0: TOWN2.z0 - EDGE, x1: FAR, z1: TOWN2.z1 + EDGE, fine: 1 },
   { x0: TOWN3.x0 - EDGE, z0: TOWN3.z0 - EDGE, x1: TOWN3.x1 + EDGE, z1: TOWN3.z1 + EDGE, fine: 1 },
-  { x0: TOWN.x1 + EDGE, z0: -100, x1: TOWN2.x0 - EDGE, z1: TOWN3.z0 - EDGE, fine: 0.7 },
+  { x0: TOWN4.x0 - EDGE, z0: TOWN4.z0 - EDGE, x1: TOWN4.x1 + EDGE, z1: TOWN4.z1 + EDGE, fine: 1 },
+  { x0: TOWN.x1 + EDGE, z0: TOWN4.z1 + EDGE, x1: TOWN2.x0 - EDGE, z1: TOWN3.z0 - EDGE, fine: 0.7 },
   { x0: TOWN.x1 + EDGE, z0: TOWN3.z0 - EDGE, x1: TOWN3.x0 - EDGE, z1: TOWN3.z1 + EDGE, fine: 0.7 },
   { x0: TOWN3.x1 + EDGE, z0: TOWN3.z0 - EDGE, x1: TOWN2.x0 - EDGE, z1: TOWN3.z1 + EDGE, fine: 0.7 },
 ];
-const ALL = { x0: PIECES[0].x0, z0: PIECES[0].z0, x1: FAR, z1: PIECES[2].z1 };
+const ALL = { x0: PIECES[0].x0, z0: PIECES[3].z0, x1: FAR, z1: PIECES[2].z1 };
 /** What the big map can show. */
 export const VIEWS = [...TOWNS.map((t) => t.name), 'Вся карта'];
 const C = { land: '#2b3a2c', block: '#50555a', lawn: '#3f5a3c', street: '#9ea2a5', house: '#c9c3b4', water: '#4f8fae', path: '#8a8f86', sand: '#b7a47b', hill: '#3a4c36', yard: '#83878b', route: '#ffc928', me: '#ffffff' };
 const FONT = '"Sofia Sans Condensed", "Arial Narrow", Arial, sans-serif';
-const { W2: FUEL, A2: FUEL2, M3: FUEL3 } = STATIONS;
+const { W2: FUEL, A2: FUEL2, M3: FUEL3, R2: FUEL4 } = STATIONS;
 const PLACES = [
   [['Супермаркет', SHOP.x, SHOP.front - SHOP.depth / 2], ['Заправка', FUEL.x - 30, FUEL.z - 12], ['Автосервис', FUEL.x - 62, FUEL.z + 26], ['Автомойка', WASHING.x, WASHING.z + 13], ['Офисы', 235, 60], ['Парк', 60, 335], ['Торговый центр', 225, 385]],
   [['Заправка', FUEL2.x - 22, FUEL2.z - 12], ['Автосервис', FUEL2.x - 40, FUEL2.z + 26], ['Гостиница «Маяк»', 1725, -92], ['Гостиница «Прибой»', 1725, 192], ['Парк', 1725, 60], ['Маяк', 1862, 28], ['Море', 1862, 200]],
   [['Башня «Игла»', 835, 445], ['Заправка', FUEL3.x - 22, FUEL3.z - 12], ['Автосервис', FUEL3.x - 40, FUEL3.z + 26], ['Парк', 733, 420], ['Магазины', 835, 540], ['Башни «Север»', 700, 315]],
+  [['Электростанция', 835, -462], ['Нефтебаза', 700, -462], ['Контейнеры', 962, -474], ['Склады', 690, -312], ['Завод «Маяк»', 835, -326], ['Бетонный завод', 938, -300], ['Заправка', FUEL4.x - 14, FUEL4.z - 12], ['Автосервис', FUEL4.x - 40, FUEL4.z + 26]],
   [],
 ];
 
@@ -44,6 +46,7 @@ function paint({ x0: left, z0: top, x1: right, z1: low, fine }, k0) {
   box(C.water, COAST.water, top, right, low);
   box(C.block, TOWN2.x1, TOWN2.z0 - 8, COAST.walk, TOWN2.z1 + 8);
   box(C.path, COAST.walk, 6.8, 1866, 13.2);
+  for (const r of SLIPS) line(g, Array.from({ length: 41 }, (_, i) => r.at((r.length * i) / 40)).map((p) => [p.x, p.z]), 2 * r.edge, C.street);
   g.strokeStyle = C.street;
   g.lineWidth = 2 * HALF;
   g.lineCap = 'round';
@@ -72,12 +75,14 @@ function paint({ x0: left, z0: top, x1: right, z1: low, fine }, k0) {
       g.globalAlpha = 1;
     }
   }
+  for (const [w, color] of [[2 * FLYOVER.edge + 4, C.block], [2 * FLYOVER.edge, C.street]]) line(g, FLYOVER.bridge.map((s) => FLYOVER.at(s)).map((p) => [p.x, p.z]), w, color); // over the highway
   for (const [id, b] of Object.entries(BLOCK)) {
     g.beginPath();
     for (const p of blockOutline(b)) g.lineTo(...p);
     g.closePath();
     g.fillStyle = C.block;
     g.fill();
+    if (YARDS[id]) box(C.yard, ...YARDS[id]);
     for (const n of b.notches) if (!n.count) box(C.yard, ...notchRect(b, n));
     for (const r of LAWNS[id] || []) box(C.lawn, ...r);
   }
@@ -94,13 +99,22 @@ function paint({ x0: left, z0: top, x1: right, z1: low, fine }, k0) {
   box(C.yard, -LOT.width / 2, -LOT.depth / 2, LOT.width / 2, LOT.depth / 2);
   box(C.street, -ROAD.half, LOT.depth / 2, ROAD.half, STREET.z);
   box(C.house, SHOP.x - SHOP.width / 2, SHOP.front - SHOP.depth, SHOP.x + SHOP.width / 2, SHOP.front);
-  for (const b of BUILDINGS) box(C.house, ...b.rect);
+  for (const b of BUILDINGS) {
+    if (!b.round) {
+      box(C.house, ...b.rect);
+      continue;
+    }
+    g.fillStyle = C.house;
+    g.beginPath();
+    g.arc(b.x, b.z, b.w / 2, 0, Math.PI * 2);
+    g.fill();
+  }
   for (const b of BLOCKS) {
     const [w, d] = b.side === 'e' || b.side === 'w' ? [b.d, b.w] : [b.w, b.d];
     box(C.house, b.x - w / 2, b.z - d / 2, b.x + w / 2, b.z + d / 2);
   }
   box(C.house, WASHING.x - WASHING.l / 2, WASHING.z - WASHING.w / 2, WASHING.x + WASHING.l / 2, WASHING.z + WASHING.w / 2);
-  for (const k2 of [FUEL.shop, FUEL.wash, FUEL2.shop, FUEL2.wash, FUEL3.shop, FUEL3.wash]) box(C.house, k2.x - k2.w / 2, k2.z - k2.d / 2, k2.x + k2.w / 2, k2.z + k2.d / 2);
+  for (const k2 of [FUEL.shop, FUEL.wash, FUEL2.shop, FUEL2.wash, FUEL3.shop, FUEL3.wash, FUEL4.shop, FUEL4.wash]) box(C.house, k2.x - k2.w / 2, k2.z - k2.d / 2, k2.x + k2.w / 2, k2.z + k2.d / 2);
   return c;
 }
 
@@ -162,7 +176,7 @@ export class CityMap {
 
   /** The big map opens with the city the car is in. */
   center(me) {
-    this.shown = townOf(me.x);
+    this.shown = townOf(me.x, me.z);
   }
 
   fit(canvas) {
@@ -265,16 +279,17 @@ export class CityMap {
       for (const [text, x, z] of [
         [['Шоссе, Белая Бухта', 278, 143], ['Мост, Сити', 292, 282]],
         [['Шоссе, Громов', 1408, 30], ['Тоннель, Сити', 1408, 170]],
-        [['Мост, Громов', 652, 362], ['Тоннель, Бухта', 1018, 362]],
+        [['Мост, Громов', 652, 362], ['Тоннель, Бухта', 1018, 362], ['Шоссе, Промзона', 900, 222]],
+        [['Шоссе, Сити', 900, -218]],
       ][this.shown]) label(text, ...at(x, z), size - 1, 600);
     }
     for (const s of STREETS) {
       if (area === ALL || s.town !== this.shown) continue;
       const name = s.name.replace(' улица', '');
-      if (s.z !== undefined) label(name, ...at(s.town === 2 ? 965 : s.town ? 1595 : s.z === -180 || s.z === 161 ? 75 : s.z === -10 ? 225 : -75, s.z), size, 600);
+      if (s.z !== undefined) label(name, ...at(s.town > 1 ? 965 : s.town ? 1595 : s.z === -180 || s.z === 161 ? 75 : s.z === -10 ? 225 : -75, s.z), size, 600);
       else {
         g.save();
-        g.translate(...at(s.x, s.town === 2 ? 575 : s.town ? (s.x === 1400 ? 215 : -60) : s.x === 0 ? 365 : -95));
+        g.translate(...at(s.x, s.town === 3 ? -447 : s.town === 2 ? 575 : s.town ? (s.x === 1400 ? 215 : -60) : s.x === 0 ? 365 : -95));
         g.rotate(-Math.PI / 2);
         label(name, 0, 0, size, 600);
         g.restore();

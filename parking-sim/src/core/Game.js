@@ -71,7 +71,7 @@ export class Game {
       reset: driving(() => (this.mode === 'task' ? this.restart() : this.mode === 'race' ? this.rescue() : this.resetCar(true))),
       respawn: driving(() => {
         if (this.mode !== 'free') return;
-        this.car.sim.spawn = townOf(this.car.position.x) ? SEASIDE_START : CITY_START;
+        this.car.sim.spawn = townOf(this.car.position.x, this.car.position.z) === 1 ? SEASIDE_START : CITY_START;
         this.resetCar(false);
         this.city.carried(this.car.sim.pose());
       }),

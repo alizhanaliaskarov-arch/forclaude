@@ -2,7 +2,7 @@
 // buildings, trees and lamps. Plain numbers without rendering, shared by the scenery, the traffic,
 // the map and the tests. Metres; x = east, z = south. All streets have one lane each way.
 import { mulberry32 } from '../world/random.js';
-import { HIGHWAY, HILL_ROAD, LAKE_ROAD, ROADS, nearHighway, onHill, onLake, roadAt } from './highway.js';
+import { CROSS, HIGHWAY, HILL_ROAD, LAKE_ROAD, LINKS, SLIPS, linkAt, nearHighway, onHill, onLake, roadAt } from './highway.js';
 
 export const HALF = 5; // from the middle of a street to the kerb
 export const LANE = 2.5; // from the middle of a street to the middle of a lane
@@ -39,11 +39,14 @@ export const TOWN = { x0: -300, x1: 300, z0: -180, z1: 430 };
 export const TOWN2 = { x0: 1400, x1: 1790, z0: -130, z1: 290 };
 /** The business district between the two, with its skyscrapers. */
 export const TOWN3 = { x0: 640, x1: 1030, z0: 250, z1: 640 };
-/** gates = where the highways meet the ring road; `where` = how one says that something is there */
+/** The works north of the highway. */
+export const TOWN4 = { x0: 640, x1: 1030, z0: -515, z1: -245 };
+/** gates = where other roads meet the ring road (z or x says where on that side; half = their width); `where` = how one says that something is there */
 export const TOWNS = [
   { name: 'Громов', where: 'в городе Громов', ...TOWN, gates: [{ side: 'e', z: HIGHWAY.from[1] }, { side: 'e', z: LAKE_ROAD.from[1] }] },
   { name: 'Белая Бухта', where: 'в городе Белая Бухта', ...TOWN2, gates: [{ side: 'w', z: HIGHWAY.to[1] }, { side: 'w', z: HILL_ROAD.to[1] }] },
-  { name: 'Сити', where: 'в районе Сити', ...TOWN3, gates: [{ side: 'w', z: LAKE_ROAD.to[1] }, { side: 'e', z: HILL_ROAD.from[1] }] },
+  { name: 'Сити', where: 'в районе Сити', ...TOWN3, gates: [{ side: 'w', z: LAKE_ROAD.to[1] }, { side: 'e', z: HILL_ROAD.from[1] }, { side: 'n', x: CROSS.x, half: HALF }] },
+  { name: 'Промзона', where: 'в промзоне', ...TOWN4, gates: [{ side: 's', x: CROSS.x, half: HALF }] },
 ];
 const count1 = STREETS.length;
 STREETS.push(
@@ -67,13 +70,23 @@ STREETS.push(
   { name: 'Высотная улица', x: 900 },
   { name: 'Горная улица', x: 1030 },
 );
-STREETS.forEach((s, i) => (s.town = i < count1 ? 0 : i < count2 ? 1 : 2));
+const count3 = STREETS.length;
+STREETS.push(
+  { name: 'Складская улица', z: -515 },
+  { name: 'Литейная улица', z: -380 },
+  { name: 'Подъездная улица', z: -245 },
+  { name: 'Топливная улица', x: 640 },
+  { name: 'Турбинная улица', x: 770 },
+  { name: 'Заводская улица', x: 900 },
+  { name: 'Контейнерная улица', x: 1030 },
+);
+STREETS.forEach((s, i) => (s.town = i < count1 ? 0 : i < count2 ? 1 : i < count3 ? 2 : 3));
 /** The coast east of the second city. */
 export const COAST = { walk: 1809.5, sand: 1812, water: 1834, end: 1826 };
-/** Which city is it, or which one is nearer: 0, 1 or 2 (they lie one beside the other). */
-export const townOf = (x) => (x < 470 ? 0 : x < 1215 ? 2 : 1);
+/** Which city is it, or which one is nearer: number in TOWNS. */
+export const townOf = (x, z = 0) => (x < 470 ? 0 : x < 1215 ? (z < -90 ? 3 : 2) : 1);
 
-const LIGHTS = new Set(['-150,161', '150,161', '-150,300', '150,300', '0,300', '300,161', '1400,10', '1530,10', '1660,10', '1530,150', '1660,150', '300,300', '640,380', '770,380', '900,380', '1030,380', '770,510', '900,510', '1400,150']);
+const LIGHTS = new Set(['-150,161', '150,161', '-150,300', '150,300', '0,300', '300,161', '1400,10', '1530,10', '1660,10', '1530,150', '1660,150', '300,300', '640,380', '770,380', '900,380', '1030,380', '770,510', '900,510', '1400,150', '900,250', `${CROSS.x},${CROSS.south}`, `${CROSS.x},${CROSS.north}`, '900,-245', '900,-380']);
 export const NODES = [];
 export const EDGES = [];
 {
@@ -108,8 +121,19 @@ export const EDGES = [];
   for (const x of [640, 770, 900, 1030]) col(x, [250, 380, 510, 640]);
   highway(LAKE_ROAD);
   highway(HILL_ROAD);
+  // the works, and the road over the highway that leads there
+  for (const z of [-515, -380, -245]) row(z, [640, 770, 900, 1030]);
+  for (const x of [640, 770, 900, 1030]) col(x, [-515, -380, -245]);
+  for (const road of LINKS) link(node(...road.to), node(...road.from), { road, link: true });
+  // slip roads: one end is a junction, the other one lies somewhere on the highway
+  for (const road of SLIPS) {
+    const n = node(CROSS.x, road.k > 0 ? CROSS.south : CROSS.north);
+    const id = EDGES.length;
+    EDGES.push({ id, a: road.side < 0 ? null : n.id, b: road.side < 0 ? n.id : null, highway: true, slip: true, road, length: road.length });
+    n.legs[road.side < 0 ? 'w' : 'e'] = id;
+  }
   for (const n of NODES) {
-    n.town = townOf(n.x);
+    n.town = n.x === CROSS.x && (n.z === CROSS.south || n.z === CROSS.north) ? -1 : townOf(n.x, n.z); // -1: at the interchange
     n.count = Object.keys(n.legs).length;
     // at a T without lights the street that ends there gives way
     if (n.count === 3 && !n.lights) n.minor = ['n', 'e', 's', 'w'].find((k) => n.legs[k] !== undefined && n.legs[{ n: 's', s: 'n', e: 'w', w: 'e' }[k]] === undefined);
@@ -118,11 +142,13 @@ export const EDGES = [];
 export const DIR = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
 
 /** Half the width of the road that leaves a junction that way. */
-export const halfOf = (node, leg) => (EDGES[node.legs?.[leg]]?.highway ? HIGHWAY.half : HALF);
+export const halfOf = (node, leg) => (EDGES[node.legs?.[leg]]?.highway ? EDGES[node.legs[leg]].road.half : HALF);
+/** Does anybody arrive from there? Slip roads are one-way. */
+export const arrives = (node, leg) => !EDGES[node.legs[leg]].slip || EDGES[node.legs[leg]].road.off;
 /** Entry of STREETS an edge belongs to. */
 export const streetOf = (e) => {
   const a = NODES[e.a];
-  return e.highway ? e.road : STREETS.find((s) => s.town === a.town && (e.alongX ? s.z === a.z : s.x === a.x));
+  return e.road || STREETS.find((s) => s.town === a.town && (e.alongX ? s.z === a.z : s.x === a.x));
 };
 /** Point on an edge, `t` metres from its start. */
 export const onEdge = (e, t) => (e.highway ? e.road.at(t) : { x: NODES[e.a].x + (e.alongX ? t : 0), z: NODES[e.a].z + (e.alongX ? 0 : t) });
@@ -131,9 +157,13 @@ export const onEdge = (e, t) => (e.highway ? e.road.at(t) : { x: NODES[e.a].x + 
 export function streetAt(x, z) {
   const out = roadAt(x, z);
   if (out && x > out.road.from[0] + BOX && x < out.road.to[0] - BOX) return out.road.name;
+  if (z < 243 && z > -238) {
+    const side = linkAt(x, z);
+    if (side) return side.name;
+  }
   if (!TOWNS.some((t) => x > t.x0 - 7 && x < t.x1 + 7 && z > t.z0 - 7 && z < t.z1 + 7)) return null;
   for (const e of EDGES) {
-    if (e.highway) continue;
+    if (e.road) continue;
     const [a, b] = [NODES[e.a], NODES[e.b]];
     const across = e.alongX ? Math.abs(z - a.z) : Math.abs(x - a.x);
     const along = e.alongX ? [x, a.x, b.x] : [z, a.z, b.z];
@@ -183,8 +213,15 @@ export const BLOCK = {
   K3: { x0: 645, z0: 515, x1: 765, z1: 635, kind: 'flats', high: true, notches: [bay('n', 705, 5), bay('e', 575, 5), bay('s', 705, 5)] },
   L3: { x0: 775, z0: 515, x1: 895, z1: 635, kind: 'centre', high: true, notches: [bay('n', 835, 6), bay('w', 575, 5), bay('e', 575, 5), bay('s', 835, 5)] },
   M3: { x0: 905, z0: 515, x1: 1025, z1: 635, kind: 'fuel', high: true, notches: [yard('e', 547, 603, 30, 'fuel'), bay('n', 965, 5), bay('w', 575, 4)] },
+  // the works: P, Q, R from west to east
+  P1: { x0: 645, z0: -510, x1: 765, z1: -385, kind: 'works', works: true, notches: [bay('e', -447, 5), bay('s', 705, 4)] },
+  Q1: { x0: 775, z0: -510, x1: 895, z1: -385, kind: 'works', works: true, notches: [bay('w', -447, 5), bay('e', -447, 5)] },
+  R1: { x0: 905, z0: -510, x1: 1025, z1: -385, kind: 'works', works: true, notches: [bay('w', -447, 4), bay('s', 985, 5)] },
+  P2: { x0: 645, z0: -375, x1: 765, z1: -250, kind: 'works', works: true, notches: [yard('e', -362, -272, 23.4, 'stalls'), bay('n', 705, 5), bay('s', 690, 4)] },
+  Q2: { x0: 775, z0: -375, x1: 895, z1: -250, kind: 'works', works: true, notches: [yard('s', 790, 880, 23.4, 'stalls'), bay('w', -330, 5), bay('n', 835, 5)] },
+  R2: { x0: 905, z0: -375, x1: 1025, z1: -250, kind: 'fuel', works: true, notches: [yard('e', -340, -284, 30, 'fuel'), bay('n', 965, 5), bay('s', 960, 4)] },
 };
-Object.entries(BLOCK).forEach(([id, b]) => Object.assign(b, { id, town: b.sea ? 1 : b.high ? 2 : 0 }));
+Object.entries(BLOCK).forEach(([id, b]) => Object.assign(b, { id, town: b.sea ? 1 : b.high ? 2 : b.works ? 3 : 0 }));
 export const blocksOf = (town) => Object.values(BLOCK).filter((b) => b.town === town);
 
 const arc = (cx, cz, r, from, to, n = 8) => Array.from({ length: n + 1 }, (_, i) => {
@@ -241,21 +278,34 @@ export function outerKerb(t) {
   const beside = (gate) => gateCorners(t, gate).map((pts) => pts.slice(1));
   const west = t.gates.filter((g) => g.side === 'w').sort((a, b) => a.z - b.z);
   const east = t.gates.filter((g) => g.side === 'e').sort((a, b) => b.z - a.z);
+  const north = t.gates.filter((g) => g.side === 'n').sort((a, b) => b.x - a.x);
+  const south = t.gates.filter((g) => g.side === 's').sort((a, b) => a.x - b.x);
   const lines = [[]];
   const go = (...pts) => lines.at(-1).push(...pts);
   go(...arc(x0 + r, z0 + r, r, 270, 180, 12));
   for (const g of west) {
-    const [north, south] = beside(g);
-    go(...north.reverse());
-    lines.push([...south]);
+    const [first, second] = beside(g);
+    go(...first.reverse());
+    lines.push([...second]);
   }
-  go(...arc(x0 + r, z1 - r, r, 180, 90, 12), ...arc(x1 - r, z1 - r, r, 90, 0, 12));
+  go(...arc(x0 + r, z1 - r, r, 180, 90, 12));
+  for (const g of south) {
+    const [first, second] = beside(g);
+    go(...first.reverse());
+    lines.push([...second]);
+  }
+  go(...arc(x1 - r, z1 - r, r, 90, 0, 12));
   for (const g of east) {
-    const [north, south] = beside(g);
-    go(...south.reverse());
-    lines.push([...north]);
+    const [first, second] = beside(g);
+    go(...second.reverse());
+    lines.push([...first]);
   }
   go(...arc(x1 - r, z0 + r, r, 360, 270, 12));
+  for (const g of north) {
+    const [first, second] = beside(g);
+    go(...second.reverse());
+    lines.push([...first]);
+  }
   // the first and the last piece belong together
   const [first, ...rest] = lines;
   rest.at(-1).push(...first);
@@ -263,8 +313,12 @@ export function outerKerb(t) {
 }
 
 /** The two rounded corners where a highway leaves the ring road: [[centre], ...arc from the highway to the ring]. */
-export function gateCorners({ x0, x1 }, gate) {
-  const k = gate.side === 'e' ? 1 : -1;
+export function gateCorners({ x0, x1, z0, z1 }, gate) {
+  const k = gate.side === 'e' || gate.side === 's' ? 1 : -1;
+  if (gate.x !== undefined) {
+    const ring = k > 0 ? z1 + HALF : z0 - HALF;
+    return [-1, 1].map((s) => roundCorner(gate.x + s * BOX, ring + k * CORNER, -s * (BOX - gate.half), -k * CORNER, true));
+  }
   const ring = k > 0 ? x1 + HALF : x0 - HALF;
   return [-1, 1].map((s) => {
     const [cx, cz] = [ring + k * CORNER, gate.z + s * BOX];
@@ -275,6 +329,22 @@ export function gateCorners({ x0, x1 }, gate) {
     })];
   });
 }
+
+/**
+ * A corner between two roads, [[centre], ...arc]: a quarter of an ellipse around (cx, cz) that reaches `a`
+ * to the side and `b` up or down. @param upright begin at the side, that is, at the road that runs from north to south
+ */
+export function roundCorner(cx, cz, a, b, upright = false) {
+  return [[cx, cz], ...Array.from({ length: 9 }, (_, i) => {
+    const t = ((upright ? 8 - i : i) / 8) * (Math.PI / 2);
+    return [cx + a * Math.sin(t), cz + b * Math.cos(t)];
+  })];
+}
+/** The piece of asphalt between the ring road and the road that comes in at a gate: [x0, z0, x1, z1]. */
+export const gateBox = (t, g) => ({
+  e: [t.x1 + HALF, g.z - BOX, t.x1 + BOX, g.z + BOX], w: [t.x0 - BOX, g.z - BOX, t.x0 - HALF, g.z + BOX],
+  n: [g.x - BOX, t.z0 - BOX, g.x + BOX, t.z0 - HALF], s: [g.x - BOX, t.z1 + HALF, g.x + BOX, t.z1 + BOX],
+})[g.side];
 
 /** Rectangle of a notch: [x0, z0, x1, z1]. */
 export function notchRect(b, n) {
@@ -349,10 +419,16 @@ export const FUEL3 = { ...moved3(FUEL), pumps: FUEL.pumps.map(moved3), shop: mov
 FUEL3.pumps.forEach((p) => {
   for (const s of [-1, 1]) SPOTS.push({ x: p.x + s * 2.15, z: p.z, yaw: s > 0 ? SOUTH : NORTH, w: 2.6, l: 6, block: 'M3', side: 'e', kind: 'pump', pump: p });
 });
-export const STATIONS = { W2: FUEL, A2: FUEL2, M3: FUEL3 };
+const FZ = -382;
+const moved4 = (p) => ({ ...p, x: p.x + CX, z: p.z + FZ });
+export const FUEL4 = { ...moved4(FUEL), pumps: FUEL.pumps.map(moved4), shop: moved4(FUEL.shop), wash: moved4(FUEL.wash) };
+FUEL4.pumps.forEach((p) => {
+  for (const s of [-1, 1]) SPOTS.push({ x: p.x + s * 2.15, z: p.z, yaw: s > 0 ? SOUTH : NORTH, w: 2.6, l: 6, block: 'R2', side: 'e', kind: 'pump', pump: p });
+});
+export const STATIONS = { W2: FUEL, A2: FUEL2, M3: FUEL3, R2: FUEL4 };
 /** In front of the workshop next to the pumps: cars that stop here are repaired. */
 export const SERVICE = { x: -181.6, z: 94.3, yaw: WEST, w: 3, l: 6, block: 'W2', side: 'e', kind: 'service', town: 0 };
-export const SERVICES = [SERVICE, { ...moved(SERVICE), block: 'A2', town: 1 }, { ...moved3(SERVICE), block: 'M3', town: 2 }];
+export const SERVICES = [SERVICE, { ...moved(SERVICE), block: 'A2', town: 1 }, { ...moved3(SERVICE), block: 'M3', town: 2 }, { ...moved4(SERVICE), block: 'R2', town: 3 }];
 for (const s of SPOTS) s.town = BLOCK[s.block].town;
 /** The nearest of several places. */
 export const nearestOf = (list, { x, z }) => list.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
@@ -369,6 +445,7 @@ export const WASH_SPOT = { x: WASHING.x, z: WASHING.z, yaw: WEST, w: 3.4, l: 7, 
 export const BUILDINGS = [];
 export const TREES = []; // {x, z, h, crown, tall?}
 export const LAMPS = []; // {x, z, dir}
+export const YARDS = {}; // the same for asphalt inside the blocks of the works
 export const LAWNS = {}; // block id -> [[x0, z0, x1, z1], ...]
 export const FENCES = []; // {x, z, w, d, h, hedge?}
 export const PALMS = []; // {x, z, h, lean, turn}
@@ -621,6 +698,29 @@ export const POND = { x: 88, z: 372, a: 19, b: 12 };
   LAWNS.L3 = [inner(B.L3, 29)];
   LAWNS.M3 = [];
   for (const id of ['M1', 'K2', 'K3']) LAWNS[id] = [inner(B[id], BAY.depth + PAVEMENT)];
+  // ---------------------------------------------------------------- the works
+  /** Something big of the industry, drawn by Industry.js; h = its height, round = a cylinder. */
+  const works = (block, type, x, z, w, d, h, side = 's', more = {}) => add({ kind: 'works', type, x, z, w, d, h, floors: h / 3, side, block, ...more });
+  for (const [x, z] of [[671, -486], [705, -486], [739, -486], [671, -444], [705, -444]]) works('P1', 'tank', x, z, 25, 25, 13.5, 's', { round: true });
+  works('P1', 'shed', 712, -405, 48, 14, 7, 's', { tone: 0xd8dde0, trim: 0x2a6fb0, gates: 3 });
+  for (const x of [803, 849]) works('Q1', 'cooling', x, -484, 40, 40, 58, 's', { round: true });
+  works('Q1', 'chimney', 884, -484, 7, 7, 92, 's', { round: true });
+  works('Q1', 'turbines', 835, -424, 88, 28, 21);
+  works('R1', 'shed', 950, -404, 62, 18, 8.5, 's', { tone: 0xe6e3da, trim: 0xc2571b, gates: 6 });
+  works('P2', 'shed', 690, -312, 102, 58, 11.5, 'e', { tone: 0xcdd3d6, trim: 0x173a5e, gates: 14, docks: true });
+  works('Q2', 'sawtooth', 835, -326, 100, 52, 9.5);
+  add({ kind: 'tower', x: 812, z: -287, w: 42, d: 13, floors: 4, side: 's', block: 'Q2' });
+  for (const x of [866, 876]) works('Q2', 'chimney', x, -290, 4, 4, 40, 's', { round: true });
+  works('R2', 'shed', 937, -270, 46, 16, 7.5, 'n', { tone: 0xd9d3c4, trim: 0x14532f, gates: 5 });
+  for (const x of [921, 929, 937, 945]) works('R2', 'silo', x, -352, 6.4, 6.4, 19, 's', { round: true });
+  alongStreets(blocksOf(3));
+  for (const b of blocksOf(3)) {
+    LAWNS[b.id] = [];
+    YARDS[b.id] = inner(b, 6.2);
+  }
+  YARDS.P2[2] = 738.5;
+  YARDS.Q2[3] = -276.5;
+  YARDS.R2[2] = 973;
   const onLawn = (id) => (x, z) => LAWNS[id].some((q) => x > q[0] + 1.5 && x < q[2] - 1.5 && z > q[1] + 1.5 && z < q[3] - 1.5);
   for (const [id, count] of [['M1', 20], ['K2', 34], ['K3', 22], ['L1', 12], ['L2', 20], ['M2', 9], ['L3', 8]]) scatter(B[id], count, 4, onLawn(id));
 }
@@ -648,14 +748,16 @@ export function townAsphalt(town = 0) {
   const clip = (v, lo, hi) => Math.min(hi + HALF, Math.max(lo - HALF, v));
   for (const n of NODES) {
     if (n.town !== town) continue;
-    const gate = t.gates.some((g) => n.x === (g.side === 'e' ? t.x1 : t.x0) && n.z === g.z); // a highway goes on there
-    const [x0, x1] = [n.x - BOX, n.x + BOX].map((v) => (gate ? v : clip(v, t.x0, t.x1)));
-    const [z0, z1] = [n.z - BOX, n.z + BOX].map((v) => clip(v, t.z0, t.z1));
+    // another road goes on there
+    const along = t.gates.some((g) => g.z !== undefined && n.x === (g.side === 'e' ? t.x1 : t.x0) && n.z === g.z);
+    const across = t.gates.some((g) => g.x !== undefined && n.z === (g.side === 's' ? t.z1 : t.z0) && n.x === g.x);
+    const [x0, x1] = [n.x - BOX, n.x + BOX].map((v) => (along ? v : clip(v, t.x0, t.x1)));
+    const [z0, z1] = [n.z - BOX, n.z + BOX].map((v) => (across ? v : clip(v, t.z0, t.z1)));
     list.push({ rect: [x0, z0, x1, z1], x: n.x, z: n.z, alongX: true, wide: 0.36 });
   }
   for (const e of EDGES) {
     const [a, b] = [NODES[e.a], NODES[e.b]];
-    if (e.highway || a.town !== town) continue;
+    if (e.road || a.town !== town) continue;
     if (e.alongX && a.z === 161 && a.x === -150) continue; // laid together with the car park
     list.push(e.alongX
       ? { rect: [a.x + BOX, a.z - HALF, b.x - BOX, a.z + HALF], x: 0, z: a.z, alongX: true }
@@ -676,7 +778,7 @@ const within = (t, x, z, margin) => {
   return x > t.x0 - out && x < t.x1 + out && z > t.z0 - out && z < t.z1 + out;
 };
 /** On a highway, in one of the other cities, in the lake or in the sea. */
-export const inEast = (x, z, margin = 0) => x > COAST.walk - margin || within(TOWN2, x, z, margin) || within(TOWN3, x, z, margin) || onHill(x, z, margin) || onLake(x, z, margin) || nearHighway(x, z, margin);
+export const inEast = (x, z, margin = 0) => x > COAST.walk - margin || within(TOWN2, x, z, margin) || within(TOWN3, x, z, margin) || within(TOWN4, x, z, margin) || onHill(x, z, margin) || onLake(x, z, margin) || nearHighway(x, z, margin);
 /** True inside a city or on the highway, but outside the block with the car park. */
 export const inTown = (x, z, margin = 0) => inWest(x, z, margin) || inEast(x, z, margin);
 /** The same for the first city only. */

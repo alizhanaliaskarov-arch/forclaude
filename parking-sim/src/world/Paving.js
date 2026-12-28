@@ -43,10 +43,10 @@ export class Paving {
   }
 
   /** Asphalt rectangle; `wear` maps (x, z) to the wear map. */
-  asphalt([x0, z0, x1, z1], wear, step = 12) {
+  asphalt([x0, z0, x1, z1], wear, step = 12, y = 0) {
     const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.ceil((x1 - x0) / step), Math.ceil((z1 - z0) / step));
     g.rotateX(-Math.PI / 2);
-    g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
     const p = g.attributes.position;
     const w = new Float32Array(p.count * 2);
     for (let i = 0; i < p.count; i++) {
@@ -55,7 +55,7 @@ export class Paving {
     }
     g.setAttribute('aWear', new THREE.BufferAttribute(w, 2));
     this.add('asphalt', g);
-    this.solids.push({ type: 'box', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0 + 0.6, d: z1 - z0 + 0.6, h: 1, y: -1 });
+    if (!y) this.solids.push({ type: 'box', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0 + 0.6, d: z1 - z0 + 0.6, h: 1, y: -1 });
   }
 
   /** Cracks, tar and patches here and there on a piece of asphalt. @param every one per so many square metres */

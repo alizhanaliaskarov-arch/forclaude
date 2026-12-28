@@ -76,7 +76,7 @@ export class CityDrive {
 
   /** To some address in the other city. */
   goAcross(pose) {
-    this.goTo(pickSpot(this.free, pose, Math.random, elsewhere(pose.x)), pose);
+    this.goTo(pickSpot(this.free, pose, Math.random, elsewhere(pose)), pose);
   }
 
   goNear(x, z, pose) {

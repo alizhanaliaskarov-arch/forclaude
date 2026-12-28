@@ -103,6 +103,8 @@ export function race(site, event, o = {}) {
   const log = { events: [], hits: 0, top: 0, apart: 0 };
   let wasHit = false;
   let still = 0;
+  let furthest = 0;
+  let since = 0;
   for (let t = 0; t < (o.limit || 260) && contest.state !== 'done'; t += STEP) {
     const pose = car.pose();
     const running = contest.state === 'drive';
@@ -130,7 +132,10 @@ export function race(site, event, o = {}) {
     if (e && e !== 'gate') log.events.push(e);
     // like the button in the game: past a gate, or stuck for long (a queue at the lights is not that)
     still = running && Math.abs(pose.speed) < 1 && !layout.target ? still + STEP : 0;
-    if (event.route && (e === 'missed' || still > (lane ? 25 : 6))) {
+    // somebody jammed behind a pole rocks to and fro: no way made for long is stuck as well
+    if ((contest.s ?? 0) > furthest + 1 || !running || lane || layout.target) [furthest, since] = [contest.s ?? 0, t];
+    if (event.route && (e === 'missed' || still > (lane ? 25 : 6) || t - since > 12)) {
+      since = t;
       let { x, z, yaw } = contest.rescue;
       for (let i = 0; i < 8 && town?.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 5.5); i++) [x, z] = [x - Math.sin(yaw) * 3, z - Math.cos(yaw) * 3]; // as the game does
       car.place(x, 0.05, z, yaw);
