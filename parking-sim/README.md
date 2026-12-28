@@ -23,7 +23,8 @@ stage 28 (a third one: a Toyota Land Cruiser 200, a tall SUV with a tailgate),
 stage 29 (the same real cars in the traffic, on the car parks and as rivals)
 stage 30 (a new suspension: every wheel with its own spring, damper and tyre; height, springs and dampers can be set in the garage)
 stage 31 (two more cars: a Porsche 911 Turbo S and an Audi A5 Sportback)
-and stage 32 (six more: Toyota GT86, Mercedes-AMG CLS, Audi RS e-tron GT, Rolls-Royce Ghost and Phantom, Toyota Innova).
+stage 32 (six more: Toyota GT86, Mercedes-AMG CLS, Audi RS e-tron GT, Rolls-Royce Ghost and Phantom, Toyota Innova)
+and stage 33 (a third town with skyscrapers, a lake with a bridge, a hill with a tunnel; see docs/CITY.md).
 
 ## Run
 
@@ -78,6 +79,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - In the city a yellow route leads to an address: a place by the kerb, a car park or the filling station. Park there and the next
   address follows; any other place can be picked on the map. Hitting something or running a red light is a fault. The game
   counts the trips without faults in a row.
+- «Сити» is the third town: glass towers up to 200 m, blocks of flats, shops, its own filling station and workshop. «Озёрное шоссе» with a bridge
+  over a lake leads there from «Громов», «Горное шоссе» with a tunnel goes on to «Белая Бухта»: the three towns form a ring;
 - «Приморское шоссе» (1.1 km, two lanes each way, 90 km/h) leads to the second city, «Белая Бухта». The map shows either city or both;
   «В другой город» picks an address there. The nearest filling station and workshop are used; the car wash is in the first city only.
 - Crashes dent the car where it was hit. In the city the damage stays: a hard frontal crash weakens the engine, a hit at a
@@ -170,7 +173,8 @@ src/game/money.js             what tasks and trips pay, what repairs cost
 src/game/upkeep.js            what petrol and washing cost, how fast a car gets dirty; no rendering
 src/game/                     Session (rules), Progress (saved results, wallet, purchases), Marker (what glows), Obstacles (cones, barriers)
 src/city/plan.js              the city as plain numbers: streets, blocks, buildings, places to park, trees, lamps
-src/city/highway.js           the highway between the cities: a curve, places along it and across it
+src/city/highway.js           the three highways: curves, places along and across them, heights, the lake and the hill
+src/city/Skyscrapers.js, LakeAndHill.js   glass towers with lit windows; banks, bridge, slopes, tunnel
 src/city/HighwayScene.js, Coast.js, Palms.js   bridge, barriers, gantries; promenade, pier, sea; palm trees
 src/world/regions.js          the parts of the world that share the lamp map and the lawn map
 src/city/                     network (lanes, lights), Traffic (who drives how), TrafficBodies (physics), TrafficCars (looks),

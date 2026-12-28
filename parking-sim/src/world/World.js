@@ -18,7 +18,9 @@ import { Panels, buildHighwayGround, furnishHighway } from '../city/HighwayScene
 import { buildSea, furnishCoast } from '../city/Coast.js';
 import { buildSpeedBumps, signSpeedBumps } from '../city/SpeedBumps.js';
 import { CarWash } from '../city/CarWash.js';
-import { lightTheLamps } from './ambience.js';
+import { ROADS, HILL_ROAD, LAKE_ROAD } from '../city/highway.js';
+import { buildLake, furnishHill, furnishLake, hillSoil, lakeBanks } from '../city/LakeAndHill.js';
+import { lightTheLamps, shared } from './ambience.js';
 import { Glare } from './Glare.js';
 
 export class World {
@@ -42,8 +44,13 @@ export class World {
     const lawns = buildTownGround(paving);
     paving.zone = 'second';
     lawns.push(...buildTownGround(paving, 1));
-    paving.zone = 'highway';
-    lawns.push(...buildHighwayGround(paving));
+    paving.zone = 'third';
+    lawns.push(...buildTownGround(paving, 2));
+    ROADS.forEach((road, i) => {
+      paving.zone = `highway${i}`;
+      lawns.push(...buildHighwayGround(paving, road));
+    });
+    lawns.push(lakeBanks(), hillSoil());
     this.distant = []; // {box, reach, object}: not drawn from further away than `reach`
     const town = new TownBuildings(quality, anisotropy, city.facade, (walls, house, colour, batches) => city.blockInto(batches, walls, house, colour), matte);
     this.town = town;
@@ -56,10 +63,18 @@ export class World {
       this.fade(coloured, 800);
       this.fade(bright, 350);
     }
-    for (const { mesh } of town.meshes) this.fade(mesh, 1500);
+    for (const { mesh } of town.meshes) this.fade(mesh, mesh.name.startsWith('glass') ? 2600 : 1500);
     const panels = new Panels(anisotropy);
     for (const [name, fill] of [
-      ['highway', () => furnishHighway(props, panels)],
+      ['highway', () => furnishHighway(props, panels, ROADS[0])],
+      ['lake', () => {
+        furnishHighway(props, panels, LAKE_ROAD);
+        furnishLake(props);
+      }],
+      ['hill', () => {
+        furnishHighway(props, panels, HILL_ROAD);
+        this.tunnelLamps = furnishHill(props, panels);
+      }],
       ['coast', () => {
         for (const l of LAMPS) if (l.shore) props.lamp(l.x, l.z, 0.13, [l.dir]);
         furnishCoast(props, panels);
@@ -74,7 +89,8 @@ export class World {
     }
     const boards = panels.mesh();
     const sea = buildSea();
-    this.group.add(boards, sea);
+    this.group.add(boards, sea, buildLake(), this.tunnelLamps);
+    this.fade(this.tunnelLamps, 500);
     const crossings = newBatches();
     props.into(crossings, () => {
       this.signals = new Signals(props, crossings);
@@ -107,7 +123,8 @@ export class World {
 
     this.paving = paving;
     this.glare = new Glare(props.glows);
-    this.group.add(this.glare.points);
+    this.beacons = new Glare(town.beacons, [1, 0.1, 0.06]);
+    this.group.add(this.glare.points, this.beacons.points);
     lightTheLamps();
 
     this.solids = [paving, this.lot, props, shop, city, town, greenery, this.wash].flatMap((p) => p.solids);
@@ -130,5 +147,7 @@ export class World {
     for (const { object, box, reach } of this.distant) object.visible = box.distanceToPoint(eye) < reach;
     this.greenery.update(eye);
     this.town.update(eye);
+    const near = eye.x > HILL_ROAD.from[0] - 150 && eye.x < HILL_ROAD.to[0] + 150 && eye.z > 0 && eye.z < 560;
+    shared.uTunnel.value = near ? 1.25 : 0;
   }
 }

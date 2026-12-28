@@ -4,16 +4,16 @@ import { share } from './ambience.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { barkTextures, bladesTexture, foliageTexture, grassTextures, mulberry32, noiseTexture } from './textures.js';
 import { ASPHALT, KERB, LOT, ROAD, STREET, WALK, builtUp } from './layout.js';
-import { BLOCK, BOX, COAST, HALF, LAWN_Y, NODES, PLAZA, POND, SITE, TOWN, TOWN2, TOWNS, TREES, inEast } from '../city/plan.js';
-import { HIGHWAY, onHighway } from '../city/highway.js';
+import { BLOCK, BOX, COAST, HALF, LAWN_Y, NODES, PLAZA, POND, SITE, TOWN, TOWN2, TOWN3, TOWNS, TREES, inEast } from '../city/plan.js';
+import { LAKE, LAKE_ROAD, ROADS } from '../city/highway.js';
 import { roadsideTrees } from '../city/HighwayScene.js';
 import { buildPalms } from '../city/Palms.js';
 import { REGIONS, REGION_GLSL, TALL } from './regions.js';
 import { GRASS_Y } from '../physics/PhysicsWorld.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-/** Around the highway the lawn follows its bends. */
-const CORRIDOR = [TOWN.x1 + BOX, -60, TOWN2.x0 - BOX, 230];
+/** Between the cities the lawn follows the highways and the shore of the lake. */
+const BETWEEN = [TOWN.x1 + BOX, -60, TOWN2.x0 - BOX, 690];
 /** Where the big lawn has holes: the paved parts of the site and the whole city around it. */
 const PAVED = (() => {
   const [x0, z0, x1, z1] = [TOWN.x0 - HALF, TOWN.z0 - HALF, TOWN.x1 + HALF, TOWN.z1 + HALF];
@@ -23,8 +23,8 @@ const PAVED = (() => {
     [x0, z0, x1, s.z0], [x0, s.z0, s.x0, s.z1], [s.x1, s.z0, x1, s.z1], [x0, s.z1, x1, z1],
     ...NODES.filter((n) => Math.abs(n.x) === 150 && (n.z === -180 || n.z === 161)).map((n) => [n.x - BOX, n.z - BOX, n.x + BOX, n.z + BOX]),
     [TOWN2.x0 - HALF, TOWN2.z0 - HALF, TOWN2.x1 + HALF, TOWN2.z1 + HALF],
-    ...TOWNS.map(({ gate, x0: a, x1: b }) => (gate.side === 'e' ? [b + HALF, gate.z - BOX, b + BOX, gate.z + BOX] : [a - BOX, gate.z - BOX, a - HALF, gate.z + BOX])),
-    CORRIDOR,
+    ...TOWNS.slice(0, 2).flatMap(({ gates, x0: a, x1: b }) => gates.map((gate) => (gate.side === 'e' ? [b + HALF, gate.z - BOX, b + BOX, gate.z + BOX] : [a - BOX, gate.z - BOX, a - HALF, gate.z + BOX]))),
+    BETWEEN,
     [COAST.sand, -2500, 2500, 2500],
   ];
 })();
@@ -90,6 +90,59 @@ function crownGeometry(tufts, seed, low = 1.75) {
   return mergeGeometries(parts);
 }
 
+/**
+ * The open country between the cities in columns from north to south, with gaps where a road, the lake or
+ * the business district lies. @param put (x, z) is called for the corners of the triangles
+ */
+function landBetween(put) {
+  const [x0, z0, x1, z1] = BETWEEN;
+  /** Where a curve [[x, z], ...] that runs to the east crosses a meridian. */
+  const crossing = (line) => (x) => {
+    let i = 1;
+    while (i < line.length - 1 && line[i][0] < x) i++;
+    const [a, b] = [line[i - 1], line[i]];
+    return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])));
+  };
+  const gaps = [];
+  for (const road of ROADS) {
+    const edge = (k, s0, s1, n = Math.ceil((s1 - s0) / 2)) => crossing(Array.from({ length: n + 1 }, (_, i) => {
+      const s = s0 + ((s1 - s0) * i) / n;
+      const y = road.y(s);
+      const p = road.at(s, k * (road.edge - 0.1 + (y > 0.01 ? 0.7 + 1.7 * y : 0)));
+      return [p.x, p.z];
+    }));
+    const pieces = road.bridge ? [[BOX, road.bridge[0]], [road.bridge[1], road.length - BOX]] : [[BOX, road.length - BOX]];
+    for (const [s0, s1] of pieces) gaps.push({ from: road.at(s0).x, to: road.at(s1).x, north: edge(-1, s0, s1), south: edge(1, s0, s1) });
+  }
+  const shore = (k) => (x) => LAKE.z + k * LAKE.b * Math.sqrt(Math.max(0, 1 - ((x - LAKE.x) / LAKE.a) ** 2));
+  gaps.push({ from: LAKE.x - LAKE.a, to: LAKE.x + LAKE.a, north: shore(-1), south: shore(1) });
+  const box = (a, n, b, s) => gaps.push({ from: a, to: b, north: () => n, south: () => s });
+  box(TOWN3.x0 - HALF, TOWN3.z0 - HALF, TOWN3.x1 + HALF, TOWN3.z1 + HALF);
+  for (const g of TOWNS[2].gates) box(g.side === 'w' ? TOWN3.x0 - BOX : TOWN3.x1 + HALF, g.z - BOX, g.side === 'w' ? TOWN3.x0 - HALF : TOWN3.x1 + BOX, g.z + BOX);
+
+  const xs = [...new Set([x0, x1, ...gaps.flatMap((g) => [g.from, g.to])])].filter((x) => x >= x0 && x <= x1).sort((a, b) => a - b);
+  for (let i = 1; i < xs.length; i++) {
+    const n = Math.ceil((xs[i] - xs[i - 1]) / 6);
+    for (let k = 0; k < n; k++) {
+      const [a, b] = [k, k + 1].map((j) => xs[i - 1] + ((xs[i] - xs[i - 1]) * j) / n);
+      if (b - a < 1e-6) continue;
+      const m = (a + b) / 2;
+      const here = gaps.filter((g) => g.from < m && g.to > m).sort((p, q) => p.north(m) - q.north(m));
+      const lines = [() => z0, ...here.flatMap((g) => [g.north, g.south]), () => z1];
+      for (let j = 0; j < lines.length; j += 2) {
+        const [top, low] = [lines[j], lines[j + 1]];
+        if (low(m) - top(m) < 0.02) continue;
+        const at = (x, t) => [x, top(x) + (low(x) - top(x)) * t];
+        const steps = [0, 0.04, 0.2, 0.5, 0.8, 0.96, 1];
+        for (let q = 1; q < steps.length; q++) {
+          const [p1, p2, p3, p4] = [at(a, steps[q - 1]), at(a, steps[q]), at(b, steps[q]), at(b, steps[q - 1])];
+          for (const p of [p1, p2, p3, p1, p3, p4]) put(...p);
+        }
+      }
+    }
+  }
+}
+
 export class Greenery {
   /** @param planted {soil, bushes, trees} from the car park and the shop */
   constructor(quality, anisotropy, planted) {
@@ -144,25 +197,10 @@ export class Greenery {
         }
       }
     }
-    const along = Math.round((HIGHWAY.length - 2 * BOX) / 8);
-    for (const k of [-1, 1]) {
-      const row = (i) => {
-        const p = onHighway(BOX + ((HIGHWAY.length - 2 * BOX) * i) / along, k * (HIGHWAY.edge - 0.1));
-        const rim = k < 0 ? CORRIDOR[1] : CORRIDOR[3];
-        return [0, 0.06, 0.25, 1].map((t) => [p.x, p.z + (rim - p.z) * t]);
-      };
-      for (let i = 0; i < along; i++) {
-        const [a, b] = [row(i), row(i + 1)];
-        for (let j = 0; j < 3; j++) {
-          const quad = [a[j], b[j], b[j + 1], a[j], b[j + 1], a[j + 1]];
-          if (k > 0) quad.reverse();
-          for (const [x, z] of quad) {
-            pos.push(x, GRASS_Y, z);
-            uv.push(x / 10, z / 10);
-          }
-        }
-      }
-    }
+    landBetween((x, z) => {
+      pos.push(x, GRASS_Y, z);
+      uv.push(x / 10, z / 10);
+    });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -226,13 +264,15 @@ export class Greenery {
     const groups = [near, ...Object.values(BLOCK).map((b) => town.filter(inside(b)))];
     for (const s of [-1, 1]) for (const k of [-1, 1]) groups.push(wild.filter((t) => (t.x < 0 ? -1 : 1) === s && (t.z < 125 ? -1 : 1) === k));
     // beside the highway, and a belt around the second city
-    const road = roadsideTrees(Math.round(260 * share));
+    const road = roadsideTrees(share);
     const belt = (x, z) => {
       if (!inEast(x, z, 4)) road.push({ x: x + (rnd() - 0.5) * 3, z: z + (rnd() - 0.5) * 4, h: 2.8 + rnd() * 1.6, crown: 1.8 + rnd() * 0.8 });
     };
     for (let x = TOWN2.x0 - 10; x < TOWN2.x1 - 6; x += 13) for (const z of [TOWN2.z0 - 14, TOWN2.z1 + 14]) belt(x, z);
     for (let z = TOWN2.z0; z < TOWN2.z1 + 6; z += 13) belt(TOWN2.x0 - 14, z);
-    for (let x = 300; x < 1900; x += 220) groups.push(road.filter((t) => t.x >= x && t.x < x + 220));
+    for (let x = 615; x < 1055; x += 13) for (const z of [TOWN3.z0 - 15, TOWN3.z1 + 15]) belt(x, z);
+    for (let z = TOWN3.z0; z < TOWN3.z1 + 6; z += 13) for (const x of [TOWN3.x0 - 15, TOWN3.x1 + 15]) belt(x, z);
+    for (let x = 300; x < 1900; x += 220) for (const south of [false, true]) groups.push(road.filter((t) => t.x >= x && t.x < x + 220 && t.z > 215 === south));
     for (const g of groups) if (g.length) this.grove(g, trunk, bark, crowns);
   }
 

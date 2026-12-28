@@ -1,7 +1,7 @@
 // The city with the real physics: nothing stands in the way of the traffic, every address can be
 // reached, cars that are hit give way and drive on, and the player's car gets there on its wheels.
 import { BOX, NODES, SERVICE, SERVICES, SPOTS, TOWNS, WASHING, WASH_SPOT } from '../src/city/plan.js';
-import { outOfTown, toHighway } from '../src/city/highway.js';
+import { HIGHWAY, ROADS, outOfTown, roadAt } from '../src/city/highway.js';
 import { buildNetwork } from '../src/city/network.js';
 import { Traffic } from '../src/city/Traffic.js';
 import { TrafficBodies } from '../src/city/TrafficBodies.js';
@@ -35,7 +35,7 @@ const START = { x: -2.5, z: 118, yaw: 0 };
   physics.world.step();
   const free = (p, halfWidth, halfLength, h = 1.2) => {
     const q = { x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) };
-    return !physics.world.intersectionWithShape({ x: p.x, y: 0.2 + h, z: p.z }, q, new R.Cuboid(halfWidth, h, halfLength), undefined, undefined, undefined, undefined, (c) => !physics.low.has(c.handle));
+    return !physics.world.intersectionWithShape({ x: p.x, y: 0.2 + h + (p.y || 0), z: p.z }, q, new R.Cuboid(halfWidth, h, halfLength), undefined, undefined, undefined, undefined, (c) => !physics.low.has(c.handle));
   };
   const net = buildNetwork();
   const bad = [];
@@ -67,7 +67,7 @@ const START = { x: -2.5, z: 118, yaw: 0 };
     const r = findRoute(from, to);
     const end = r.points.at(-1);
     if (Math.hypot(end[0] - to.x, end[1] - to.z) > 0.6) bent++;
-    for (let k = 1; k < r.points.length - 2; k++) if (!(outOfTown(...r.points[k]) || outOfTown(...r.points[k + 1])) && r.points[k][0] !== r.points[k + 1][0] && r.points[k][1] !== r.points[k + 1][1]) bent++;
+    for (let k = 1; k < r.points.length - 2; k++) if (!(roadAt(...r.points[k]) || roadAt(...r.points[k + 1])) && r.points[k][0] !== r.points[k + 1][0] && r.points[k][1] !== r.points[k + 1][1]) bent++;
     worst = Math.max(worst, r.length / (Math.abs(from.x - to.x) + Math.abs(from.z - to.z) + 60));
   }
   // to the other city: along the highway, never across its barrier
@@ -75,17 +75,18 @@ const START = { x: -2.5, z: 118, yaw: 0 };
   const far = [];
   for (let i = 0; i < 60; i++) {
     const from = open[Math.floor(rnd() * open.length)];
-    const to = pickSpot(open, from, rnd, 1 - from.town);
+    const to = pickSpot(open, from, rnd, (from.town + 1 + (i % 2)) % 3);
     const r = findRoute(from, to);
     const on = r.points.filter((p) => outOfTown(...p));
-    if (on.length < 40 || on.some((p) => toHighway(...p).d > 0.6)) off++;
+    if (on.length < 12 || on.some((p) => roadAt(...p).d > 0.6)) off++;
     far.push(r.length);
     if (!new RegExp(TOWNS[to.town].name).test(describe(to, from).title)) off++;
   }
   check('routes to the other city follow the highway', off === 0, `${Math.min(...far).toFixed(0)} to ${Math.max(...far).toFixed(0)} m`);
   const home = Array.from({ length: 300 }, () => pickSpot(open, START, rnd).town);
   check('most trips stay in the city', home.filter((t) => t).length > 30 && home.filter((t) => t).length < 100, `${home.filter((t) => t).length} of 300 leave`);
-  check('the second city has its places', open.filter((s) => s.town).length > 60, open.filter((s) => s.town).length);
+  for (const [i, t] of TOWNS.entries()) check(`${t.name} has its places`, open.filter((s) => s.town === i).length > 60, open.filter((s) => s.town === i).length);
+  check('every highway leaves room for its traffic', ROADS.every((r) => r.length > 300) && HIGHWAY.length > 1000);
   check('routes follow the streets', bent === 0, `longest detour ${worst.toFixed(1)} times`);
   physics.world.free();
 }
@@ -109,16 +110,18 @@ const START = { x: -2.5, z: 118, yaw: 0 };
 const types = [...site.shapes.map((s) => ({ ...s, weight: 4 })), { length: 11.6, halfWidth: 1.25, weight: 1, bus: true }];
 
 /** Steers along the lanes to a place on the kerb side; stops for cars in front. */
-function chauffeur(spec, seed, withTraffic, across = false) {
+const GATES = [{ x: 297.5, z: 60, yaw: 0 }, { x: 1402.5, z: 250, yaw: Math.PI }, { x: 772.5, z: 480, yaw: Math.PI }];
+/** @param across [from, to]: numbers of two cities */
+function chauffeur(spec, seed, withTraffic, across = null) {
   const physics = newWorld();
   const car = new VehiclePhysics(physics, spec, START);
   const bodies = new TrafficBodies(physics);
   const traffic = new Traffic(types, { count: withTraffic ? 40 : 0, seed, bodies, near: [40, 260] });
   const half = Math.max(...spec.outline.map(([, w]) => w));
   const me = () => ({ ...car.pose(), length: spec.length, halfWidth: half });
-  const from = across ? { x: 297.5, z: 60, yaw: 0 } : START;
+  const from = across ? GATES[across[0]] : START;
   if (across) car.place(from.x, 0.05, from.z, from.yaw);
-  const spot = pickSpot(freeSpots(parked).filter((s) => s.kind === 'pump'), from, mulberry32(seed), across ? 1 : 0);
+  const spot = pickSpot(freeSpots(parked).filter((s) => s.kind === 'pump'), from, mulberry32(seed), across ? across[1] : 0);
   traffic.start(from);
   // the middle line of the route, moved into the right-hand lane
   const route = findRoute(from, spot);
@@ -144,7 +147,7 @@ function chauffeur(spec, seed, withTraffic, across = false) {
     }
     const aim = laneAt(d);
     const err = wrap(Math.atan2(aim.x - p.x, aim.z - p.z) - p.yaw);
-    let want = Math.abs(err) > 0.25 ? 4 : outOfTown(p.x, p.z) && outOfTown(aim.x, aim.z) && p.x < 1290 ? 21 : 9;
+    let want = Math.abs(err) > 0.25 ? 4 : outOfTown(p.x, p.z) && outOfTown(aim.x, aim.z) && p.x < 1290 ? (roadAt(p.x, p.z)?.road === HIGHWAY ? 21 : 15) : 9;
     for (const c of traffic.cars) {
       const [dx, dz] = [c.x - p.x, c.z - p.z];
       const ahead = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
@@ -168,13 +171,13 @@ for (const spec of CARS) {
   const r = chauffeur(spec, 3, false);
   check(`${spec.id}: drives through the empty city`, !r.hits && r.d >= r.total - 14, `${r.total.toFixed(0)} m to "${r.title}" in ${r.t.toFixed(0)} s, ${r.hits} hits, at ${r.p.x.toFixed(0)}, ${r.p.z.toFixed(0)}`);
 }
-for (const [id, seed, withTraffic] of [['bmw', 3, false], ['landcruiser', 5, false]]) {
-  const r = chauffeur(carById(id), seed, withTraffic, true);
-  check(`${id}: from city to city`, r.hits < 1 && r.d >= r.total - 14, `${r.total.toFixed(0)} m to "${r.title}" in ${r.t.toFixed(0)} s, ${r.hits} hits, at ${r.p.x.toFixed(0)}, ${r.p.z.toFixed(0)}`);
+for (const [id, seed, across] of [['bmw', 3, [0, 1]], ['landcruiser', 5, [0, 2]], ['bmw', 4, [2, 1]], ['phantom', 6, [1, 2]], ['gt86', 5, [2, 0]]]) {
+  const r = chauffeur(carById(id), seed, false, across);
+  check(`${id}: from ${TOWNS[across[0]].name} to ${TOWNS[across[1]].name}`, r.hits < 1 && r.d >= r.total - 14, `${r.total.toFixed(0)} m to "${r.title}" in ${r.t.toFixed(0)} s, ${r.hits} hits, at ${r.p.x.toFixed(0)}, ${r.p.z.toFixed(0)}`);
 }
 {
   // this simple driver may brush past a bus that waits at a corner: two clean trips of three are enough
-  const runs = [6, 7, 8].map((seed) => chauffeur(mine, seed, true, true));
+  const runs = [6, 7, 8].map((seed) => chauffeur(mine, seed, true, [0, seed % 2 ? 1 : 2]));
   check('from city to city through the traffic', runs.every((r) => r.d >= r.total - 14) && runs.filter((r) => r.hits < 40).length > 1, runs.map((r) => `${r.t.toFixed(0)} s, ${r.hits} hits`).join(' | '));
 }
 for (const seed of [3, 5]) {

@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BLOCKS } from './layout.js';
-import { DIR, TOWN2, inEast, inWest } from '../city/plan.js';
-import { onHighway } from '../city/highway.js';
+import { DIR, TOWN2, TOWN3, inEast, inWest } from '../city/plan.js';
+import { HIGHWAY } from '../city/highway.js';
 import { share, shine } from './ambience.js';
 import { canopyTexture, finish, fractalNoise, makeCanvas, mulberry32, woodTexture } from './textures.js';
 
@@ -435,7 +435,7 @@ export class City {
     for (const [k, far, from, to] of [[-1, 105, 90, 1050], [1, 100, 60, 1040], [-1, 170, 30, 1080], [1, 175, 40, 1080]]) {
       lines.push(Array.from({ length: Math.round((to - from) / 20) }, (_, i) => {
         const s = from + i * 20;
-        const p = onHighway(s, k * (far + 16 * Math.sin(s / 37) + 9 * Math.sin(s / 13)));
+        const p = HIGHWAY.at(s, k * (far + 16 * Math.sin(s / 37) + 9 * Math.sin(s / 13)));
         return [p.x, p.z, -k * -Math.cos(p.yaw), -k * Math.sin(p.yaw)];
       }));
     }
@@ -445,6 +445,15 @@ export class City {
       lines.push(Array.from({ length: 21 }, (_, i) => [x0 + i * 22, z0 + wave(i * 22), 0, 1]), Array.from({ length: 21 }, (_, i) => [x0 + i * 22, z1 + wave(i * 25), 0, -1]));
       if (d < 100) lines.push(Array.from({ length: Math.round((z1 - z0) / 20) }, (_, i) => [x0 + wave(i * 20), z0 + i * 20, 1, 0]));
     }
+    // around the business district, open where its two roads and the lake are
+    const T = { x0: TOWN3.x0 - 62, x1: TOWN3.x1 + 62, z0: TOWN3.z0 - 62, z1: TOWN3.z1 + 62 };
+    for (const d of [0, 75]) {
+      const wave = (v) => 9 * Math.sin(v / 29 + d);
+      const n = Math.round((T.x1 - T.x0) / 20);
+      lines.push(Array.from({ length: n }, (_, i) => [T.x0 + i * 20, T.z1 + d + wave(i * 20), 0, -1]));
+      lines.push(Array.from({ length: n }, (_, i) => [T.x0 + i * 20, T.z0 - d * 0.3 + wave(i * 23), 0, 1]));
+    }
+    lines.push(Array.from({ length: 13 }, (_, i) => [T.x1 + 9 * Math.sin(i), 470 + i * 20, -1, 0]));
     lines.forEach((line, k) => {
       let u = k * 0.37;
       let last = null;

@@ -30,12 +30,12 @@ export class TrafficBodies {
       kinds.set(c.handle, 'traffic');
     }
     this.grab(car);
-    car.body.setTranslation({ x: car.x, y: 0.02, z: car.z }, true);
+    car.body.setTranslation({ x: car.x, y: 0.02 + (car.up || 0), z: car.z }, true);
     car.body.setRotation(turn(car.yaw), true);
   }
 
   drive(car) {
-    car.body.setNextKinematicTranslation({ x: car.x, y: 0.02, z: car.z });
+    car.body.setNextKinematicTranslation({ x: car.x, y: 0.02 + (car.up || 0), z: car.z });
     car.body.setNextKinematicRotation(turn(car.yaw));
   }
 
@@ -55,6 +55,7 @@ export class TrafficBodies {
     const q = car.body.rotation();
     car.x = p.x;
     car.z = p.z;
+    car.up = Math.max(0, p.y - 0.02);
     car.yaw = 2 * Math.atan2(q.y, q.w);
   }
 

@@ -5,7 +5,7 @@ import { SERVICES, WASH_SPOT, nearestOf, townOf } from './plan.js';
 import { Traffic } from './Traffic.js';
 import { TrafficBodies } from './TrafficBodies.js';
 import { TrafficCars, trafficTypes } from './TrafficCars.js';
-import { RedLights, roomFor, describe, freeSpots, nearestSpot, pickSpot, townCars } from './places.js';
+import { RedLights, elsewhere, roomFor, describe, freeSpots, nearestSpot, pickSpot, townCars } from './places.js';
 import { along, findRoute } from './route.js';
 
 export const CITY_START = { x: -2.5, z: 118, yaw: 0 }; // on the way out of the supermarket's car park
@@ -76,7 +76,7 @@ export class CityDrive {
 
   /** To some address in the other city. */
   goAcross(pose) {
-    this.goTo(pickSpot(this.free, pose, Math.random, 1 - townOf(pose.x)), pose);
+    this.goTo(pickSpot(this.free, pose, Math.random, elsewhere(pose.x)), pose);
   }
 
   goNear(x, z, pose) {

@@ -4,14 +4,14 @@ import { glowTexture } from './ambience.js';
 
 export class Glare {
   /** @param spots [[x, y, z], ...] */
-  constructor(spots) {
+  constructor(spots, color = [1, 0.77, 0.48]) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(spots.flat(), 3));
     this.material = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: { map: { value: glowTexture() }, strength: { value: 0 }, size: { value: 2.4 }, haze: { value: 900 }, pixels: { value: 700 } },
+      uniforms: { color: { value: new THREE.Vector3(...color) }, map: { value: glowTexture() }, strength: { value: 0 }, size: { value: 2.4 }, haze: { value: 900 }, pixels: { value: 700 } },
       vertexShader: `
         uniform float size, pixels, haze;
         varying float vFar;
@@ -25,10 +25,11 @@ export class Glare {
         }`,
       fragmentShader: `
         uniform sampler2D map;
+        uniform vec3 color;
         uniform float strength;
         varying float vFar;
         void main() {
-          gl_FragColor = vec4(vec3(1.0, 0.77, 0.48) * texture2D(map, gl_PointCoord).a * strength * vFar, 1.0);
+          gl_FragColor = vec4(color * texture2D(map, gl_PointCoord).a * strength * vFar, 1.0);
         }`,
     });
     this.points = new THREE.Points(g, this.material);

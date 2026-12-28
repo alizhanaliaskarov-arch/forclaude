@@ -86,7 +86,8 @@ export class Traffic {
       if (this.cars.some((o) => o !== car && o.path && Math.hypot(o.x - p.x, o.z - p.z) < 14 + car.length)) continue;
       Object.assign(car, { path: lane, s, v: lane.highway ? lane.speed * 0.9 : LIMIT_START(rnd), way: null, committed: false, waiting: 0, state: 'drive', eager: false, shift: null, slide: null, held: 0, ...p });
       car.way = this.choose(car, lane);
-      car.prev = { x: p.x, z: p.z, yaw: p.yaw };
+      car.up = p.y || 0;
+      car.prev = { x: p.x, z: p.z, yaw: p.yaw, up: car.up };
       this.bodies?.place(car);
       return true;
     }
@@ -117,7 +118,7 @@ export class Traffic {
     this.tick = (this.tick || 0) + 1;
     this.sort();
     for (const car of this.cars) {
-      car.prev = { x: car.x, z: car.z, yaw: car.yaw };
+      car.prev = { x: car.x, z: car.z, yaw: car.yaw, up: car.up || 0 };
       if (car.state === 'hit') this.recover(car, dt);
       else this.drive(car, dt);
     }

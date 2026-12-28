@@ -31,6 +31,7 @@ import { Mirror } from '../world/WetGround.js';
 import { Surroundings } from '../world/Surroundings.js';
 import { Rain } from '../world/Rain.js';
 import { Sound } from '../audio/Sound.js';
+import { inTunnel } from '../city/highway.js';
 import { CityDrive, CITY_START, SEASIDE_START } from '../city/CityDrive.js';
 import { townCars } from '../city/places.js';
 import { groundAt, road } from '../city/ground.js';
@@ -336,6 +337,7 @@ export class Game {
     shared.uRain.value = a.rain;
     const foggy = a.weather === 'fog';
     this.world.glare.set(a.lamps * (foggy ? 0.5 : 0.62), foggy ? 5.5 : a.rain ? 3.4 : 2.6, foggy ? 45 : a.rain ? 220 : 900);
+    this.world.beacons.set(a.dark ? 1.4 : 0, foggy ? 9 : 5, foggy ? 60 : 1400);
     this.world.signals.halos.visible = a.dark;
     this.world.wash.setNight(Math.max(night, a.dark ? 0.3 : 0));
     this.world.shop.setNight(Math.max(night, a.dark ? 0.3 : 0));
@@ -1151,7 +1153,8 @@ export class Game {
     if (this.hud.setSignals(this.car.signals) && !this.paused) this.sound.relay(this.hud.blinking, this.car.model.interior);
     this.blow(!this.paused && this.mode !== 'menu' && this.input.horn);
     this.trails.update(this.paused ? 0 : dt, this.car.model.interior);
-    this.sound.update(dt, this.paused ? null : this.car, this.cameraController.view.id === 'cockpit', this.air.rain, this.menu.open === 'garage' ? this.car.spec : null);
+    const covered = inTunnel(this.camera.position.x, this.camera.position.z, this.camera.position.y); // no rain in there
+    this.sound.update(dt, this.paused ? null : this.car, this.cameraController.view.id === 'cockpit', covered > 0.5 ? 0 : this.air.rain, this.menu.open === 'garage' ? this.car.spec : null);
     if (!this.paused) this.listen();
     if (session) this.marker.update(dt, session);
     this.cameraController.alpha = this.alpha ?? 1;
@@ -1168,10 +1171,11 @@ export class Game {
     shared.uTime.value = (shared.uTime.value + dt) % 3600;
     this.sky.sky.material.uniforms.drift.value += dt * 0.00018;
     this.rain.update(dt, this.camera, this.car);
+    this.rain.group.visible = this.air.rain > 0 && covered < 0.3;
     this.care.frame(dt);
     this.car.model.update(dt);
     if (this.car.model.interior) this.car.model.instruments.centre.update(dt, city.on ? this.hud.map.small : null);
-    this.car.model.wipers.update(dt, this.air.rain > 0 && this.mode !== 'menu');
+    this.car.model.wipers.update(dt, this.air.rain > 0 && covered < 0.5 && this.mode !== 'menu');
     this.car.model.wipers.drops.visible = this.air.rain > 0 && this.cameraController.view.id === 'cockpit';
     this.world.glare.material.uniforms.pixels.value = this.canvas.height / 2;
     this.mirror.update(this.renderer, this.scene, this.camera);

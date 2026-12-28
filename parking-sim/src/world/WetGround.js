@@ -48,7 +48,7 @@ export function wettable(material, { puddles = 0, darker = 0.6 } = {}) {
           wetAt = placeInWorld(vViewPosition);
           float flatness = smoothstep(0.6, 0.95, dot(normal, upSeen));
           float hollow = texture2D(wetNoise, wetAt.xz * 0.021).r * 0.62 + texture2D(wetNoise, wetAt.xz * 0.093 + 0.4).r * 0.38;
-          film = uWet * flatness;
+          film = uWet * flatness * smoothstep(0.7, 0.2, wetAt.y); // the mirror knows only the level ground
           pool = ${puddles.toFixed(2)} * smoothstep(0.56, 0.63, hollow) * film * step(0.9, uWet);
           diffuseColor.rgb *= mix(1.0, ${darker.toFixed(2)}, film) * (1.0 - 0.35 * pool);
           roughnessFactor = mix(roughnessFactor, mix(0.34, 0.03, pool), film * 0.9);

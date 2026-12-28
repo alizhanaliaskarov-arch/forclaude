@@ -6,6 +6,7 @@ import { CELL, Quads, WALLS, litWindows } from '../world/City.js';
 import { shine } from '../world/ambience.js';
 import { Batch } from '../world/geometry.js';
 import { finish, fractalNoise, makeCanvas, mulberry32 } from '../world/textures.js';
+import { Glass, curtainWall, skyscraper } from './Skyscrapers.js';
 import { BLOCK, BUILDINGS, DIR, FENCES, LAWN_Y, STATIONS } from './plan.js';
 
 const SHOPS = [
@@ -186,6 +187,8 @@ export class TownBuildings {
     this.sign = 0;
     this.canopies = [];
     this.meshes = []; // {id, mesh}
+    this.glassMaterial = curtainWall();
+    this.beacons = []; // red lights on the highest roofs
   }
 
   /** @param batches {matte, metal} of this block, also used by the street furniture */
@@ -194,6 +197,7 @@ export class TownBuildings {
     this.sea = BLOCK[id].sea;
     this.walls = new Quads();
     this.fronts = new Quads();
+    this.glass = new Glass();
     let n = 0;
     for (const h of BUILDINGS) {
       if (h.block !== id) continue;
@@ -207,8 +211,8 @@ export class TownBuildings {
     const b = BLOCK[id];
     for (const f of FENCES) if (f.x > b.x0 && f.x < b.x1 && f.z > b.z0 && f.z < b.z1) this.fence(f);
     if (STATIONS[id]) this.filling(STATIONS[id]);
-    for (const [quads, mat, name] of [[this.walls, this.facade, 'facades'], [this.fronts, this.frontMaterial, 'fronts']]) {
-      if (!quads.pos.length) continue;
+    for (const [quads, mat, name] of [[this.walls, this.facade, 'facades'], [this.fronts, this.frontMaterial, 'fronts'], [this.glass, this.glassMaterial, 'glass']]) {
+      if (!(quads.pos || quads.data.position).length) continue;
       const mesh = new THREE.Mesh(quads.geometry(), mat);
       mesh.name = `${name}-${id}`;
       mesh.castShadow = mesh.receiveShadow = true;
@@ -216,6 +220,11 @@ export class TownBuildings {
       this.group.add(mesh);
       this.meshes.push({ id, mesh });
     }
+  }
+
+  sky(h) {
+    skyscraper(h, this.glass, this.b, this.beacons);
+    shine(h.x + DIR[h.side][0] * (h.d / 2 + 2), h.z + DIR[h.side][1] * (h.d / 2 + 2), { power: 0.9, h: 5, color: [1, 0.9, 0.75] });
   }
 
   /** Local frame of a building: a along its front, b out of it. */

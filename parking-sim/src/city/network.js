@@ -1,10 +1,8 @@
 // Lanes of the streets and the ways through the junctions, as paths a car can follow.
 import { BOX, DIR, EDGES, LANE, NODES, STOP_LINE } from './plan.js';
-import { HIGHWAY, onHighway } from './highway.js';
 
 const LEGS = ['n', 'e', 's', 'w']; // clockwise on the map
 const LIMIT = 11.8; // m/s on a street
-const FAST = [26.5, 22]; // on the highway: left and right lane
 const TURN_SPEED = { straight: LIMIT, right: 5, left: 6.6 };
 
 /** right-hand side of a direction on the map (x east, z south) */
@@ -51,7 +49,7 @@ function trail(points) {
       const t = Math.min(1, Math.max(0, (s - at[i]) / (at[i + 1] - at[i])));
       const [a, b] = [points[i], points[i + 1]];
       const turn = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));
-      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw: a.yaw + turn * t };
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw: a.yaw + turn * t, y: a.y ? a.y + (b.y - a.y) * t : b.y ? b.y * t : 0 };
     },
   };
 }
@@ -86,18 +84,18 @@ export function buildNetwork() {
     lane.stop = lane.length - (to.lights ? STOP_LINE - BOX : 1.4); // where the front bumper waits
     join(from, legFrom, to, legTo, lane);
   };
-  const highway = (a, b) => {
-    const n = 280;
-    const span = HIGHWAY.length - 2 * BOX;
+  const highway = (a, b, road) => {
+    const span = road.length - 2 * BOX;
+    const n = Math.round(span / 4);
     for (const back of [false, true]) {
-      const pair = HIGHWAY.lanes.map((off, k) => {
+      const pair = road.lanes.map((off, k) => {
         const points = Array.from({ length: n + 1 }, (_, i) => {
           const s = BOX + (span * i) / n;
-          const p = onHighway(back ? HIGHWAY.length - s : s, back ? -off : off);
+          const p = road.at(back ? road.length - s : s, back ? -off : off);
           return back ? { ...p, yaw: p.yaw - Math.PI } : p;
         });
         const [from, to, leg, legTo] = back ? [b, a, 'w', 'e'] : [a, b, 'e', 'w'];
-        const lane = { ...trail(points), kind: 'lane', id: lanes.length, speed: FAST[k], off, highway: true, from: from.id, node: to.id, leg: legTo, next: [] };
+        const lane = { ...trail(points), kind: 'lane', id: lanes.length, speed: road.fast[k], off, highway: true, road, from: from.id, node: to.id, leg: legTo, next: [] };
         lane.stop = lane.length - (STOP_LINE - BOX);
         join(from, leg, to, legTo, lane);
         return lane;
@@ -109,7 +107,7 @@ export function buildNetwork() {
     const [a, b] = [NODES[e.a], NODES[e.b]];
     const [la, lb] = e.alongX ? ['e', 'w'] : ['s', 'n'];
     if (e.highway) {
-      highway(a, b);
+      highway(a, b, e.road);
       continue;
     }
     add(a, b, la, lb);

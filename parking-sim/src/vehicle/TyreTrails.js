@@ -136,7 +136,7 @@ class Smoke {
     geo.instanceCount = 0;
     this.uniforms = {
       map: { value: puffTexture() }, tone: { value: new THREE.Color(1, 1, 1) }, haze: { value: new THREE.Color() }, reach: { value: new THREE.Vector2(200, 2000) },
-      inside: { value: 0 }, lampMap: shared.lampMap, uLamps: shared.uLamps,
+      inside: { value: 0 }, lampMap: shared.lampMap, uLamps: shared.uLamps, uTunnel: shared.uTunnel,
     };
     this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       transparent: true,

@@ -1,6 +1,7 @@
 // Cameras around the car. The driving views follow it and can be turned with a drag;
 // the free view is a full orbit camera (rotate, pan, zoom) that travels with the car.
 import * as THREE from 'three';
+import { lowRoof } from '../city/highway.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 export const VIEWS = [
@@ -10,6 +11,7 @@ export const VIEWS = [
   { id: 'cockpit', label: 'Из салона', fov: 66 },
   { id: 'free', label: 'Свободная' },
 ];
+const VAULT = 5.7; // metres: the camera stays below this in the tunnel
 const UP = new THREE.Vector3(0, 1, 0);
 const SIDE = new THREE.Vector3(1, 0, 0);
 const STILL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0, look: 0 };
@@ -224,6 +226,7 @@ export class CameraController {
       this.controls.target.add(move);
       this.controls.update();
       if (camera.position.y < 0.4) camera.position.y = 0.4;
+      if (camera.position.y > VAULT && lowRoof(car.position.x, car.position.z) === 1) camera.position.y = VAULT;
       return;
     }
 
@@ -262,13 +265,20 @@ export class CameraController {
     this.follow.copy(car.position).setY(y);
 
     this.pitch = THREE.MathUtils.clamp(this.pitch, 0.04 - view.pitch, 1.5 - view.pitch);
-    const pitch = view.pitch + this.pitch;
+    let pitch = view.pitch + this.pitch;
     const yaw = this.heading + this.yaw;
     const portrait = camera.aspect < 0.8 ? 1.25 : 1;
-    const dist = (view.distance + (view.id === 'top' ? this.behind : 0)) * this.zoom * portrait * (1 + Math.min(car.kmh, 160) * 0.0012);
+    let dist = (view.distance + (view.id === 'top' ? this.behind : 0)) * this.zoom * portrait * (1 + Math.min(car.kmh, 160) * 0.0012);
+    const low = lowRoof(car.position.x, car.position.z);
+    if (low) {
+      const near = Math.min(dist, 11);
+      const flatter = Math.min(pitch, Math.asin(Math.min(1, (VAULT - view.aim - this.follow.y) / near)));
+      pitch += (flatter - pitch) * low;
+      dist += (near - dist) * low;
+    }
     const flat = Math.cos(pitch) * dist;
     const target = new THREE.Vector3(this.follow.x, this.follow.y + view.aim, this.follow.z);
-    if (view.id === 'top' && this.behind) {
+    if (view.id === 'top' && this.behind && !low) {
       target.x -= Math.sin(this.heading) * this.behind;
       target.z -= Math.cos(this.heading) * this.behind;
     }

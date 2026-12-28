@@ -12,6 +12,8 @@ export class PhysicsWorld {
    *   {type:'prism', pts, h, slope}           low convex plate with the outline [[x, z], ...]
    *   {type:'pole', x, z, r, h}
    *   {type:'hull', points, x, z, rot}        convex shape around the given points
+   *   {type:'land', points, index}            open ground of any shape
+   *   low: true: touching it is not a crash
    *   wall: true marks buildings, which the camera must stay out of
    *   kind: what the driver is told after hitting it (see `kindOf`)
    */
@@ -52,6 +54,8 @@ export class PhysicsWorld {
     } else if (s.type === 'hull') {
       const a = (s.rot || 0) / 2;
       desc = C.convexHull(s.points).setTranslation(s.x, 0, s.z).setRotation({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) });
+    } else if (s.type === 'land') {
+      desc = C.trimesh(s.points, s.index);
     } else if (s.type === 'pole') {
       desc = C.cylinder(s.h / 2, s.r).setTranslation(s.x, s.h / 2, s.z);
     } else {
@@ -62,7 +66,7 @@ export class PhysicsWorld {
     }
     const collider = this.world.createCollider(desc.setFriction(0.5).setRestitution(0.05), this.fixed);
     if (s.wall) this.walls.add(collider.handle);
-    if (s.type === 'bump' || s.type === 'prism' || (s.type === 'box' && (s.y || 0) + s.h < 0.3)) this.low.add(collider.handle);
+    if (s.low || s.type === 'land' || s.type === 'bump' || s.type === 'prism' || (s.type === 'box' && (s.y || 0) + s.h < 0.3)) this.low.add(collider.handle);
     this.kinds.set(collider.handle, s.kind || { hull: 'car', pole: 'pole' }[s.type] || (s.wall ? 'wall' : 'object'));
     return collider;
   }

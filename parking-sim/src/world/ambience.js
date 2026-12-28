@@ -9,6 +9,12 @@ const SIZE = 1024;
 const REACH = 21;
 
 const sources = [];
+const roofs = [];
+
+/** There is a roof above this circle (the tunnel): the sky does not light it. */
+export function roofOver(x, z, r) {
+  roofs.push({ x, z, r });
+}
 
 /** Something that lights up the ground below at night. @param power 1 = a street lamp @param h height above the ground */
 export function shine(x, z, { power = 1, h = 8, color = [1, 0.76, 0.47] } = {}) {
@@ -19,10 +25,20 @@ export function shine(x, z, { power = 1, h = 8, color = [1, 0.76, 0.47] } = {}) 
 function paintLampMap() {
   const rows = SIZE * TALL;
   const light = new Float32Array(SIZE * rows * 3);
+  const open = new Uint8Array(SIZE * rows).fill(255);
   for (const { x0, z0, w, d, v0, v1 } of REGIONS) {
     const [top, low] = [Math.round(v0 * rows), Math.round(v1 * rows)];
     const [mx, mz] = [w / SIZE, d / (low - top)];
     const [rx, rz] = [Math.ceil(REACH / mx), Math.ceil(REACH / mz)];
+    for (const s of roofs) {
+      const [cx, cz] = [(s.x - x0) / mx, (s.z - z0) / mz + top];
+      for (let j = Math.max(top, Math.floor(cz - s.r / mz)); j <= Math.min(low - 1, cz + s.r / mz); j++) {
+        for (let i = Math.max(0, Math.floor(cx - s.r / mx)); i <= Math.min(SIZE - 1, cx + s.r / mx); i++) {
+          const d = Math.hypot((i + 0.5 - cx) * mx, (j + 0.5 - cz) * mz);
+          open[j * SIZE + i] = Math.min(open[j * SIZE + i], 255 * Math.min(1, Math.max(0, d - s.r + 1.2)));
+        }
+      }
+    }
     for (const s of sources) {
       const [cx, cz] = [(s.x - x0) / mx, (s.z - z0) / mz + top];
       for (let j = Math.max(top, Math.floor(cz) - rz); j <= Math.min(low - 1, cz + rz); j++) {
@@ -39,7 +55,7 @@ function paintLampMap() {
   const data = new Uint8Array(SIZE * rows * 4);
   for (let i = 0; i < SIZE * rows; i++) {
     for (let c = 0; c < 3; c++) data[i * 4 + c] = 255 * Math.min(1, Math.sqrt(light[i * 3 + c] / 2.5));
-    data[i * 4 + 3] = 255;
+    data[i * 4 + 3] = open[i];
   }
   const t = new THREE.DataTexture(data, SIZE, rows);
   t.minFilter = t.magFilter = THREE.LinearFilter;
@@ -59,6 +75,7 @@ export const shared = {
   uWet: { value: 0 },
   uRain: { value: 0 },
   uTime: { value: 0 },
+  uTunnel: { value: 0 }, // how bright the lamps of the tunnel are; 0 = it is far away
 };
 
 /** Call this once the town stands. */
@@ -75,6 +92,7 @@ THREE.MeshStandardMaterial.prototype.onBeforeCompile = share;
 export const LAMP_GLSL = `
 uniform sampler2D lampMap;
 uniform float uLamps;
+uniform float uTunnel;
 ${REGION_GLSL}vec3 lampLight(vec3 p) {
   if (uLamps <= 0.0) return vec3(0.0);
   vec2 at = regionAt(p.xz);
@@ -94,6 +112,19 @@ vec3 placeInWorld(vec3 toEye) { return cameraPosition - (vec4(toEye, 0.0) * view
 `;
 ShaderChunk.lights_fragment_maps += `
 #if defined( STANDARD ) && defined( RE_IndirectDiffuse )
+  if (uTunnel > 0.0) {
+    vec3 here = placeInWorld(vViewPosition);
+    vec2 roofAt = regionAt(here.xz);
+    float roof = here.y < 7.9 && roofAt.x >= 0.0 ? 1.0 - texture2D(lampMap, roofAt).a : 0.0;
+    if (roof > 0.0) {
+      float up = (vec4(geometryNormal, 0.0) * viewMatrix).y;
+      iblIrradiance *= 1.0 - 0.9 * roof;
+      irradiance += roof * uTunnel * vec3(1.0, 0.9, 0.72) * (0.8 + 0.35 * up);
+      #ifdef RE_IndirectSpecular
+      radiance = mix(radiance, vec3(0.3, 0.27, 0.22) * uTunnel, 0.85 * roof);
+      #endif
+    }
+  }
   if (uLamps > 0.0) {
     vec3 lampSide = (vec4(geometryNormal, 0.0) * viewMatrix).xyz;
     // a wall is lit by what stands in front of it, not by the lamp behind the house
