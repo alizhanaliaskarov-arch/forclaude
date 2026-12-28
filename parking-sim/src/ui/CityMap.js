@@ -1,5 +1,6 @@
 // The map of the city: a small one that turns with the car, and a big one to choose a place on.
-import { BLOCK, BUILDINGS, COAST, EDGES, HALF, ISLANDS, HIGH_PATHS, LAWNS, NODES, PARK_PATHS, PLAZA, POND, SEA_PATHS, STATIONS, STREETS, TOWN, TOWN2, TOWN3, TOWN4, TOWNS, WASHING, YARDS, blockOutline, notchRect, townOf } from '../city/plan.js';
+import { BLOCK, BUILDINGS, COAST, EDGES, HALF, ISLANDS, HIGH_PATHS, LAWNS, NODES, PARK_PATHS, PLAZA, POND, SALON, SEA_PATHS, STATIONS, STREETS, TOWN, TOWN2, TOWN3, TOWN4, TOWNS, WASHES, YARDS, blockOutline, notchRect, townOf } from '../city/plan.js';
+import { DECKS } from '../city/decks.js';
 import { FLYOVER, HIGHWAY, HILL_ROAD, LAKE, LAKE_ROAD, ROADS, SLIPS } from '../city/highway.js';
 import { hillOutline } from '../city/LakeAndHill.js';
 import { BLOCKS, LOT, ROAD, SHOP, STREET } from '../world/layout.js';
@@ -23,9 +24,9 @@ const C = { land: '#2b3a2c', block: '#50555a', lawn: '#3f5a3c', street: '#9ea2a5
 const FONT = '"Sofia Sans Condensed", "Arial Narrow", Arial, sans-serif';
 const { W2: FUEL, A2: FUEL2, M3: FUEL3, R2: FUEL4 } = STATIONS;
 const PLACES = [
-  [['Супермаркет', SHOP.x, SHOP.front - SHOP.depth / 2], ['Заправка', FUEL.x - 30, FUEL.z - 12], ['Автосервис', FUEL.x - 62, FUEL.z + 26], ['Автомойка', WASHING.x, WASHING.z + 13], ['Офисы', 235, 60], ['Парк', 60, 335], ['Торговый центр', 225, 385]],
-  [['Заправка', FUEL2.x - 22, FUEL2.z - 12], ['Автосервис', FUEL2.x - 40, FUEL2.z + 26], ['Гостиница «Маяк»', 1725, -92], ['Гостиница «Прибой»', 1725, 192], ['Парк', 1725, 60], ['Маяк', 1862, 28], ['Море', 1862, 200]],
-  [['Башня «Игла»', 835, 445], ['Заправка', FUEL3.x - 22, FUEL3.z - 12], ['Автосервис', FUEL3.x - 40, FUEL3.z + 26], ['Парк', 733, 420], ['Магазины', 835, 540], ['Башни «Север»', 700, 315]],
+  [['Супермаркет', SHOP.x, SHOP.front - SHOP.depth / 2], ['Заправка', FUEL.x - 30, FUEL.z - 12], ['Автосервис', FUEL.x - 62, FUEL.z + 26], ['Автомойка', WASHES[0].x, WASHES[0].z + 13], ['Паркинг', 271, 98], ['Офисы', 225, 60], ['Парк', 60, 335], ['Торговый центр', 225, 385]],
+  [['Автомойка', WASHES[1].x - 4, WASHES[1].z + 12], ['Заправка', FUEL2.x - 22, FUEL2.z - 12], ['Автосервис', FUEL2.x - 40, FUEL2.z + 26], ['Гостиница «Маяк»', 1725, -92], ['Гостиница «Прибой»', 1725, 192], ['Парк', 1725, 60], ['Маяк', 1862, 28], ['Море', 1862, 200]],
+  [['Башня «Игла»', 835, 445], ['Заправка', FUEL3.x - 22, FUEL3.z - 12], ['Автосервис', FUEL3.x - 40, FUEL3.z + 26], ['Автосалон', SALON.x, SALON.z + 6], ['Паркинг', 925, 340], ['«Меридиан»', 980, 290], ['Парк', 733, 420], ['Магазины', 835, 540], ['Башни «Север»', 692, 284]],
   [['Электростанция', 835, -462], ['Нефтебаза', 700, -462], ['Контейнеры', 962, -474], ['Склады', 690, -312], ['Завод «Маяк»', 835, -326], ['Бетонный завод', 938, -300], ['Заправка', FUEL4.x - 14, FUEL4.z - 12], ['Автосервис', FUEL4.x - 40, FUEL4.z + 26]],
   [],
 ];
@@ -113,7 +114,11 @@ function paint({ x0: left, z0: top, x1: right, z1: low, fine }, k0) {
     const [w, d] = b.side === 'e' || b.side === 'w' ? [b.d, b.w] : [b.w, b.d];
     box(C.house, b.x - w / 2, b.z - d / 2, b.x + w / 2, b.z + d / 2);
   }
-  box(C.house, WASHING.x - WASHING.l / 2, WASHING.z - WASHING.w / 2, WASHING.x + WASHING.l / 2, WASHING.z + WASHING.w / 2);
+  for (const { x, z, l, w } of WASHES) box(C.house, x - l / 2, z - w / 2, x + l / 2, z + w / 2);
+  for (const { rect: [x0, z0, x1, z1] } of DECKS) {
+    box('#6f8fb5', x0, z0, x1, z1);
+    sign(g, (x0 + x1) / 2, (z0 + z1) / 2, 7);
+  }
   for (const k2 of [FUEL.shop, FUEL.wash, FUEL2.shop, FUEL2.wash, FUEL3.shop, FUEL3.wash, FUEL4.shop, FUEL4.wash]) box(C.house, k2.x - k2.w / 2, k2.z - k2.d / 2, k2.x + k2.w / 2, k2.z + k2.d / 2);
   return c;
 }
@@ -296,7 +301,7 @@ export class CityMap {
       }
     }
     const small = w < 460; // too small for the names of three neighbours
-    for (const [text, x, z] of PLACES[this.shown]) if (!small || !/^Авто/.test(text)) label(text, ...at(x, z), size + 1, 800);
+    for (const [text, x, z] of PLACES[this.shown]) if (!small || !/^Авто(сервис|мойка)/.test(text)) label(text, ...at(x, z), size + 1, 800);
     if (target) sign(g, ...at(target.x, target.z), 11);
     g.save();
     g.translate(...at(me.x, me.z));

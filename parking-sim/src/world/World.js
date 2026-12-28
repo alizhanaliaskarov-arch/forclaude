@@ -13,11 +13,15 @@ import { buildRoads } from './Roads.js';
 import { TownBuildings, newBatches } from '../city/Buildings.js';
 import { buildTownGround } from '../city/TownGround.js';
 import { Signals, furnish, water } from '../city/TownProps.js';
-import { BLOCK, COAST, LAMPS } from '../city/plan.js';
+import { BLOCK, COAST, LAMPS, SALON, WASHES } from '../city/plan.js';
 import { Panels, buildHighwayGround, furnishHighway } from '../city/HighwayScene.js';
 import { buildSea, furnishCoast } from '../city/Coast.js';
 import { buildSpeedBumps, signSpeedBumps } from '../city/SpeedBumps.js';
 import { CarWash } from '../city/CarWash.js';
+import { Boards } from '../city/Boards.js';
+import { CarParks } from '../city/CarParks.js';
+import { Showroom } from '../city/Showroom.js';
+import { DECKS } from '../city/decks.js';
 import { buildInterchangeGround, furnishInterchange } from '../city/Interchange.js';
 import { Yards, buildSteam } from '../city/Industry.js';
 import { ROADS, HILL_ROAD, LAKE_ROAD } from '../city/highway.js';
@@ -129,8 +133,15 @@ export class World {
       greenery.group,
     );
 
-    this.wash = new CarWash(matte, metal);
-    this.group.add(this.wash.group);
+    this.washes = WASHES.map((w) => new CarWash(w, matte, metal));
+    this.group.add(...this.washes.map((w) => w.group));
+    const signs = new Boards(anisotropy);
+    const decks = new CarParks(matte, metal, anisotropy, signs);
+    const salon = new Showroom(matte, metal, signs);
+    for (const [mesh, reach] of decks.meshes) this.fade(mesh, reach);
+    for (const h of town.named) signs.add('mall', ...h);
+    this.salon = salon;
+    this.group.add(decks.group, salon.group, signs.mesh());
 
     this.paving = paving;
     this.glare = new Glare(props.glows);
@@ -139,7 +150,7 @@ export class World {
     this.group.add(this.steam, this.glare.points, this.beacons.points);
     lightTheLamps();
 
-    this.solids = [paving, this.lot, props, shop, city, town, greenery, this.wash].flatMap((p) => p.solids);
+    this.solids = [paving, this.lot, props, shop, city, town, greenery, ...this.washes, decks, salon].flatMap((p) => p.solids);
     greenery.sow(quality, paving.meshes, this.solids);
     // invisible fence before the hills; in the east is the sea
     const E = 1200;
@@ -161,5 +172,13 @@ export class World {
     this.town.update(eye);
     const near = eye.x > HILL_ROAD.from[0] - 150 && eye.x < HILL_ROAD.to[0] + 150 && eye.z > 0 && eye.z < 560;
     shared.uTunnel.value = near ? 1.25 : 0;
+    this.salon.group.visible = Math.hypot(eye.x - SALON.x, eye.z - SALON.z) < 700;
+    // the ceilings of the nearest car park keep the daylight out
+    const gap = ({ x, z }) => Math.hypot(eye.x - x, eye.z - z);
+    const deck = DECKS.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+    if (gap(deck) < 300) {
+      shared.uDeck.value.set(...deck.rect);
+      shared.uDeckTop.value = deck.top;
+    } else shared.uDeckTop.value = 0;
   }
 }

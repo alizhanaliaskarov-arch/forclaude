@@ -1,7 +1,8 @@
 // Driving around the city: the traffic, the cars by the kerb, the trips from address to address and
 // what counts as clean driving.
 import { Session } from '../game/Session.js';
-import { SERVICES, WASH_SPOT, nearestOf, townOf } from './plan.js';
+import { SALON, SALON_SPOT, SERVICES, WASH_SPOTS, nearestOf, townOf } from './plan.js';
+import { deckOf } from './decks.js';
 import { Traffic } from './Traffic.js';
 import { TrafficBodies } from './TrafficBodies.js';
 import { TrafficCars, trafficTypes } from './TrafficCars.js';
@@ -51,6 +52,12 @@ export class CityDrive {
     return { ...pose, length: this.spec.length, halfWidth: this.spec.outline.reduce((a, [, w]) => Math.max(a, w), 0) };
   }
 
+  /** The player changed cars at the showroom. */
+  setCar(spec) {
+    this.spec = spec;
+    this.session = new Session({ mode: 'any', par: Infinity }, roomFor(this.spot, spec.length), spec);
+  }
+
   /** The next address. */
   goTo(spot, pose) {
     this.spot = spot;
@@ -80,13 +87,14 @@ export class CityDrive {
   }
 
   goNear(x, z, pose) {
-    for (const [kind, p, r] of [['wash', WASH_SPOT, 11], ...SERVICES.map((s) => ['service', s, 9])]) if (Math.hypot(x - p.x, z - p.z) < r) return this.goErrand(kind, pose, { x, z });
+    for (const [kind, p, r] of [...WASH_SPOTS.map((s) => ['wash', s, 11]), ['salon', SALON_SPOT, 10], ['salon', SALON, 24], ...SERVICES.map((s) => ['service', s, 9])]) if (Math.hypot(x - p.x, z - p.z) < r) return this.goErrand(kind, pose, { x, z });
     this.goTo(nearestSpot(this.free, x, z), pose);
   }
 
-  /** An errand is a place the player drives to for the car's sake; nobody pays for the way. @param kind 'service', 'wash' or 'fuel' */
+  /** An errand is a place the player drives to for the car's sake; nobody pays for the way. @param kind 'service', 'wash', 'salon' or 'fuel' */
   goErrand(kind, pose, near = pose) {
-    this.goTo(kind === 'wash' ? WASH_SPOT : nearestOf(kind === 'service' ? SERVICES : this.free.filter((s) => s.kind === 'pump'), near), pose);
+    const list = { wash: WASH_SPOTS, service: SERVICES, salon: [SALON_SPOT] }[kind] || this.free.filter((s) => s.kind === 'pump');
+    this.goTo(nearestOf(list, near), pose);
     this.errand = kind;
   }
 
@@ -97,7 +105,12 @@ export class CityDrive {
   }
 
   atWash(pose) {
-    return Math.abs(pose.speed) < 0.15 && Math.abs(pose.x - WASH_SPOT.x) < 1.3 && Math.abs(pose.z - WASH_SPOT.z) < 0.9 && Math.abs(Math.sin(pose.yaw)) > 0.97;
+    return Math.abs(pose.speed) < 0.15 && WASH_SPOTS.some((s) => Math.abs(pose.x - s.x) < 1.3 && Math.abs(pose.z - s.z) < 0.9) && Math.abs(Math.sin(pose.yaw)) > 0.97;
+  }
+
+  /** Does the car stand at the door of the showroom? */
+  atSalon(pose) {
+    return Math.abs(pose.speed) < 0.15 && Math.abs(pose.x - SALON_SPOT.x) < 3.4 && Math.abs(pose.z - SALON_SPOT.z) < 6;
   }
 
   /** Does the car stand in front of the workshop? */
@@ -113,6 +126,13 @@ export class CityDrive {
   /** What the arrow points to: along the streets first, straight to the place at the end. */
   guide(pose) {
     const direct = Math.hypot(this.spot.x - pose.x, this.spot.z - pose.z);
+    // in a car park with floors: round the ramp, up or down
+    const here = deckOf(pose.x, pose.z);
+    const { deck } = this.spot;
+    if (here || (deck && direct < 45)) {
+      const next = (here || deck).way(pose, (here || deck) === deck ? this.spot : null);
+      if (next) return { ...next, d: Math.max(direct, Math.hypot(next.x - pose.x, next.z - pose.z)) };
+    }
     if (direct < 28 || !this.route) return { x: this.spot.x, z: this.spot.z, d: direct };
     return { ...along(this.route, 24), d: Math.max(direct, this.route.length) };
   }

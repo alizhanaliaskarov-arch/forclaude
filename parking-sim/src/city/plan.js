@@ -2,6 +2,7 @@
 // buildings, trees and lamps. Plain numbers without rendering, shared by the scenery, the traffic,
 // the map and the tests. Metres; x = east, z = south. All streets have one lane each way.
 import { mulberry32 } from '../world/random.js';
+import { APRON, DECKS, D as DECK_DEPTH, Deck } from './decks.js';
 import { CROSS, HIGHWAY, HILL_ROAD, LAKE_ROAD, LINKS, SLIPS, linkAt, nearHighway, onHill, onLake, roadAt } from './highway.js';
 
 export const HALF = 5; // from the middle of a street to the kerb
@@ -185,7 +186,7 @@ export const BLOCK = {
   W1: { x0: -295, z0: -175, x1: -155, z1: -15, kind: 'houses', notches: [bay('e', -95, 3), bay('s', -225, 3)] },
   E1: { x0: 155, z0: -175, x1: 295, z1: -15, kind: 'houses', notches: [bay('w', -95, 3), bay('s', 225, 3)] },
   W2: { x0: -295, z0: -5, x1: -155, z1: 156, kind: 'fuel', notches: [yard('e', 42, 98, 30, 'fuel'), yard('e', 106, 134, 45, 'wash'), bay('n', -225, 4), bay('s', -225, 4)] },
-  E2: { x0: 155, z0: -5, x1: 295, z1: 156, kind: 'offices', notches: [yard('w', 34, 102, 23.4, 'stalls'), bay('e', 75, 5), bay('s', 225, 4)] },
+  E2: { x0: 155, z0: -5, x1: 295, z1: 156, kind: 'offices', notches: [yard('w', 34, 102, 23.4, 'stalls'), yard('e', 52.5, 97.5, APRON + DECK_DEPTH, 'deck'), bay('s', 225, 4)] },
   S1: { x0: -145, z0: 166, x1: 145, z1: 295, kind: 'court', notches: [bay('s', -80, 5), bay('s', 75, 5), bay('w', 230, 4), bay('e', 230, 4)] },
   W3: { x0: -295, z0: 166, x1: -155, z1: 295, kind: 'flats', notches: [bay('n', -225, 4), bay('e', 230, 4), bay('s', -225, 5)] },
   E3: { x0: 155, z0: 166, x1: 295, z1: 295, kind: 'flats', notches: [bay('n', 225, 4), bay('w', 230, 4), bay('s', 225, 5)] },
@@ -197,7 +198,7 @@ export const BLOCK = {
   A1: { x0: 1405, z0: -125, x1: 1525, z1: 5, kind: 'houses', sea: true, notches: [bay('e', -60, 3), bay('s', 1465, 4)] },
   B1: { x0: 1535, z0: -125, x1: 1655, z1: 5, kind: 'centre', sea: true, notches: [bay('n', 1595, 5), bay('w', -60, 4), bay('s', 1595, 5)] },
   C1: { x0: 1665, z0: -125, x1: 1785, z1: 5, kind: 'hotels', sea: true, notches: [yard('w', -104, -14, 23.4, 'stalls'), bay('e', -60, 6), bay('s', 1725, 4)] },
-  A2: { x0: 1405, z0: 15, x1: 1525, z1: 145, kind: 'fuel', sea: true, notches: [yard('e', 42, 98, 30, 'fuel'), bay('n', 1465, 4), bay('s', 1465, 4)] },
+  A2: { x0: 1405, z0: 15, x1: 1525, z1: 145, kind: 'fuel', sea: true, notches: [yard('e', 42, 98, 30, 'fuel'), yard('e', 106, 134, 45, 'wash'), bay('n', 1465, 4), bay('s', 1465, 4)] },
   B2: { x0: 1535, z0: 15, x1: 1655, z1: 145, kind: 'centre', sea: true, notches: [bay('n', 1595, 5), bay('w', 80, 5), bay('e', 80, 5), bay('s', 1595, 5)] },
   C2: { x0: 1665, z0: 15, x1: 1785, z1: 145, kind: 'park', sea: true, notches: [bay('n', 1725, 5), bay('w', 80, 5), bay('e', 80, 6), bay('s', 1725, 4)] },
   A3: { x0: 1405, z0: 155, x1: 1525, z1: 285, kind: 'flats', sea: true, notches: [bay('n', 1465, 4), bay('e', 220, 4), bay('s', 1465, 4)] },
@@ -206,7 +207,7 @@ export const BLOCK = {
   // the business district: K, L, M from west to east
   K1: { x0: 645, z0: 255, x1: 765, z1: 375, kind: 'offices', high: true, notches: [yard('e', 270, 360, 23.4, 'stalls'), bay('n', 705, 5), bay('w', 315, 5)] },
   L1: { x0: 775, z0: 255, x1: 895, z1: 375, kind: 'offices', high: true, notches: [bay('n', 835, 6), bay('w', 315, 5), bay('e', 315, 5), bay('s', 835, 5)] },
-  M1: { x0: 905, z0: 255, x1: 1025, z1: 375, kind: 'flats', high: true, notches: [bay('n', 965, 5), bay('w', 315, 5), bay('e', 315, 5)] },
+  M1: { x0: 905, z0: 255, x1: 1025, z1: 375, kind: 'mall', high: true, notches: [bay('n', 965, 5), yard('w', 292.5, 337.5, APRON + DECK_DEPTH, 'deck'), bay('e', 315, 5)] },
   K2: { x0: 645, z0: 385, x1: 765, z1: 505, kind: 'park', high: true, notches: [bay('n', 705, 4), bay('e', 445, 6), bay('s', 705, 5)] },
   L2: { x0: 775, z0: 385, x1: 895, z1: 505, kind: 'square', high: true, notches: [bay('n', 835, 6), bay('w', 445, 6), bay('e', 445, 6), bay('s', 835, 6)] },
   M2: { x0: 905, z0: 385, x1: 1025, z1: 505, kind: 'offices', high: true, notches: [yard('w', 400, 490, 23.4, 'stalls'), bay('n', 965, 4), bay('s', 965, 5)] },
@@ -375,6 +376,8 @@ export const ISLANDS = [];
 /** Places to park: {x, z, yaw, w, l, block, side, kind: 'bay' | 'stall' | 'pump', nose?}. */
 export const SPOTS = [];
 const ENTRANCE = 9;
+/** The multi-storey car parks: how many floors above the ground, and their names. */
+const DECK_OF = { E2: { levels: 3, name: 'Восточный' }, M1: { levels: 4, name: 'Меридиан' } };
 for (const b of Object.values(BLOCK)) {
   for (const n of b.notches) {
     const yaw = BESIDE[n.side];
@@ -389,6 +392,13 @@ for (const b of Object.values(BLOCK)) {
     const [ix, iz] = onSide(b, n.side, mid, 2.5);
     const half = (n.to - n.from) / 2 - ENTRANCE;
     ISLANDS.push({ x: ix, z: iz, halfW: b.notches && (n.side === 'n' || n.side === 's') ? half : 2.1, halfL: n.side === 'n' || n.side === 's' ? 2.1 : half, kind: n.kind, town: b.town });
+    if (n.kind === 'deck') {
+      const [x, z] = onSide(b, n.side, mid, 0);
+      const [ox, oz] = DIR[n.side];
+      const deck = new Deck({ x, z, n: [-ox || 0, -oz || 0], ...DECK_OF[b.id], block: b.id, side: n.side, town: b.town });
+      DECKS.push(deck);
+      SPOTS.push(...deck.spots);
+    }
     if (n.kind !== 'stalls') continue;
     const out = { n: NORTH, e: EAST, s: SOUTH, w: WEST }[n.side]; // towards the street
     for (const [deep, nose, len] of [[5 + 2.6, out, 2 * half - 2], [n.depth - 2.7, out + Math.PI, n.to - n.from - 3]]) {
@@ -434,8 +444,15 @@ for (const s of SPOTS) s.town = BLOCK[s.block].town;
 export const nearestOf = (list, { x, z }) => list.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
 
 /** The car wash: a bay open at both ends, along x; one drives in from the street and out at the back. */
-export const WASHING = { x: -179, z: 112, l: 12, w: 5.2, h: 3.3 };
-export const WASH_SPOT = { x: WASHING.x, z: WASHING.z, yaw: WEST, w: 3.4, l: 7, block: 'W2', side: 'e', kind: 'wash', town: 0 };
+const WASHING = { x: -179, z: 112, l: 12, w: 5.2, h: 3.3 };
+export const WASHES = [WASHING, moved(WASHING)];
+export const WASH_SPOTS = WASHES.map(({ x, z }, i) => ({ x, z, yaw: WEST, w: 3.4, l: 7, block: ['W2', 'A2'][i], side: 'e', kind: 'wash', town: i }));
+
+/** The car showroom: a glass hall; at its entrance one can change into another car of one's own. */
+export const SALON = { x: 720, z: 341, w: 40, d: 38, h: 7.6, side: 'e', block: 'K1' };
+/** Stands for the cars in the hall. */
+export const SHOW_STANDS = [[12.5, -13], [12.5, 13], [3, -13.5], [3, 0], [3, 13.5], [-7.5, 0]].map(([x, z], i) => ({ x: SALON.x + x, z: SALON.z + z, yaw: [2.3, 0.9, 2.6, 1.9, 0.5, 1.57][i] }));
+export const SALON_SPOT = { x: 750.9, z: 341, yaw: SOUTH, w: 3.2, l: 7, block: 'K1', side: 'e', kind: 'salon', town: 2 };
 
 // ---------------------------------------------------------------- buildings
 /**
@@ -543,7 +560,8 @@ export const POND = { x: 88, z: 372, a: 19, b: 12 };
   // offices
   add({ kind: 'tower', x: 205, z: 45, w: 24, d: 24, floors: 14, side: 'w', block: 'E2' });
   add({ kind: 'tower', x: 205, z: 91, w: 30, d: 21, floors: 9, side: 'w', block: 'E2' });
-  add({ kind: 'tower', x: 248, z: 68, w: 36, d: 21, floors: 18, side: 'w', block: 'E2' });
+  add({ kind: 'tower', x: 241, z: 68, w: 36, d: 21, floors: 18, side: 'w', block: 'E2' });
+  for (const { rect, levels, block, side } of DECKS) BUILDINGS.push({ kind: 'deck', block, side, floors: levels + 1, x: (rect[0] + rect[2]) / 2, z: (rect[1] + rect[3]) / 2, w: 0, d: 0, rect });
   row(B.E2, 'n', 164, 286, 14, [3, 6]);
   row(B.E2, 's', 164, 286, 14, [3, 6]);
 
@@ -615,7 +633,7 @@ export const POND = { x: 88, z: 372, a: 19, b: 12 };
   LAWNS.W4 = [inner(B.W4, 29)];
   LAWNS.S2 = [inner(B.S2, 29)];
   LAWNS.W2 = [[-289.2, 26, -204, 126]];
-  LAWNS.E2 = [[182, 27, 289.2, 126]];
+  LAWNS.E2 = [[182, 27, 252, 126], [253, 27, 289.2, 48], [253, 108, 289.2, 126]];
   LAWNS.E4 = [];
 
   // ---------------------------------------------------------------- the city by the sea
@@ -627,7 +645,7 @@ export const POND = { x: 88, z: 372, a: 19, b: 12 };
     row(b, 'e', b.z0 + 26, b.z1 - 26, 13, [2, 4]);
   }
   row(B.A2, 'n', 1414, 1516, 14, [2, 4]);
-  row(B.A2, 's', 1414, 1516, 14, [2, 4]);
+  row(B.A2, 's', 1414, 1474, 14, [2, 4]);
   flats(B.A2, 'w', 80, 16, 5);
   flats(B.A3, 'n', 1441, 16, 5);
   flats(B.A3, 'n', 1489, 16, 5);
@@ -668,12 +686,11 @@ export const POND = { x: 88, z: 372, a: 19, b: 12 };
   /** A skyscraper; `style` = its shape, see Skyscrapers.js; `glass` = its colour. */
   const sky = (block, x, z, w, d, floors, style, glass, side = 's') => add({ kind: 'sky', x, z, w, d, floors, style, glass, side, block });
   sky('K1', 690, 288, 34, 28, 38, 'steps', 0, 'e');
-  sky('K1', 690, 341, 36, 26, 25, 'slab', 1, 'e');
+  sky('K1', 673, 341, 36, 22, 25, 'slab', 1, 'e');
+  add({ kind: 'salon', ...SALON, floors: 2 });
   sky('L1', 811, 317, 32, 32, 44, 'cut', 2);
   sky('L1', 861, 311, 28, 34, 31, 'round', 0);
-  flats(B.M1, 'n', 938, 17, 14);
-  flats(B.M1, 'n', 991, 17, 17);
-  flats(B.M1, 's', 965, 17, 16);
+  add({ kind: 'mall', x: 977, z: 315, w: 98, d: 58, floors: 4, side: 'e', block: 'M1', named: true });
   sky('K2', 683, 424, 27, 27, 33, 'round', 3, 'w');
   sky('K2', 683, 467, 27, 27, 28, 'round', 3, 'w');
   sky('L2', 835, 445, 42, 42, 58, 'spire', 0);
@@ -689,15 +706,16 @@ export const POND = { x: 88, z: 372, a: 19, b: 12 };
   row(B.M3, 'n', 914, 1016, 14, [5, 8]);
   row(B.M3, 's', 914, 1016, 14, [4, 7]);
   sky('M3', 937, 575, 28, 26, 23, 'slab', 0, 'w');
-  PLAY.push({ x: 965, z: 315 }, { x: 715, z: 575 });
+  PLAY.push({ x: 715, z: 575 });
   alongStreets(blocksOf(2));
   LAWNS.K1 = [];
+  LAWNS.M1 = [[912, 262, 943, 287], [912, 343, 943, 368.5]];
   LAWNS.L1 = [[783, 341, 887, 366]];
   LAWNS.M2 = [[994, 392, 1019, 498]];
   LAWNS.L2 = [[784, 394, 808, 418], [862, 394, 886, 418], [784, 472, 808, 496], [862, 472, 886, 496]];
   LAWNS.L3 = [inner(B.L3, 29)];
   LAWNS.M3 = [];
-  for (const id of ['M1', 'K2', 'K3']) LAWNS[id] = [inner(B[id], BAY.depth + PAVEMENT)];
+  for (const id of ['K2', 'K3']) LAWNS[id] = [inner(B[id], BAY.depth + PAVEMENT)];
   // ---------------------------------------------------------------- the works
   /** Something big of the industry, drawn by Industry.js; h = its height, round = a cylinder. */
   const works = (block, type, x, z, w, d, h, side = 's', more = {}) => add({ kind: 'works', type, x, z, w, d, h, floors: h / 3, side, block, ...more });
@@ -722,11 +740,11 @@ export const POND = { x: 88, z: 372, a: 19, b: 12 };
   YARDS.Q2[3] = -276.5;
   YARDS.R2[2] = 973;
   const onLawn = (id) => (x, z) => LAWNS[id].some((q) => x > q[0] + 1.5 && x < q[2] - 1.5 && z > q[1] + 1.5 && z < q[3] - 1.5);
-  for (const [id, count] of [['M1', 20], ['K2', 34], ['K3', 22], ['L1', 12], ['L2', 20], ['M2', 9], ['L3', 8]]) scatter(B[id], count, 4, onLawn(id));
+  for (const [id, count] of [['M1', 9], ['K2', 34], ['K3', 22], ['L1', 12], ['L2', 20], ['M2', 9], ['L3', 8]]) scatter(B[id], count, 4, onLawn(id));
 }
 
 /** Walks of the park between the towers and on the lawns of the business district. */
-export const HIGH_PATHS = [[700.5, 390.8, 703.5, 499.2], [703.5, 443.5, 759.2, 446.5], [650.8, 443.5, 700.5, 446.5], [663.5, 575, 759.2, 577.5], [910.8, 332, 1019.2, 334.5]];
+export const HIGH_PATHS = [[700.5, 390.8, 703.5, 499.2], [703.5, 443.5, 759.2, 446.5], [650.8, 443.5, 700.5, 446.5], [663.5, 575, 759.2, 577.5]];
 /** Gravel walks of the park: [x0, z0, x1, z1]. */
 export function PARK_PATHS() {
   const b = BLOCK.S3;

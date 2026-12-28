@@ -95,7 +95,7 @@ const PARTS = {
 
 function queue() {
   // somebody stands in the lane for a minute, then leaves
-  const t = new Traffic(TYPES, { count: 70, seed: 4, near: [0, 330] });
+  const t = new Traffic(TYPES, { count: 70, seed: 4, near: [25, 330] });
   const p = { ...me, x: 60, z: 163.5 };
   t.start(p);
   let close = Infinity;

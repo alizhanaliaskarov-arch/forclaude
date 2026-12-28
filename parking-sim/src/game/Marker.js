@@ -108,7 +108,7 @@ export class Marker {
     }
     add(new THREE.PlaneGeometry(w, 0.9), this.walls, 0, 0.47, l / 2);
     add(flat(1.94, 4.85), this.car, 0, 0.024, 0, tail ? 0 : Math.PI);
-    this.place.position.set(target.x, 0, target.z);
+    this.place.position.set(target.x, target.y || 0, target.z);
     this.place.rotation.y = target.yaw;
     this.group.visible = true;
   }
@@ -148,7 +148,7 @@ export class Marker {
     const wait = gate ? 0.35 : 1; // the place stays dim until all gates are passed
     this.walls.opacity = wait * (0.55 + 0.45 * pulse);
     this.car.opacity = wait * (fit && fit.distance < 2.6 ? 0.25 : 0.62);
-    this.pointer.position.set(next.x, (gate ? (next.w > 8 ? 3.8 : 2.5) : 3.1) + 0.22 * pulse, next.z);
+    this.pointer.position.set(next.x, (next.y || 0) + (gate ? (next.w > 8 ? 3.8 : 2.5) : next.y === undefined ? 3.1 : 2.1) + (next.y === undefined ? 0.22 : 0.1) * pulse, next.z);
     this.pointer.rotation.y = this.time * 1.4;
     this.pointer.visible = !(fit && fit.distance < 3.2);
   }

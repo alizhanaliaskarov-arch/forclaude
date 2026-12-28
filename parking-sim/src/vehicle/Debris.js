@@ -51,8 +51,9 @@ export class Debris {
     this.busy = false;
   }
 
-  /** @param at {x, y, z, dx, dz}: the place and the push on the car @param v how hard @param kinds what breaks */
-  burst(at, v, kinds, speed) {
+  /** @param floor height of what the bits fall on
+   * @param at {x, y, z, dx, dz}: the place and the push on the car @param v how hard @param kinds what breaks */
+  burst(at, v, kinds, speed, floor = 0) {
     const n = Math.min(26, Math.round((v - 1.5) * 4));
     for (let i = 0; i < n; i++) {
       const b = this.bits[this.next];
@@ -64,6 +65,7 @@ export class Debris {
       b.r.set(Math.random() * 6, Math.random() * 6, 0);
       b.size = 0.5 + Math.random() * 1.1;
       b.still = false;
+      b.floor = floor + 0.02;
       this.mesh.setColorAt(this.bits.indexOf(b), new THREE.Color(COLORS[kinds[i % kinds.length]]));
     }
     if (n > 0) this.mesh.instanceColor.needsUpdate = this.busy = true;
@@ -94,8 +96,8 @@ export class Debris {
           b.p.addScaledVector(b.v, dt);
           b.r.x += dt * 9;
           b.r.y += dt * 6;
-          if (b.p.y < 0.02) {
-            b.p.y = 0.02;
+          if (b.p.y < b.floor) {
+            b.p.y = b.floor;
             b.v.multiplyScalar(0.4);
             b.v.y = Math.abs(b.v.y);
             if (b.v.length() < 0.5) {

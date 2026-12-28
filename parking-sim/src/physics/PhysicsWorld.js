@@ -11,7 +11,7 @@ export class PhysicsWorld {
    *   {type:'bump', x, z, w, d, h, slope}     low box with sloped sides that wheels can climb
    *   {type:'prism', pts, h, slope}           low convex plate with the outline [[x, z], ...]
    *   {type:'pole', x, z, r, h}
-   *   {type:'hull', points, x, z, rot}        convex shape around the given points
+   *   {type:'hull', points, x, z, y?, rot}        convex shape around the given points
    *   {type:'land', points, index}            open ground of any shape
    *   low: true: touching it is not a crash
    *   wall: true marks buildings, which the camera must stay out of
@@ -53,7 +53,7 @@ export class PhysicsWorld {
       desc = C.convexHull(new Float32Array(p));
     } else if (s.type === 'hull') {
       const a = (s.rot || 0) / 2;
-      desc = C.convexHull(s.points).setTranslation(s.x, 0, s.z).setRotation({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) });
+      desc = C.convexHull(s.points).setTranslation(s.x, s.y || 0, s.z).setRotation({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) });
     } else if (s.type === 'land') {
       desc = C.trimesh(s.points, s.index);
     } else if (s.type === 'pole') {
@@ -134,6 +134,12 @@ export class PhysicsWorld {
     const seen = (c) => !this.low.has(c.handle);
     const hit = this.world.castRay(new this.R.Ray(from, dir), max, true, undefined, undefined, undefined, body, seen);
     return hit ? hit.timeOfImpact : max;
+  }
+
+  /** Height of the floor below a point: the ground, a bridge, a storey of a car park. */
+  floorBelow({ x, y, z }) {
+    const hit = this.world.castRay(new this.R.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), 30, true, undefined, undefined, undefined, undefined, (c) => this.low.has(c.handle));
+    return hit ? y - hit.timeOfImpact : 0;
   }
 
   /** How far one can see from `from` towards `to` before a building is in the way, 0..1. */

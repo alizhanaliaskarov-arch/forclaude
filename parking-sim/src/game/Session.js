@@ -77,6 +77,7 @@ export class Session {
     }
     this.fit = measure(pose, this.target, this.outline);
     const right = this.level.mode === 'any' || this.fit.tail === (this.level.mode === 'tail');
+    if (this.target.y !== undefined && Math.abs((pose.up || 0) - this.target.y) > 0.8) this.fit.inside = false; // on another floor
     this.fit.ok = this.fit.inside && right;
     this.fit.wrongWay = this.fit.inside && !right;
     this.hold = this.fit.ok && Math.abs(pose.speed) < 0.12 ? this.hold + dt : 0;

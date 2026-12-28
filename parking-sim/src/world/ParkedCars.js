@@ -194,7 +194,7 @@ export function carShapes(gltf) {
   });
 }
 
-export const carSolids = (cars, shapes) => cars.map((c) => ({ type: 'hull', points: shapes[c.type].points, x: c.x, z: c.z, rot: c.yaw, kind: 'car' }));
+export const carSolids = (cars, shapes) => cars.map((c) => ({ type: 'hull', points: shapes[c.type].points, x: c.x, y: c.y || 0, z: c.z, rot: c.yaw, kind: 'car' }));
 
 export const WHOLE = [0, 0, 0, 0];
 
@@ -239,7 +239,7 @@ export class ParkedCars {
     this.timer = 0;
   }
 
-  /** Replaces all cars. @param cars list of {type 0..2, x, z, yaw, paint, plate} */
+  /** Replaces all cars. @param cars list of {type 0..2, x, z, y?, yaw, paint, plate} */
   setCars(cars) {
     for (const c of cars) c.dent = null;
     this.cars = cars;
@@ -249,7 +249,7 @@ export class ParkedCars {
       set.list = cars.filter((c) => c.type === type);
       set.list.forEach((c, i) => {
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw);
-        c.matrix = new THREE.Matrix4().compose(new THREE.Vector3(c.x, 0, c.z), q, new THREE.Vector3(1, 1, 1));
+        c.matrix = new THREE.Matrix4().compose(new THREE.Vector3(c.x, c.y || 0, c.z), q, new THREE.Vector3(1, 1, 1));
         c.color = new THREE.Color(c.paint);
         c.cell = plateCell(c.plate);
         set.caster.setMatrixAt(i, c.matrix);
@@ -302,7 +302,7 @@ export class ParkedCars {
     for (const { list, levels } of this.sets) {
       const n = [0, 0, 0];
       for (const c of list) {
-        const d = Math.hypot(c.x - eye.x, c.z - eye.z, eye.y);
+        const d = Math.hypot(c.x - eye.x, c.z - eye.z, eye.y - (c.y || 0));
         if (d > 380) continue; // a few pixels at best
         const level = d < this.reach[0] ? 0 : d < this.reach[1] ? 1 : 2;
         const mesh = levels[level];

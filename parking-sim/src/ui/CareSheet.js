@@ -1,5 +1,5 @@
 // The small sheet over the instruments while the car stands: doors, petrol pump, car wash.
-const FIRST = { pump: 'full', filling: 'stop', wash: 'wash', doors: 'all' };
+const FIRST = { pump: 'full', filling: 'stop', wash: 'wash', doors: 'all', salon: 'next' };
 const button = (act, text, kind = '', off = false) => `<button type="button" class="act small ${kind}" data-care="${act}"${off ? ' disabled' : ''}>${text}</button>`;
 const bar = (share) => `<i class="bar"><i style="transform:scaleX(${share.toFixed(3)})"></i></i>`;
 const NAMES = { hood: 'Капот', boot: 'Багажник', door_fl: 'Передняя левая дверь', door_fr: 'Передняя правая дверь', door_rl: 'Задняя левая дверь', door_rr: 'Задняя правая дверь' };
@@ -38,6 +38,7 @@ const SHEET = {
   pump: ({ words, fuel, tank, share, full, can }) => `<p><b>${words.at}</b><span>${words.holds} ${fuel} из ${tank} ${words.unit}</span></p>${bar(share)}<div class="care-row">${button('full', `${full.all ? words.full : `${Math.floor(full.litres)} ${words.unit}`}<small>${full.cost}</small>`, 'main')}${can ? button('can', `${Math.round(can.litres)} ${words.unit}<small>${can.cost}</small>`) : ''}</div>`,
   filling: ({ words, litres, cost, share }) => `<p><b class="count">${litres} ${words.unit}</b><span class="count">${cost}</span></p>${bar(share)}<div class="care-row">${button('stop', 'Хватит', 'main')}</div>`,
   wash: ({ price, can, dirty }) => `<p><b>Автомойка</b><span>${dirty ? 'Машина грязная' : 'Машина почти чистая'}</span></p><div class="care-row">${button('wash', `${can ? 'Помыть' : 'Не хватает денег'}<small>${price}</small>`, 'main', !can)}</div>`,
+  salon: ({ name, at, off }) => `<p><b>Автосалон</b><span>${name}, ${at}</span></p><div class="care-row">${button('prev', 'Предыдущая', '', off)}${button('next', 'Следующая', 'main', off)}</div>`,
   washing: ({ title, share }) => `<p><b>${title}</b></p>${bar(share)}`,
 };
 

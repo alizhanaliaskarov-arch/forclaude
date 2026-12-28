@@ -161,6 +161,11 @@ export class Progress {
     return Object.values(this.levels).reduce((a, r) => a + r.stars, 0);
   }
 
+  /** Ids of the cars one may drive, as they stand in the garage. */
+  get mine() {
+    return CARS.filter((c) => this.has(c)).map((c) => c.id);
+  }
+
   /** Does this car belong to the player? */
   has(item) {
     return !item.price || this.owned.has(item.id);

@@ -189,6 +189,7 @@ export class TownBuildings {
     this.canopies = [];
     this.meshes = []; // {id, mesh}
     this.glassMaterial = curtainWall();
+    this.named = []; // signs for Boards: [x, y, z, w, h, yaw]
     this.beacons = []; // red lights on the highest roofs
   }
 
@@ -201,7 +202,7 @@ export class TownBuildings {
     this.glass = new Glass();
     let n = 0;
     for (const h of BUILDINGS) {
-      if (h.block !== id) continue;
+      if (h.block !== id || h.kind === 'deck' || h.kind === 'salon') continue; // CarParks.js, Showroom.js
       if (h.kind === 'flats') this.flats(this.walls, h, WALLS[n++ % WALLS.length], batches);
       else if (h.round) {
         drawWorks(this, h);
@@ -501,7 +502,8 @@ export class TownBuildings {
     const f = this.frame(h);
     const { box, at } = f;
     const { w, d } = h;
-    const H = 9;
+    const H = h.named ? 13 : 9;
+    const accent = h.named ? 0x5a2350 : 0x173a5e;
     this.sides(h, f, (p, dir, n, len, face) => {
       const cols = Math.round(len / 4);
       const cw = len / cols;
@@ -511,7 +513,7 @@ export class TownBuildings {
         const door = open && Math.abs(c - (cols - 1) / 2) < 2;
         if (open) {
           this.fronts.panel(at2(0), dir, cw, 4, n, FRONT[door ? 3 : c % 3], 0xffffff);
-          this.fronts.panel(at2(4), dir, cw, H - 4, n, c % 5 ? GLASS[c % 4] : PLASTER, 0xe4e7e8);
+          for (let y = 4; y < H - 1; y += 4.5) this.fronts.panel(at2(y), dir, cw, Math.min(4.5, H - y), n, c % 5 ? GLASS[(c + Math.floor(y)) % 4] : PLASTER, 0xe4e7e8);
           continue;
         }
         // the other sides: a stone foot, metal cladding in bays, a strip of windows, gates for the lorries
@@ -522,24 +524,28 @@ export class TownBuildings {
         this.fronts.panel(at2(1.1), dir, cw, 3.1, n, gate || bay ? GATE : PLASTER, gate ? 0x8d969c : tone);
         this.fronts.panel(at2(4.2), dir, cw, 2.9, n, bay ? GATE : PLASTER, tone);
         this.fronts.panel(at2(7.1), dir, cw, 1.4, n, GLASS[c % 4], 0xc8d2d8);
-        this.fronts.panel(at2(8.5), dir, cw, H - 8.5, n, PLASTER, tone);
+        this.fronts.panel(at2(8.5), dir, cw, Math.min(H, 9) - 8.5, n, PLASTER, tone);
+        if (H > 9) for (const [y, piece, high] of [[9, bay ? GATE : PLASTER, 1.6], [10.6, GLASS[(c + 2) % 4], 1.6], [12.2, PLASTER, 0.8]]) this.fronts.panel(at2(y), dir, cw, high, n, piece, tone);
         const mid = [p[0] + dir[0] * (c + 0.5) * cw, p[1] + dir[1] * (c + 0.5) * cw];
         const [bx, bz] = dir[0] ? [cw, 0.12] : [0.12, cw];
-        this.b.matte.box(0x173a5e, mid[0] + n[0] * 0.06, 4.1, mid[1] + n[1] * 0.06, bx, 0.22, bz);
+        this.b.matte.box(accent, mid[0] + n[0] * 0.06, 4.1, mid[1] + n[1] * 0.06, bx, 0.22, bz);
         if (gate) this.b.matte.box(0x3a4046, mid[0] + n[0] * 0.8, 4.3, mid[1] + n[1] * 0.8, dir[0] ? cw + 0.4 : 1.6, 0.2, dir[0] ? 1.6 : cw + 0.4);
         if (c % 3 === 0) this.b.metal.box(0x59626a, at2(0)[0] + n[0] * 0.08, 0, at2(0)[2] + n[1] * 0.08, 0.16, H, 0.16);
       }
     });
     box('matte', 0x5b6166, 0, H - 0.05, 0, w, 0.08, d);
     for (const s of [-1, 1]) {
-      box('matte', 0x173a5e, 0, H, s * (d / 2 - 0.15), w + 0.2, 0.9, 0.4);
-      box('matte', 0x173a5e, s * (w / 2 - 0.15), H, 0, 0.4, 0.9, d);
+      box('matte', accent, 0, H, s * (d / 2 - 0.15), w + 0.2, 0.9, 0.4);
+      box('matte', accent, s * (w / 2 - 0.15), H, 0, 0.4, 0.9, d);
     }
-    box('matte', 0x173a5e, 0, 0, d / 2 + 0.6, 26, 11.4, 1.6);
+    box('matte', accent, 0, 0, d / 2 + 0.6, 26, H + 2.4, 1.6);
     box('matte', 0xe8e6df, 0, 4.1, d / 2 + 2.6, 26, 0.3, 5);
     for (const a of [-12, -4, 4, 12]) box('metal', 0xb9bfc4, a, 0, d / 2 + 4.6, 0.3, 4.1, 0.3);
     const [px, pz] = at(-10, d / 2 + 1.42);
-    this.fronts.panel([px, 5.6, pz], f.u, 20, 4.6, f.n, SIGN[16], 0xffffff);
+    if (h.named) {
+      const [sx, sz] = at(0, d / 2 + 1.43);
+      this.named.push([sx, 8.4, sz, 20, 4, f.ry]);
+    } else this.fronts.panel([px, 5.6, pz], f.u, 20, 4.6, f.n, SIGN[16], 0xffffff);
     for (let i = 0; i < 4; i++) {
       const [qx, qz] = at(-7.2 + i * 3.6, d / 2 + 1.41);
       this.fronts.panel([qx, 0, qz], f.u, 3.6, 4, f.n, FRONT[i === 1 || i === 2 ? 3 : 0], 0xffffff);

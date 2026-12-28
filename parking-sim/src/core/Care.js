@@ -108,6 +108,7 @@ export class Care {
     else if (act === 'can') this.fill(CAN);
     else if (act === 'stop') this.endFilling();
     else if (act === 'wash') this.wash();
+    else if (act === 'next' || act === 'prev') this.game.changeCar(act === 'next' ? 1 : -1);
     else this.toggle(act);
   }
 
@@ -128,6 +129,10 @@ export class Care {
     if (this.doors) return ['doors', { spec: car.spec, names: this.panels.names, open: this.panels.names.filter((n) => this.panels.isOpen(n)) }];
     const pose = car.sim.pose();
     const { money } = game.progress;
+    if (game.city.atSalon(pose)) {
+      const own = game.progress.mine;
+      return ['salon', { name: car.spec.name, at: `${own.indexOf(car.spec.id) + 1}\u00a0из\u00a0${own.length}`, off: !!game.swapping || own.length < 2 }];
+    }
     if (game.city.atWash(pose) && state.dirt > 0.02) return ['wash', { price: roubles(WASH), can: money >= WASH, dirty: !clean(state.dirt) }];
     if (game.city.atPump(pose) && tank - state.fuel > 0.5) {
       const cost = (want) => new Filling(car.spec, state.fuel, want, money).goal;
@@ -266,7 +271,9 @@ export class Care {
       this.car.model.setDirt(dirt, foam);
       if (this.washing.done) this.endWashing();
     } else if (!this.washing && Math.abs((this.shown ?? 0) - game.progress.state[this.car.spec.id].dirt) > 0.004) this.showDirt();
-    game.world.wash.update(running ? dt : 0, this.job, game.camera.position);
+    const { washes } = game.world;
+    const busy = this.job && washes.reduce((a, b) => (Math.abs(b.place.x - this.job.x) < Math.abs(a.place.x - this.job.x) ? b : a));
+    for (const w of washes) w.update(running ? dt : 0, w === busy ? this.job : null, game.camera.position);
     for (const { name, open } of this.panels.sounds.splice(0)) game.sound.door(open, isDoor(name) ? 1 : 0.7);
     game.sound.works(running && this.filling ? 1 : 0, running && this.washing ? (this.washing.pass.i === 1 ? 0.6 : 1) : 0);
     if (running) {

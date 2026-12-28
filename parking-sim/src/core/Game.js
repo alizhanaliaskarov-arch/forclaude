@@ -33,10 +33,11 @@ import { Surroundings } from '../world/Surroundings.js';
 import { Rain } from '../world/Rain.js';
 import { Sound } from '../audio/Sound.js';
 import { inTunnel } from '../city/highway.js';
+import { underDeck } from '../city/decks.js';
 import { CityDrive, CITY_START, SEASIDE_START } from '../city/CityDrive.js';
 import { townCars } from '../city/places.js';
 import { groundAt, road } from '../city/ground.js';
-import { SERVICES, nearestOf, onGrass, townOf } from '../city/plan.js';
+import { SALON_SPOT, SERVICES, nearestOf, onGrass, townOf } from '../city/plan.js';
 import { outOfTown } from '../city/highway.js';
 import { Contest } from '../race/Contest.js';
 import { Course } from '../race/Course.js';
@@ -340,7 +341,7 @@ export class Game {
     this.world.glare.set(a.lamps * (foggy ? 0.5 : 0.62), foggy ? 5.5 : a.rain ? 3.4 : 2.6, foggy ? 45 : a.rain ? 220 : 900);
     this.world.beacons.set(a.dark ? 1.4 : 0, foggy ? 9 : 5, foggy ? 60 : 1400);
     this.world.signals.halos.visible = a.dark;
-    this.world.wash.setNight(Math.max(night, a.dark ? 0.3 : 0));
+    for (const w of this.world.washes) w.setNight(Math.max(night, a.dark ? 0.3 : 0));
     this.world.shop.setNight(Math.max(night, a.dark ? 0.3 : 0));
     this.rain.set(a);
     this.trails.setAir(a);
@@ -554,6 +555,34 @@ export class Game {
     this.menu.setAjar(false);
     this.settle();
     this.cameraController.snap();
+  }
+
+  /** At the showroom: into the next car of one's own, on the same spot. */
+  async changeCar(step) {
+    if (this.swapping || !this.city.atSalon(this.car.sim.pose())) return;
+    if (this.car.damage.loss > 0) {
+      this.hud.toast('Сначала почините машину в автосервисе', 2800);
+      return;
+    }
+    const own = this.progress.mine;
+    const before = this.progress.car;
+    const id = own[(own.indexOf(before) + step + own.length) % own.length];
+    this.input.releaseAll();
+    this.hud.toast('Подгоняем машину…', 2000);
+    this.progress.choose(id);
+    if (!(await this.showCar(id))) {
+      this.progress.choose(this.car.spec.id);
+      this.hud.toast('Машина не загрузилась. Проверьте интернет', 2800);
+      return;
+    }
+    if (this.mode !== 'free') return; // the player left meanwhile
+    const { x, z, yaw } = SALON_SPOT;
+    this.car.sim.place(x, 0.02, z, yaw);
+    this.car.sync(1);
+    this.city.setCar(this.car.spec);
+    this.marker.setPlace(this.city.session.target, false);
+    this.cameraController.snap();
+    this.hud.toast(`Ваша машина: <b>${this.car.spec.name}</b>`, 2600);
   }
 
   /** Starts something that is driven with the chosen car, once it stands there. */
@@ -772,7 +801,7 @@ export class Game {
 
   /** Shows the address of the trip that has just been chosen. */
   newTrip() {
-    this.marker.setPlace(this.city.spot, false);
+    this.marker.setPlace(this.city.session.target, false);
     this.hud.setTrip(this.city.place.title);
   }
 
@@ -1014,7 +1043,7 @@ export class Game {
     const theirs = parked || (moving && !moving.bus ? moving : null);
     if (theirs) dent(theirs, world, dentDepth(v));
     if (parked) this.parked.timer = 0;
-    if (v > 2) this.debris.burst(world, v, theirs || moving ? ['glass', 'red', 'dark'] : ['glass', 'dark'], this.car.sim.body.linvel());
+    if (v > 2) this.debris.burst(world, v, theirs || moving ? ['glass', 'red', 'dark'] : ['glass', 'dark'], this.car.sim.body.linvel(), this.physics.floorBelow(world));
     if (v > 4) this.sound.shatter();
   }
 
@@ -1155,7 +1184,8 @@ export class Game {
     if (this.hud.setSignals(this.car.signals) && !this.paused) this.sound.relay(this.hud.blinking, this.car.model.interior);
     this.blow(!this.paused && this.mode !== 'menu' && this.input.horn);
     this.trails.update(this.paused ? 0 : dt, this.car.model.interior);
-    const covered = inTunnel(this.camera.position.x, this.camera.position.z, this.camera.position.y); // no rain in there
+    const eye = this.camera.position;
+    const covered = underDeck(eye.x, eye.z, eye.y) ? 1 : inTunnel(eye.x, eye.z, eye.y); // no rain in there
     this.sound.update(dt, this.paused ? null : this.car, this.cameraController.view.id === 'cockpit', covered > 0.5 ? 0 : this.air.rain, this.menu.open === 'garage' ? this.car.spec : null);
     if (!this.paused) this.listen();
     if (session) this.marker.update(dt, session);

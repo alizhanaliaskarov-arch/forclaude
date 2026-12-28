@@ -1,6 +1,6 @@
 // The city with the real physics: nothing stands in the way of the traffic, every address can be
 // reached, cars that are hit give way and drive on, and the player's car gets there on its wheels.
-import { BOX, NODES, SERVICE, SERVICES, SPOTS, TOWNS, WASHING, WASH_SPOT } from '../src/city/plan.js';
+import { BOX, NODES, SERVICE, SERVICES, SPOTS, TOWNS, WASHES, WASH_SPOTS } from '../src/city/plan.js';
 import { HIGHWAY, LINKS, ROADS, SLIPS, linkAt, outOfTown, roadAt } from '../src/city/highway.js';
 import { buildNetwork } from '../src/city/network.js';
 import { Traffic } from '../src/city/Traffic.js';
@@ -51,17 +51,20 @@ if (part('plan')) {
   const blocked = open.filter((s) => !free(s, 1, 2.4));
   check('every free place is really free', !blocked.length, blocked.length ? blocked.slice(0, 5).map((s) => `${s.kind} ${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(' ') : `${open.length} of ${SPOTS.length}`);
   check('the workshops can be reached', SERVICES.every((s) => free(s, 1.2, 3) && free({ ...s, x: s.x + 6 }, 1.2, 3) && /Автосервис/.test(describe(s).title)));
-  const lane = [[-150, 112], [-160, 112], [-168, 112], [-179, 112], [-187, 112]].map(([x, z]) => ({ x, z, yaw: -Math.PI / 2 }));
-  const out = [[-193, 118, 0], [-193, 124, 0], [-187, 129.5, Math.PI / 2], [-172, 129.5, Math.PI / 2], [-158, 129.5, Math.PI / 2]].map(([x, z, yaw]) => ({ x, z, yaw }));
-  const stuck = [...lane, ...out].filter((p) => !free(p, 1.05, 2.5));
-  check('one can drive through the car wash and back to the street', !stuck.length, stuck.map((p) => `${p.x},${p.z}`).join(' '));
-  check('the walls of the car wash are solid', !free({ x: WASHING.x, z: WASHING.z + WASHING.w / 2 + 0.1, yaw: 0 }, 0.1, 0.1) && /Автомойка/.test(describe(WASH_SPOT).title));
+  for (const { x, z, w } of WASHES) {
+    const lane = [[29, 0], [19, 0], [11, 0], [0, 0], [-8, 0]].map(([dx, dz]) => ({ x: x + dx, z: z + dz, yaw: -Math.PI / 2 }));
+    const out = [[-14, 6, 0], [-14, 12, 0], [-8, 17.5, Math.PI / 2], [7, 17.5, Math.PI / 2], [21, 17.5, Math.PI / 2]].map(([dx, dz, yaw]) => ({ x: x + dx, z: z + dz, yaw }));
+    const stuck = [...lane, ...out].filter((p) => !free(p, 1.05, 2.5));
+    check('one can drive through the car wash and back to the street', !stuck.length, stuck.map((p) => `${p.x},${p.z}`).join(' '));
+    check('the walls of the car wash are solid', !free({ x, z: z + w / 2 + 0.1, yaw: 0 }, 0.1, 0.1));
+  }
+  check('the car washes have a name', WASH_SPOTS.every((s) => /Автомойка/.test(describe(s).title)));
   const wrongPump = SPOTS.filter((s) => s.kind === 'pump' && (s.pump.x - s.x) * -Math.cos(s.yaw) < 0);
   check('at the pumps the fuel door looks at the pump', !wrongPump.length, wrongPump.length);
   const tight = CARS.filter((c) => c.outline.some(([z, w]) => w * 2 > 2.4) || SPOTS.some((s) => roomFor(s, c.length).l < c.length + 0.05 || roomFor(s, c.length).l > Math.max(s.l, 6.3)));
   check('every car fits into every place', !tight.length, tight.map((c) => c.id).join());
   const names = open.map((s) => describe(s));
-  check('every place has an address', names.every((n) => /улица|шоссе|набережная|проспект|бульвар/i.test(n.title) && !/NaN|undefined/.test(n.title + n.about)), names[3].title);
+  check('every place has an address', names.every((n) => /улица|шоссе|набережная|проспект|бульвар/i.test(n.title + n.about) && !/NaN|undefined/.test(n.title + n.about)), names[3].title);
 
   // routes: they lead there, along the streets, without holes
   const rnd = mulberry32(7);

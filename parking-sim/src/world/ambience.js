@@ -75,6 +75,8 @@ export const shared = {
   uWet: { value: 0 },
   uRain: { value: 0 },
   uTime: { value: 0 },
+  uDeck: { value: new THREE.Vector4() }, // the car park with floors nearby: x0, z0, x1, z1
+  uDeckTop: { value: 0 }, // height of its open top floor; 0 = none is near
   uTunnel: { value: 0 }, // how bright the lamps of the tunnel are; 0 = it is far away
 };
 
@@ -93,6 +95,8 @@ export const LAMP_GLSL = `
 uniform sampler2D lampMap;
 uniform float uLamps;
 uniform float uTunnel;
+uniform vec4 uDeck;
+uniform float uDeckTop;
 ${REGION_GLSL}vec3 lampLight(vec3 p) {
   if (uLamps <= 0.0) return vec3(0.0);
   vec2 at = regionAt(p.xz);
@@ -123,6 +127,22 @@ ShaderChunk.lights_fragment_maps += `
       #ifdef RE_IndirectSpecular
       radiance = mix(radiance, vec3(0.3, 0.27, 0.22) * uTunnel, 0.85 * roof);
       #endif
+    }
+  }
+  if (uDeckTop > 0.0) {
+    vec3 here = placeInWorld(vViewPosition);
+    vec2 rim = min(here.xz - uDeck.xy, uDeck.zw - here.xz);
+    float deep = min(rim.x, rim.y); // metres from the open sides
+    if (deep > -0.05 && here.y < uDeckTop + 6.0) {
+      float up = (vec4(geometryNormal, 0.0) * viewMatrix).y;
+      if (here.y < uDeckTop - 0.02) {
+        float roof = smoothstep(-2.0, 8.0, deep);
+        iblIrradiance *= 1.0 - 0.72 * roof;
+        irradiance += roof * vec3(1.0, 0.94, 0.82) * (0.95 + 0.1 * up);
+        #ifdef RE_IndirectSpecular
+        radiance = mix(radiance, vec3(0.34, 0.32, 0.28), 0.6 * roof);
+        #endif
+      } else irradiance += uLamps * vec3(1.0, 0.8, 0.55) * (0.7 + 0.5 * up);
     }
   }
   if (uLamps > 0.0) {

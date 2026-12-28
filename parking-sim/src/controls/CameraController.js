@@ -1,6 +1,7 @@
 // Cameras around the car. The driving views follow it and can be turned with a drag;
 // the free view is a full orbit camera (rotate, pan, zoom) that travels with the car.
 import * as THREE from 'three';
+import { underDeck } from '../city/decks.js';
 import { lowRoof } from '../city/highway.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
@@ -12,6 +13,7 @@ export const VIEWS = [
   { id: 'free', label: 'Свободная' },
 ];
 const VAULT = 5.7; // metres: the camera stays below this in the tunnel
+const CEILING = 2.55; // the same above the floor of a car park
 const UP = new THREE.Vector3(0, 1, 0);
 const SIDE = new THREE.Vector3(1, 0, 0);
 const STILL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0, look: 0 };
@@ -22,6 +24,7 @@ export class CameraController {
     this.car = car;
     this._head = new THREE.Vector3();
     this.wide = 0; // degrees added by speed
+    this.under = 0; // 0..1: how much the ceiling of a car park keeps the camera low
     this.room = 1; // share of the wanted distance that is free of buildings
     this.yaw = 0; // offsets from a drag
     this.pitch = 0;
@@ -227,6 +230,7 @@ export class CameraController {
       this.controls.update();
       if (camera.position.y < 0.4) camera.position.y = 0.4;
       if (camera.position.y > VAULT && lowRoof(car.position.x, car.position.z) === 1) camera.position.y = VAULT;
+      if (underDeck(car.position.x, car.position.z, car.position.y)) camera.position.y = Math.min(camera.position.y, car.position.y + CEILING);
       return;
     }
 
@@ -269,10 +273,13 @@ export class CameraController {
     const yaw = this.heading + this.yaw;
     const portrait = camera.aspect < 0.8 ? 1.25 : 1;
     let dist = (view.distance + (view.id === 'top' ? this.behind : 0)) * this.zoom * portrait * (1 + Math.min(car.kmh, 160) * 0.0012);
-    const low = lowRoof(car.position.x, car.position.z);
+    const inside = underDeck(car.position.x, car.position.z, car.position.y);
+    this.under += ((inside ? 1 : 0) - this.under) * (1 - Math.exp(-dt * (inside ? 9 : 3)));
+    const vault = lowRoof(car.position.x, car.position.z);
+    const low = Math.max(vault, this.under > 0.01 ? this.under : 0);
     if (low) {
-      const near = Math.min(dist, 11);
-      const flatter = Math.min(pitch, Math.asin(Math.min(1, (VAULT - view.aim - this.follow.y) / near)));
+      const [near, top] = vault ? [Math.min(dist, 11), VAULT] : [Math.min(dist, 7.5), this.follow.y + CEILING];
+      const flatter = Math.min(pitch, Math.asin(Math.max(0.02, Math.min(1, (top - view.aim - this.follow.y) / near))));
       pitch += (flatter - pitch) * low;
       dist += (near - dist) * low;
     }

@@ -86,14 +86,16 @@ export class VehiclePhysics {
   /** Back to the start, or upright on the spot when `inPlace` is set. */
   reset(inPlace = false) {
     let { x, z, yaw } = this.spawn;
+    let y = 0.02;
     if (inPlace) {
       const t = this.body.translation();
       const f = rotate(this.body.rotation(), { x: 0, y: 0, z: 1 });
       x = t.x;
       z = t.z;
+      y = Math.max(0, this.physics.floorBelow({ x, y: t.y + 0.6, z })) + 0.4;
       yaw = Math.atan2(f.x, f.z);
     }
-    this.place(x, inPlace ? 0.4 : 0.02, z, yaw);
+    this.place(x, y, z, yaw);
   }
 
   place(x, y, z, yaw) {

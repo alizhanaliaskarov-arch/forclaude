@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Batch } from '../world/geometry.js';
 import { shine } from '../world/ambience.js';
-import { WASHING } from './plan.js';
+
 
 const DROPS = 220;
 const BLUE = 0x1b57b5;
@@ -41,8 +41,10 @@ function brush(r, h, colors) {
 }
 
 export class CarWash {
-  constructor(matte, metal) {
-    const { x, z, l, w, h } = WASHING;
+  /** @param place one of WASHES */
+  constructor(place, matte, metal) {
+    this.place = place;
+    const { x, z, l, w, h } = place;
     this.group = new THREE.Group();
     this.group.name = 'car-wash';
     this.group.position.set(x, 0, z);
@@ -101,7 +103,7 @@ export class CarWash {
   }
 
   buildGantry(matte, metal) {
-    const { w, h } = WASHING;
+    const { w, h } = this.place;
     const top = h - 0.35;
     const g = (this.gantry = new THREE.Group());
     const [m, s] = [new Batch(), new Batch()];
@@ -160,8 +162,8 @@ export class CarWash {
    */
   update(dt, job, camera) {
     // who looks from above sees into the bay
-    const near = Math.abs(camera.x - WASHING.x) < 26 && Math.abs(camera.z - WASHING.z) < 26;
-    this.roof.visible = !(near && camera.y > WASHING.h - 0.2);
+    const near = Math.abs(camera.x - this.place.x) < 26 && Math.abs(camera.z - this.place.z) < 26;
+    this.roof.visible = !(near && camera.y > this.place.h - 0.2);
     if (!near && !job && !this.moving) return;
     let spray = false;
     let goal = [this.home, 1, 2.6, 1.35];
@@ -170,7 +172,7 @@ export class CarWash {
       const { i } = washing.pass;
       const { line } = washing;
       spray = i === 0 || i === 2;
-      goal = [job.x - WASHING.x + line * Math.sign(Math.sin(job.yaw)), i === 1 ? 0 : 1, i === 1 ? job.height(line) + 0.33 : 2.6, half + 0.36];
+      goal = [job.x - this.place.x + line * Math.sign(Math.sin(job.yaw)), i === 1 ? 0 : 1, i === 1 ? job.height(line) + 0.33 : 2.6, half + 0.36];
       const turn = (i === 1 ? 7 : 0) * dt;
       this.sides.forEach((b, k) => (b.rotation.y += k ? turn : -turn));
       this.roll.rotation.z -= turn;
@@ -189,7 +191,7 @@ export class CarWash {
   rain(dt, spray, job) {
     if (!spray && !this.wet) return;
     const { position } = this.drops.geometry.attributes;
-    const [w, top] = [WASHING.w, WASHING.h - 0.45];
+    const [w, top] = [this.place.w, this.place.h - 0.45];
     let alive = false;
     for (let i = 0; i < DROPS; i++) {
       const b = this.bits[i];

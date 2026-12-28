@@ -25,7 +25,8 @@ stage 30 (a new suspension: every wheel with its own spring, damper and tyre; he
 stage 31 (two more cars: a Porsche 911 Turbo S and an Audi A5 Sportback)
 stage 32 (six more: Toyota GT86, Mercedes-AMG CLS, Audi RS e-tron GT, Rolls-Royce Ghost and Phantom, Toyota Innova)
 and stage 33 (a third town with skyscrapers, a lake with a bridge, a hill with a tunnel; see docs/CITY.md)
-and stage 34 (an interchange with a flyover and slip roads, the works north of the highway).
+and stage 34 (an interchange with a flyover and slip roads, the works north of the highway)
+and stage 35 (two multi-storey car parks to drive in, a showroom, a shopping centre, a second car wash).
 
 ## Run
 
@@ -147,7 +148,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - **Dirt and car wash.** Dust, foam and water are painted by the shaders in front of and behind the brushes of a moving gantry.
 - **Suspension.** Every car has its own springs, dampers and anti-roll bars. It squats, dives, leans and nods over speed bumps;
   the wheels move in their arches and stay on the road. Thirteen speed bumps in the two cities (not in tasks and contests),
-  small waves in the asphalt and rough lawns (`src/city/ground.js`). The traffic slows down for the bumps, too.
+  long gentle waves in the asphalt and rough lawns (`src/city/ground.js`). `src/core/FrameClock.js` evens out the time between
+  two pictures, so that the street does not seem to shake. The traffic slows down for the bumps, too.
 - **Physics.** Torque curve and automatic gearbox, reverse, handbrake, tyre slip.
   Kerbs, wheel stops, posts, trees, walls and parked cars are solid.
 - **Car park.** 231 cells in seven rows (228 of them stalls) with one-way aisles, numbers, worn paint, accessible bays, islands,
@@ -176,6 +178,8 @@ src/game/                     Session (rules), Progress (saved results, wallet, 
 src/city/plan.js              the city as plain numbers: streets, blocks, buildings, places to park, trees, lamps
 src/city/highway.js           the three highways: curves, places along and across them, heights, the lake and the hill
 src/city/Interchange.js        the flyover, the slip roads, the road to the works
+src/city/decks.js              the multi-storey car parks as numbers: floors, ramps, places, the way from floor to floor
+src/city/CarParks.js, Showroom.js, Boards.js   their looks, the car showroom, lit signs
 src/city/Industry.js           warehouses, power station, tanks, containers, factory, lorries, steam
 src/city/Skyscrapers.js, LakeAndHill.js   glass towers with lit windows; banks, bridge, slopes, tunnel
 src/city/HighwayScene.js, Coast.js, Palms.js   bridge, barriers, gantries; promenade, pier, sea; palm trees
@@ -219,6 +223,7 @@ tests/physics.test.mjs        acceleration, braking, cornering, crashes, kerbs, 
 tests/suspension.test.mjs     every wheel for itself, squat, dive, lean, no trembling, all extremes of the settings
 tests/rules.test.mjs          what counts as parked and as a crash, stars, opening of tasks and cars, models against specs
 tests/traffic.test.mjs        ten minutes of traffic: no touch, no red light, no endless waiting
+tests/decks.test.mjs          every car drives up a car park to the roof, parks and comes down again
 tests/city.test.mjs           free lanes and places, routes, drives through the traffic, accidents, trips
 tests/race.test.mjs           every contest is driven with several cars; rules, medals, prizes
 tests/styling.test.mjs        spoilers fit the bodywork, lowered cars drive, the garage keeps the styling
