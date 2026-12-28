@@ -3,7 +3,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { HUMP, HUMPS, groundAt, humpClear, humpsOn, road } from '../src/city/ground.js';
 import { buildNetwork } from '../src/city/network.js';
-import { SPOTS } from '../src/city/plan.js';
+import { SPOTS, onGrass } from '../src/city/plan.js';
+import { FrameClock } from '../src/core/FrameClock.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 import { CARS } from '../src/vehicle/specs.js';
 
@@ -68,8 +69,48 @@ for (const spec of CARS) {
   check(`${spec.id}: at 60 km/h it stays on course`, Math.abs(fast.x) < 0.3 && fast.roll < 4 && fast.pitch < 7 && fast.far > 60 && fast.up < 0.2, `${fast.pitch.toFixed(1)} deg, up ${cm(fast.up)} cm`);
 }
 const asphalt = over(CARS[0], 50, (x, z) => ({ ...groundAt(x, z + 300), lift: 0 }));
-const lawn = over(CARS[0], 30, (x, z) => ({ lift: 0, wave: (groundAt(x, z + 300).wave * 0.036) / 0.01 })); // x = 0, z = 300 is a street: the same waves, as high as on a lawn
+const LAWN = { x: 470, z: -300 };
+check('the lawn of this test is one', [-60, 0, 60].every((z) => onGrass(LAWN.x, LAWN.z + z)));
+const lawn = over(CARS[0], 30, (x, z) => ({ ...groundAt(x + LAWN.x, z + LAWN.z), lift: 0 }));
 check('asphalt is felt, but only just', asphalt.up - asphalt.down > 0.001 && asphalt.up - asphalt.down < 0.02 && asphalt.pitch < 0.8, `${cm(asphalt.up - asphalt.down)} cm`);
 check('a lawn shakes the car', lawn.up - lawn.down > 0.008 && lawn.pitch + lawn.roll > 0.5 && lawn.roll < 5, `${cm(lawn.up - lawn.down)} cm, ${lawn.pitch.toFixed(1)} and ${lawn.roll.toFixed(1)} deg`);
+// nothing trembles on a street: jolts in m/s², street by street, as fast as people drive there
+for (const spec of CARS) {
+  for (const kmh of [30, 60, 100]) {
+    const world = new PhysicsWorld(RAPIER);
+    world.ground = (x, z) => ({ ...groundAt(x, z), lift: 0 });
+    const car = new VehiclePhysics(world, spec, { x: -152.5, z: -170, yaw: 0 });
+    let [sum, n, vy] = [0, 0, 0];
+    for (let i = 0; i < 480; i++) {
+      if (i === 60) car.body.setLinvel({ x: 0, y: 0, z: kmh / 3.6 }, true);
+      car.step(STEP, { throttle: i > 60 && car.speed < kmh / 3.6 ? 0.3 : 0, brake: 0, steer: 0, handbrake: false, autoReverse: false });
+      world.world.step();
+      car.afterStep();
+      const now = car.body.linvel().y;
+      if (i > 180) [sum, n] = [sum + ((now - vy) / STEP) ** 2, n + 1];
+      vy = now;
+    }
+    const shake = Math.sqrt(sum / n);
+    if (kmh === 100 || shake > 0.35) check(`${spec.id}: does not tremble at ${kmh} km/h`, shake < 0.35, shake.toFixed(2) + ' m/s²');
+    world.world.free();
+  }
+}
+{ // pictures at an even pace, the code runs up to 5 ms late: the world must move evenly and lose no time
+  const clock = new FrameClock();
+  let [t, total, worst] = [0, 0, 0];
+  clock.tick(0);
+  for (let i = 1; i <= 900; i++) {
+    t = (i * 1000) / 60 + (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1) * 5;
+    const dt = clock.tick(t);
+    total += dt;
+    if (i > 60) worst = Math.max(worst, Math.abs(dt - 1 / 60));
+  }
+  check('uneven pictures move the world evenly', worst < 0.0015 && Math.abs(total - t / 1000) < 0.02, `${(worst * 1000).toFixed(2)} ms, ${((total - t / 1000) * 1000).toFixed(1)} ms off`);
+  const hitch = clock.tick(t + 80);
+  check('a hitch is caught up at once', hitch > 0.07 && hitch <= 0.1, hitch.toFixed(3));
+  let slow = 0;
+  for (let i = 1; i <= 60; i++) slow += clock.tick(t + 80 + i * 33.3);
+  check('another pace is taken on', Math.abs(slow - 1.998) < 0.05, slow.toFixed(3));
+}
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

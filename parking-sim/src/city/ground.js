@@ -30,12 +30,16 @@ export function humpAt(x, z) {
   return 0;
 }
 
-/** Waves that nobody sees but the springs feel, about -1..1. */
-const waves = (x, z) => (Math.sin(x * 1.9 + z * 0.7) + Math.sin(z * 2.3 - x * 0.6 + 1.3) + Math.sin(x * 0.83 - z * 1.07 + 4) + Math.sin((x + z) * 3.9)) / 4;
+/**
+ * Waves that nobody sees but the springs feel, about -1..1. They are long: short ones pass under the
+ * wheels five to ten times a second, and then the car does not float, it trembles.
+ */
+const swell = (x, z) => (Math.sin(x * 0.31 + z * 0.13) + Math.sin(z * 0.34 - x * 0.11 + 1.3) + Math.sin(x * 0.17 - z * 0.21 + 4)) / 3; // 17 to 23 m
+const tufts = (x, z) => (Math.sin(x * 1.1 + z * 0.4) + Math.sin(z * 1.2 - x * 0.35 + 1.3) + Math.sin(x * 0.6 - z * 0.75 + 4)) / 3; // 5 to 6.5 m
 
 /** For VehiclePhysics: {lift: the wheel really stands higher, wave: only the springs notice} */
 export function groundAt(x, z) {
-  return { lift: humpAt(x, z), wave: waves(x, z) * (onGrass(x, z) ? 0.036 : 0.01) };
+  return { lift: humpAt(x, z), wave: swell(x, z) * 0.006 + (onGrass(x, z) ? tufts(x, z) * 0.026 : 0) };
 }
 
 /** Where a lane meets speed bumps, in metres from its start. */

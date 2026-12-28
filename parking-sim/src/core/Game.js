@@ -1,5 +1,6 @@
 // Owns the renderer, scene, physics, car, camera and the main loop.
 import * as THREE from 'three';
+import { FrameClock } from './FrameClock.js';
 import { pickQuality, AdaptiveResolution, isMobile } from './Quality.js';
 import { Post } from './Post.js';
 import { SkyEnvironment } from '../world/SkyEnvironment.js';
@@ -197,7 +198,7 @@ export class Game {
 
     this.adaptive = new AdaptiveResolution(r, this.quality.maxPixelRatio);
     if (!this.quality.fixed) this.adaptive.onStruggle = () => this.surroundings.lighten() || this.post.lighten() || this.trails.lighten() || (this.mirror.enabled = false);
-    this.clock = new THREE.Clock();
+    this.clock = new FrameClock();
     this.running = false;
     this._focus = new THREE.Vector3();
     this._look = new THREE.Vector3();
@@ -214,7 +215,7 @@ export class Game {
       this.hud.fatal('Устройству не хватило памяти для 3D-графики. Перезагрузите страницу (можно добавить ?q=low к адресу).');
     });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) this.clock.getDelta(); // no big time jump after the tab returns
+      if (!document.hidden) this.clock.reset(); // no big time jump after the tab returns
       else if (this.mode !== 'menu' && !this.menu.open) this.togglePause();
       this.sound.setHidden(document.hidden);
     });
@@ -1109,13 +1110,14 @@ export class Game {
 
   start() {
     this.running = true;
-    this.clock.getDelta(); // loading time is not driving time
-    this.renderer.setAnimationLoop(() => this.frame());
+    this.clock.reset(); // loading time is not driving time
+    this.renderer.setAnimationLoop((now) => this.frame(now));
   }
 
-  frame() {
+  /** @param now the browser's time of this picture in ms */
+  frame(now = performance.now()) {
     if (!this.running) return;
-    const dt = Math.min(this.clock.getDelta(), 0.1);
+    const dt = this.clock.tick(now);
     const { sim } = this.car;
     const session = this.city.session || this.session;
     const { city } = this;

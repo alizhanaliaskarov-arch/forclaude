@@ -68,19 +68,19 @@ export class HeadMotion {
     this.look += (clamp(turn * 0.2 + steer * 0.12, -0.2, 0.2) * eager - this.look) * (1 - Math.exp(-dt * 3));
 
     const t = this.time;
-    const road = clamp(this.speed / 38, 0, 1) * 0.0009 + clamp(this.speed / 9, 0, 1) * rough * 0.006;
-    const engine = shake * (0.00028 + 0.0004 * rpm);
+    const road = clamp(this.speed / 38, 0, 1) * 0.0004 + clamp(this.speed / 9, 0, 1) * rough * 0.004;
+    const engine = shake * 0.0001 * (1 + rpm);
     const x = soft(this.p.x, LIMIT.x);
     const y = soft(this.p.y, LIMIT.y);
     const z = soft(this.p.z, LIMIT.z);
     this.prev = this.curr;
     this.curr = {
       x: x + engine * 0.6 * Math.sin(t * 71),
-      y: y + 0.0016 * Math.sin(t * 1.5) + engine * Math.sin(t * 83) + road * 1.4 * wobble(t * 9, 1),
+      y: y + 0.0016 * Math.sin(t * 1.5) + engine * Math.sin(t * 83) + road * 1.4 * wobble(t * 4, 1),
       z,
-      pitch: z * 0.32 - y * 0.35 + this.jolt.pitch + road * wobble(t * 8, 5), // + = down
-      yaw: this.jolt.yaw + road * 0.4 * wobble(t * 5, 9), // + = to the left
-      roll: -x * 0.55 + this.jolt.roll + road * 0.8 * wobble(t * 6, 3), // + = head tilts to the right
+      pitch: z * 0.32 - y * 0.35 + this.jolt.pitch + road * wobble(t * 3.6, 5), // + = down
+      yaw: this.jolt.yaw + road * 0.4 * wobble(t * 2.6, 9), // + = to the left
+      roll: -x * 0.55 + this.jolt.roll + road * 0.8 * wobble(t * 3, 3), // + = head tilts to the right
       look: this.look,
     };
   }
