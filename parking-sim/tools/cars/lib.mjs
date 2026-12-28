@@ -75,6 +75,24 @@ export function islands(g) {
   return [...out.values()];
 }
 export const pick = (g, faces) => {
+  if (faces.length * 12 < g.attributes.position.count) {
+    // a small piece of something big: only its own corners, or thousands of pieces fill the memory
+    const small = new THREE.BufferGeometry();
+    const ids = new Map();
+    const index = [];
+    for (const f of faces) for (let k = 0; k < 3; k++) {
+      const i = g.index.getX(f * 3 + k);
+      if (!ids.has(i)) ids.set(i, ids.size);
+      index.push(ids.get(i));
+    }
+    for (const [name, a] of Object.entries(g.attributes)) {
+      const data = new Float32Array(ids.size * a.itemSize);
+      for (const [from, to] of ids) for (let c = 0; c < a.itemSize; c++) data[to * a.itemSize + c] = a.getComponent(from, c);
+      small.setAttribute(name, new THREE.BufferAttribute(data, a.itemSize));
+    }
+    small.setIndex(index);
+    return small;
+  }
   const out = g.clone();
   out.setIndex(faces.flatMap((f) => [0, 1, 2].map((k) => g.index.getX(f * 3 + k))));
   return out;

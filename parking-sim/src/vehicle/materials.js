@@ -406,6 +406,7 @@ export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' })
     ...(OWN[id] ?? OWN.landcruiser)({ std, phys, high, C, soft }),
   };
   if (!ONE_SIDED.has(id)) for (const name of BOTH_SIDES) all[name].side = THREE.DoubleSide;
+  if (id === 'etron') all.paint.side = THREE.FrontSide; // its sheet metal has two layers of its own, millimetres apart
   return all;
 }
 /** The faces of most downloaded models look either way. */

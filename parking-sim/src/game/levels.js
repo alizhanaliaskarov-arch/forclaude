@@ -217,7 +217,41 @@ export function randomLevel(seed) {
 export function targetOf(level) {
   if (typeof level.target !== 'string') return level.target;
   const c = cell(level.target);
-  return { x: c.x, z: c.z, yaw: c.angle, w: LOT.stallWidth, l: LOT.stallDepth };
+  const more = level.longer || 0; // a long car may stick out into the aisle
+  return { x: c.x, z: c.z - (c.nose * more) / 2, yaw: c.angle, w: LOT.stallWidth, l: LOT.stallDepth + more };
+}
+
+const USUAL = 4.99; // metres; places are made for cars up to this length
+
+/**
+ * The same task for a car that is longer than usual: the place grows with it, and what stands
+ * in front of and behind the place moves away.
+ * @param length of the car
+ */
+export function forCar(level, length) {
+  const longer = Math.round((length - USUAL) * 100) / 100;
+  if (longer <= 0) return level;
+  const inStall = PLAN.cells.find((c) => Math.hypot(c.x - level.start.x, c.z - level.start.z) < 0.6);
+  const start = inStall ? { ...level.start, z: level.start.z - (inStall.nose * longer) / 2 } : level.start;
+  const par = Math.ceil(level.par * (1 + 0.25 * longer)); // it also takes longer to turn
+  if (typeof level.target === 'string') return { ...level, start, longer, par };
+  const t = level.target;
+  const room = t.w < 2.5 ? longer * 1.6 : longer; // it also turns in a wider arc, which counts beside the kerb
+  const [dx, dz] = [Math.sin(t.yaw), Math.cos(t.yaw)];
+  const push = (x, z) => {
+    const along = (x - t.x) * dx + (z - t.z) * dz;
+    const across = Math.abs((x - t.x) * dz - (z - t.z) * dx);
+    if (across > t.w / 2 + 0.2 || Math.abs(along) < t.l / 2 - 0.3) return [x, z];
+    const k = (Math.sign(along) * room) / 2;
+    return [x + dx * k, z + dz * k];
+  };
+  const cars = (level.cars || []).map((c) => {
+    if (c.x === undefined) return c;
+    const [x, z] = push(c.x, c.z);
+    return { ...c, x, z };
+  });
+  const list = (all) => all?.map(([x, z, ...rest]) => [...push(x, z), ...rest]);
+  return { ...level, start, longer, par, target: { ...t, l: t.l + room }, cars, cones: list(level.cones), barriers: list(level.barriers) };
 }
 
 /**

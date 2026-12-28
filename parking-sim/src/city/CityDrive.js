@@ -5,7 +5,7 @@ import { SERVICES, WASH_SPOT, nearestOf, townOf } from './plan.js';
 import { Traffic } from './Traffic.js';
 import { TrafficBodies } from './TrafficBodies.js';
 import { TrafficCars, trafficTypes } from './TrafficCars.js';
-import { RedLights, describe, freeSpots, nearestSpot, pickSpot, townCars } from './places.js';
+import { RedLights, roomFor, describe, freeSpots, nearestSpot, pickSpot, townCars } from './places.js';
 import { along, findRoute } from './route.js';
 
 export const CITY_START = { x: -2.5, z: 118, yaw: 0 }; // on the way out of the supermarket's car park
@@ -56,7 +56,7 @@ export class CityDrive {
     this.spot = spot;
     this.errand = null;
     this.place = describe(spot, pose);
-    this.session = new Session({ mode: 'any', par: Infinity }, spot, this.spec);
+    this.session = new Session({ mode: 'any', par: Infinity }, roomFor(spot, this.spec.length), this.spec);
     this.faults = 0;
     this.wait = 0;
     this.plan(pose);

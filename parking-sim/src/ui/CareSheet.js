@@ -35,8 +35,8 @@ function scheme({ outline, glass: [a, b, c, d] }, names, open) {
 
 const SHEET = {
   doors: ({ spec, names, open }) => `<div class="care-doors">${scheme(spec, names, open)}<div class="care-row">${button('all', open.length ? 'Закрыть всё' : 'Открыть всё', 'main')}${button('shut', 'Готово')}</div></div>`,
-  pump: ({ fuel, tank, share, full, can }) => `<p><b>Заправка</b><span>В баке ${fuel} из ${tank} л</span></p>${bar(share)}<div class="care-row">${button('full', `${full.all ? 'Полный бак' : `${Math.floor(full.litres)} л`}<small>${full.cost}</small>`, 'main')}${can ? button('can', `${Math.round(can.litres)} л<small>${can.cost}</small>`) : ''}</div>`,
-  filling: ({ litres, cost, share }) => `<p><b class="count">${litres} л</b><span class="count">${cost}</span></p>${bar(share)}<div class="care-row">${button('stop', 'Хватит', 'main')}</div>`,
+  pump: ({ words, fuel, tank, share, full, can }) => `<p><b>${words.at}</b><span>${words.holds} ${fuel} из ${tank} ${words.unit}</span></p>${bar(share)}<div class="care-row">${button('full', `${full.all ? words.full : `${Math.floor(full.litres)} ${words.unit}`}<small>${full.cost}</small>`, 'main')}${can ? button('can', `${Math.round(can.litres)} ${words.unit}<small>${can.cost}</small>`) : ''}</div>`,
+  filling: ({ words, litres, cost, share }) => `<p><b class="count">${litres} ${words.unit}</b><span class="count">${cost}</span></p>${bar(share)}<div class="care-row">${button('stop', 'Хватит', 'main')}</div>`,
   wash: ({ price, can, dirty }) => `<p><b>Автомойка</b><span>${dirty ? 'Машина грязная' : 'Машина почти чистая'}</span></p><div class="care-row">${button('wash', `${can ? 'Помыть' : 'Не хватает денег'}<small>${price}</small>`, 'main', !can)}</div>`,
   washing: ({ title, share }) => `<p><b>${title}</b></p>${bar(share)}`,
 };

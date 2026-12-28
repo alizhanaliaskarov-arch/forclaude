@@ -170,7 +170,8 @@ export class CarModel {
     this.liningMaterial = lining;
     this.lining = [];
     const panels = [];
-    body.traverse((m) => m.isMesh && (m.material === M.paint || m.material === M.trim) && panels.push(m));
+    // (sheet metal with an inner layer of its own needs none: it would shine through the thin outer one)
+    if (id !== 'etron') body.traverse((m) => m.isMesh && (m.material === M.paint || m.material === M.trim) && panels.push(m));
     for (const m of panels) {
       const inside = new THREE.Mesh(m.geometry, lining);
       inside.visible = false;

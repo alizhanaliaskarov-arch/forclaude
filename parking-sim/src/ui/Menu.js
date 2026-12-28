@@ -54,6 +54,12 @@ function rimSvg(id) {
     e: () => ring(5, 'M-1.800-3L-3.600-15.600M1.800-3L3.600-15.600', 2.3) + ring(5, 'M0-4V-9', 1, 36),
     lc: () => ring(5, 'M-2.200-3L-2.900-15.700M2.200-3L2.900-15.700M-2.500-9H2.500', 2.1),
     turbo: () => ring(5, 'M-1-3L-4.200-15.200M1-3L-.600-15.900', 1.9),
+    gt: () => ring(5, 'M-1.600-3L-3.900-15.400L0-8L3.900-15.400L1.600-3', 1.7),
+    amg: () => ring(5, 'M-1.600-3L-4.600-15.100M1.600-3L4.600-15.100M0-5V-15.900', 1.5),
+    gtx: () => ring(5, 'M-1.400-3L-6.200-14.200L-1.500-15.800L1.400-3', 1.6),
+    comb: () => ring(9, 'M0-4V-16', 1.6),
+    disc: () => '<circle r="12.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle r="5" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+    zenix: () => ring(5, 'M-1.500-3L-3.800-15.400M1.500-3L3.800-15.400M0-6V-15.900', 1.7),
     sline: () => ring(5, 'M-2.400-3L-5.200-14.600L-1.200-15.700M2.400-3L.800-11', 1.8),
     twin: () => ring(5, straight, 1.9, -8) + ring(5, straight, 1.9, 8),
     star: () => ring(5, straight, 4.6),
@@ -379,9 +385,9 @@ export class Menu {
   }
 
   /** Petrol and dirt. @param care {fuel, tank, reach, dirt} */
-  upkeep({ fuel, tank, reach, dirt }) {
+  upkeep({ words: w, fuel, tank, reach, dirt }) {
     const words = clean(dirt) ? 'чистая' : dirt < 0.6 ? 'пыльная' : 'грязная';
-    return `<p class="condition"><span>Бензин, хватит на ${comma(reach)} км</span><b>${Math.round(fuel)} из ${tank} л</b><i style="--v:${Math.round((fuel / tank) * 100)}%"></i><span>Машина ${words}</span></p>`;
+    return `<p class="condition"><span>${w.name}, хватит на ${comma(reach)} км</span><b>${Math.round(fuel)} из ${tank} ${w.unit}</b><i style="--v:${Math.round((fuel / tank) * 100)}%"></i><span>Машина ${words}</span></p>`;
   }
 
   /** @param city CityDrive: where to and how far @param draw paints the canvas @param health of the car, percent @param care see upkeep() */
@@ -438,7 +444,7 @@ export class Menu {
   /** @param city true while driving around the city @param health of the car, percent @param care see upkeep() */
   pause(level, city, health, care) {
     this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}${city ? this.upkeep(care) + this.condition(health, true) : ''}
-      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && care.low ? button('deliver', `Привезти ${CAN} л бензина: ${roubles(Math.min(this.progress.money, CAN * PETROL + DELIVERY))}`) : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${level?.kind || level?.sky ? '' : button('sky', `Погода: ${this.skyName()}`)}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
+      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && care.low ? button('deliver', `${care.words.what ? `Привезти ${CAN} л бензина` : `Подзарядить на ${CAN} ${care.words.unit}`}: ${roubles(Math.min(this.progress.money, CAN * PETROL + DELIVERY))}`) : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${level?.kind || level?.sky ? '' : button('sky', `Погода: ${this.skyName()}`)}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
     this.screen = 'pause';
   }
 }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { onGrass } from '../city/plan.js';
 import { Hose } from '../city/Hose.js';
 import { roubles } from '../game/money.js';
-import { CAN, DELIVERY, Filling, LOW, NEAT, PETROL, WASH, Washing, burn, clean, soiled } from '../game/upkeep.js';
+import { CAN, DELIVERY, Filling, LOW, NEAT, PETROL, WASH, Washing, burn, clean, soiled, wordsOf } from '../game/upkeep.js';
 import { isDoor, roomFor } from '../vehicle/Panels.js';
 import { CareSheet } from '../ui/CareSheet.js';
 
@@ -123,7 +123,7 @@ export class Care {
     if (game.mode !== 'free') return null;
     if (this.washing) return ['washing', { title: PASS[Math.min(2, this.washing.pass.i)], share: this.washing.progress }];
     const { tank } = car.spec;
-    if (this.filling) return ['filling', { litres: comma(this.filling.litres), cost: roubles(this.filling.cost), share: state.fuel / tank }];
+    if (this.filling) return ['filling', { words: wordsOf(car.spec), litres: comma(this.filling.litres), cost: roubles(this.filling.cost), share: state.fuel / tank }];
     if (!this.standing) return null;
     if (this.doors) return ['doors', { spec: car.spec, names: this.panels.names, open: this.panels.names.filter((n) => this.panels.isOpen(n)) }];
     const pose = car.sim.pose();
@@ -132,7 +132,7 @@ export class Care {
     if (game.city.atPump(pose) && tank - state.fuel > 0.5) {
       const cost = (want) => new Filling(car.spec, state.fuel, want, money).goal;
       const [full, can] = [cost(Infinity), cost(CAN)];
-      return ['pump', { fuel: Math.round(state.fuel), tank, share: state.fuel / tank, full: { litres: full, all: full > tank - state.fuel - 0.1, cost: roubles(Math.min(money, Math.round(full * PETROL))) }, can: full - can > 1 && { litres: can, cost: roubles(Math.min(money, Math.round(can * PETROL))) } }];
+      return ['pump', { words: wordsOf(car.spec), fuel: Math.round(state.fuel), tank, share: state.fuel / tank, full: { litres: full, all: full > tank - state.fuel - 0.1, cost: roubles(Math.min(money, Math.round(full * PETROL))) }, can: full - can > 1 && { litres: can, cost: roubles(Math.min(money, Math.round(can * PETROL))) } }];
     }
     return null;
   }
@@ -163,7 +163,7 @@ export class Care {
     this.warned = 0;
     if (filling.litres < 0.05) return;
     const paid = game.progress.pay(filling.cost);
-    if (game.mode === 'free') game.hud.toast(`Залили ${comma(filling.litres)} л: <b>−${roubles(paid)}</b>`, 2800);
+    if (game.mode === 'free') game.hud.toast(`${wordsOf(this.car.spec).poured} ${comma(filling.litres)} ${wordsOf(this.car.spec).unit}: <b>−${roubles(paid)}</b>`, 2800);
   }
 
   /** Petrol brought to the car. */
@@ -174,7 +174,7 @@ export class Care {
     this.warned = 0;
     const paid = game.progress.pay(Math.round(litres * PETROL) + DELIVERY);
     game.sound.gate();
-    game.hud.toast(`Привезли ${comma(litres)} л бензина: <b>−${roubles(paid)}</b>`, 3200);
+    game.hud.toast(`${wordsOf(car.spec).brought} ${comma(litres)} ${wordsOf(car.spec).unit}${wordsOf(car.spec).what}: <b>−${roubles(paid)}</b>`, 3200);
   }
 
   get needsDelivery() {
@@ -246,7 +246,7 @@ export class Care {
     const level = state.fuel <= 0 ? 2 : state.fuel < car.spec.tank * LOW ? 1 : 0;
     if (level > (this.warned || 0)) {
       this.warned = level;
-      game.hud.toast(level === 2 ? 'Бензин кончился, машина еле ползёт. Доберитесь до <b>заправки</b> или закажите бензин на паузе' : `Бензина осталось на ${comma(this.reach)} км. <b>Заправка</b> есть на карте`, 5200);
+      game.hud.toast(level === 2 ? `${wordsOf(car.spec).empty}, машина еле ползёт. Доберитесь до <b>заправки</b> или закажите ${car.spec.electric ? 'зарядку' : 'бензин'} на паузе` : `${wordsOf(car.spec).left} осталось на ${comma(this.reach)} км. <b>Заправка</b> есть на карте`, 5200);
     }
     if (Math.abs(sim.speed) > DRIVING && this.panels.anyOpen) this.panels.shutAll();
     if (Math.abs(sim.speed) > DRIVING) this.doors = false;

@@ -17,7 +17,7 @@ import { Debris } from '../vehicle/Debris.js';
 import { TyreTrails } from '../vehicle/TyreTrails.js';
 import { dentDepth } from '../vehicle/Damage.js';
 import { Sensors, RANGE } from '../vehicle/Sensors.js';
-import { LEVELS, START, randomLevel, sceneryOf, targetOf } from '../game/levels.js';
+import { LEVELS, START, randomLevel, forCar, sceneryOf, targetOf } from '../game/levels.js';
 import { presetsOf } from '../vehicle/tuning.js';
 import { BANNERS, SPOILERS, WRAPS } from '../vehicle/styling.js';
 import { Session } from '../game/Session.js';
@@ -43,6 +43,7 @@ import { fallen } from '../race/cones.js';
 import { RIVAL_NAMES, eventById, inRain, layoutOf, medalOf, score, setup, stageOf } from '../race/events.js';
 import { standingsOf } from '../ui/races.js';
 import { Hud } from '../ui/Hud.js';
+import { wordsOf } from '../game/upkeep.js';
 import { Care } from './Care.js';
 import { Menu } from '../ui/Menu.js';
 
@@ -786,7 +787,7 @@ export class Game {
   /** Petrol and dirt, for the menus. */
   get careReport() {
     const { fuel, dirt } = this.progress.now;
-    return { fuel, dirt, tank: this.car.spec.tank, reach: this.care.reach, low: this.care.needsDelivery };
+    return { fuel, dirt, words: wordsOf(this.car.spec), tank: this.car.spec.tank, reach: this.care.reach, low: this.care.needsDelivery };
   }
 
   drawMap() {
@@ -820,12 +821,12 @@ export class Game {
     this.prepare();
     const t = this.session.next;
     this.cameraController.showcase({ x: t.x, z: t.z, yaw: this.session.target.yaw + Math.PI + 0.5, distance: 12, pitch: 0.62 });
-    this.menu.intro(level);
+    this.menu.intro(forCar(level, this.car.spec.length));
   }
 
   /** The task from its beginning: everything back in place, the clock at zero. */
   prepare() {
-    const { level } = this;
+    const level = forCar(this.level, this.car.spec.length);
     this.setScenery(level);
     this.place(level.start);
     const target = targetOf(level);
@@ -838,7 +839,7 @@ export class Game {
   /** From a menu into the driver's seat. */
   go() {
     this.menu.hide();
-    if (!this.engineOn) this.sound.ignite();
+    if (!this.engineOn) this.sound.ignite(this.car.spec.electric);
     this.engineOn = true;
     if (this.level?.view && this.cameraController.view.id !== this.level.view) {
       this.ownView = this.cameraController.view.id;

@@ -14,6 +14,12 @@ const CABINS = {
   landcruiser: cabin({ roof: 0xb9ab98, interior: 0x2b2826, lower: 0x4a3424, carpet: 0x211d1a, seat: 0x7a4f2c, decor: 'wood', decorColor: 0x7a4a26, accent: '#8fd0ff', revs: 7, speed: 240, red: 5.8 }),
   audi: cabin({ roof: 0x6b6966, interior: 0x2b2c30, lower: 0x323338, seat: 0x6a4e37, carpet: 0x17181a, decor: 'metal', decorColor: 0x9ba1a8, ambient: 0xe8f2ff, accent: '#e8edf2', revs: 7, speed: 260, red: 6.5 }),
   porsche: cabin({ roof: 0x2a2a2c, interior: 0x1d1e20, lower: 0x1a1b1d, seat: 0x6d1f1c, carpet: 0x151617, stitch: 0xb9b4a9, decor: 'carbon', decorColor: 0x666b73, ambient: 0xff5a46, accent: '#ff4a3a', revs: 8, speed: 330, red: 7 }),
+  gt86: cabin({ roof: 0x3a3a3d, interior: 0x202124, lower: 0x1c1d20, seat: 0x1d1d20, insert: 0x8e1d1f, carpet: 0x151617, stitch: 0xc4262c, decor: 'metal', decorColor: 0x7d838a, fabric: 'cloth', dials: 'trio', ambient: 0xff5a46, accent: '#ff5a46', revs: 9, speed: 260, red: 7.4 }),
+  cls: cabin({ roof: 0x77706a, interior: 0x232325, lower: 0x2a2624, seat: 0x8a6a4a, carpet: 0x1a1918, stitch: 0xd8cdb8, decor: 'wood', decorColor: 0x5b3a24, ambient: 0xfff0d8, accent: '#e8edf2', revs: 8, speed: 320, red: 6.5 }),
+  etron: cabin({ roof: 0x2c2c2f, interior: 0x222327, lower: 0x2b2c31, seat: 0x3a3b40, insert: 0x25262a, carpet: 0x151617, stitch: 0xc4262c, decor: 'carbon', decorColor: 0x666b73, ambient: 0x7fc4ff, accent: '#ff5a46', revs: 16, speed: 280, red: 14 }),
+  ghost: cabin({ roof: 0xb9b2a6, interior: 0x2c2523, lower: 0xcfc6b6, seat: 0xd9d0c0, insert: 0xcfc4b2, carpet: 0x3a3431, stitch: 0x5a2f24, decor: 'wood', decorColor: 0x4a2f1f, ambient: 0xffe6c4, accent: '#e9e2d4', revs: 7, speed: 260, red: 6 }),
+  phantom: cabin({ roof: 0xd6cfc2, interior: 0x25272e, lower: 0xcfc7ba, seat: 0xe0d8ca, insert: 0xd6cdbd, carpet: 0x46403a, stitch: 0x2c3550, decor: 'wood', decorColor: 0x3f2518, ambient: 0xfff0dc, accent: '#e9e2d4', revs: 7, speed: 260, red: 6 }),
+  innova: cabin({ roof: 0xb5b2ac, interior: 0x202124, lower: 0x1d1e20, seat: 0x6b2a26, insert: 0x5e2420, carpet: 0x17181a, stitch: 0x9a4a42, decor: 'metal', decorColor: 0x8d9298, ambient: 0x8fb8ff, accent: '#58b7ff', revs: 8, speed: 220, red: 6.6 }),
 };
 
 export const cabinOf = (id) => CABINS[id] || base;

@@ -58,6 +58,9 @@ function carsOf(town, count, seed) {
   return cars;
 }
 
+/** The place for this car: a very long one may stick out of a stall. */
+export const roomFor = (spot, length) => (length + 0.2 > spot.l ? { ...spot, l: length + 0.2 } : spot);
+
 export function freeSpots(cars) {
   const taken = new Set(cars.map((c) => c.spot));
   return SPOTS.filter((_, i) => !taken.has(i));

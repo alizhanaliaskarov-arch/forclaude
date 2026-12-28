@@ -1,6 +1,6 @@
 // What all scripts share that turn a downloaded car into one the game can drive (see tools/porsche for the
 // newest example): loading in real size, thinning out, wheels, the steering wheel, plates, wipers, writing.
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { RADIUS, around, axisOf, can, block, islands, move, onScreen, pick, pipe, points, readScene, writer } from './lib.mjs';
@@ -155,10 +155,121 @@ export const PLAIN = {
   m_satin: [0xb4b7bb, 0.32, 0.9], m_clear: [0xdfe3e6, 0.12, 0.2], m_orange: [0xd8560a, 0.25, 0], m_belt: [0x151516, 0.9, 0], m_rim: [0x1c1a19, 0.55, 0], m_red: [0xb01a16, 0.4, 0], m_cover: [0x4a4e54, 0.4, 0.45], m_white: [0xe4e2dc, 0.6, 0],
 };
 
-/** Collects the surfaces of a car and writes it. */
+/**
+ * Says for a piece's box what it swings with.
+ * @param front, rear [z, z] of the doors @param side they begin this far from the middle @param low and this high
+ * @param hood, boot [z, z, half the width, lowest y]
+ */
+export const hangs = ({ front, rear, side = 0.58, low = 0.24, hood, boot }) => (b) => {
+  const [near, far] = [Math.min(Math.abs(b.min.x), Math.abs(b.max.x)), Math.max(Math.abs(b.min.x), Math.abs(b.max.x))];
+  const on = ([z0, z1]) => b.min.z > z0 - 0.03 && b.max.z < z1 + 0.03;
+  if (b.min.x * b.max.x > 0 && near > side && b.min.y > low) for (const [i, z] of [front, rear].entries()) if (z && on(z)) return i * 2 + (b.min.x > 0 ? 1 : 2);
+  for (const [id, lid] of [[5, hood], [6, boot]]) if (lid && on(lid) && far < lid[2] && b.min.y > lid[3]) return id;
+  return 0;
+};
+
+/** Divides a surface by its faces. @param says (middle of a face) => a key */
+export const byFace = (g, says) => {
+  const found = new Map();
+  const [a, m] = [new THREE.Vector3(), new THREE.Vector3()];
+  for (let f = 0; f < g.index.count / 3; f++) {
+    m.set(0, 0, 0);
+    for (let k = 0; k < 3; k++) m.add(a.fromBufferAttribute(g.attributes.position, g.index.getX(f * 3 + k)));
+    const key = says(m.divideScalar(3));
+    if (key != null) (found.get(key) ?? found.set(key, []).get(key)).push(f);
+  }
+  return [...found].map(([key, faces]) => [key, pick(g, faces)]);
+};
+
+/**
+ * A panel of a body made in one piece: everything that can be reached from one face without crossing a seam.
+ * @param from [x, y, z] near its middle @param open (normal, middle of a face) => false at a seam @param crease a bend
+ * sharper than this many degrees is a seam, too @returns numbers of the faces
+ */
+export const reach = (g, from, open, crease = 0) => {
+  const { position: p, normal: n } = g.attributes;
+  const count = g.index.count / 3;
+  const ids = new Map(); // corners at the same place are one
+  const at = new Int32Array(count * 3);
+  const mid = new Float32Array(count * 3);
+  const up = new Float32Array(count * 3);
+  for (let i = 0; i < count * 3; i++) {
+    const k = g.index.getX(i);
+    const key = [p.getX(k), p.getY(k), p.getZ(k)].map((v) => Math.round(v * 5e3)).join();
+    at[i] = ids.get(key) ?? (ids.set(key, ids.size), ids.size - 1);
+    const f = Math.floor(i / 3) * 3;
+    for (let c = 0; c < 3; c++) {
+      mid[f + c] += p.getComponent(k, c) / 3;
+      up[f + c] += n.getComponent(k, c) / 3;
+    }
+  }
+  const flat = new Float32Array(count * 3); // as the face lies, whatever its corners say
+  const [u, v, w] = [0, 1, 2].map(() => new THREE.Vector3());
+  if (crease) for (let f = 0; f < count; f++) {
+    [u, v, w].forEach((x, k) => x.fromBufferAttribute(p, g.index.getX(f * 3 + k)));
+    v.sub(u).cross(w.sub(u)).normalize().toArray(flat, f * 3);
+  }
+  const straight = Math.cos((crease * Math.PI) / 180);
+  const bent = (a, b) => crease && Math.abs(flat[a * 3] * flat[b * 3] + flat[a * 3 + 1] * flat[b * 3 + 1] + flat[a * 3 + 2] * flat[b * 3 + 2]) < straight;
+  const round = Array.from({ length: ids.size }, () => []);
+  for (let i = 0; i < count * 3; i++) round[at[i]].push(Math.floor(i / 3));
+  const [m, d] = [new THREE.Vector3(), new THREE.Vector3()];
+  const ok = (f) => open(d.fromArray(up, f * 3).normalize(), m.fromArray(mid, f * 3));
+  let [first, near] = [-1, Infinity];
+  for (let f = 0; f < count; f++) {
+    const away = Math.hypot(mid[f * 3] - from[0], mid[f * 3 + 1] - from[1], mid[f * 3 + 2] - from[2]);
+    if (away < near && ok(f)) [first, near] = [f, away];
+  }
+  const seen = new Uint8Array(count);
+  const out = [first];
+  seen[first] = 1;
+  for (let k = 0; k < out.length; k++) for (let c = 0; c < 3; c++) for (const f of round[at[out[k] * 3 + c]]) if (!seen[f] && !bent(out[k], f)) {
+    seen[f] = 1;
+    if (ok(f)) out.push(f);
+  }
+  return out;
+};
+
+/** Puts a car that stands askew on its wheels. @param wheels geometries of the tyres: front left, front right, rear left, rear right @param on which parts belong to the car */
+export function level(parts, wheels, length, on = () => true) {
+  const c = wheels.map((g) => boxOf(g).getCenter(new THREE.Vector3()));
+  const z = c[0].clone().add(c[1]).sub(c[2]).sub(c[3]).normalize();
+  const x = c[0].clone().sub(c[1]).add(c[2]).sub(c[3]);
+  x.addScaledVector(z, -x.dot(z)).normalize();
+  wheels = wheels.map((g) => g.clone());
+  const turn = new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z, x), z).invert();
+  for (const g of [...wheels, ...parts.map((p) => p.g)]) g.applyMatrix4(turn);
+  const all = new THREE.Box3();
+  parts.forEach((p, i) => on(p, i) && all.union(boxOf(p.g)));
+  const k = length / (all.max.z - all.min.z);
+  const m = all.getCenter(new THREE.Vector3());
+  const fit = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-m.x, -Math.min(...wheels.map((g) => boxOf(g).min.y)), -m.z));
+  for (const p of parts) p.g.applyMatrix4(fit);
+}
+
+/** Sorts triangles by the colour of their first corner: hex -> geometry, the most frequent first. */
+export function byColour(parts) {
+  const found = new Map();
+  for (const { g } of parts) {
+    const c = g.attributes.color;
+    const hex = (v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0');
+    const faces = new Map();
+    for (let f = 0; f < g.index.count / 3; f++) {
+      const i = g.index.getX(f * 3);
+      const key = hex(c.getX(i)) + hex(c.getY(i)) + hex(c.getZ(i)) + (c.itemSize > 3 && c.getW(i) < 0.99 ? hex(c.getW(i)) : '');
+      (faces.get(key) ?? faces.set(key, []).get(key)).push(f);
+    }
+    const bare = g.clone();
+    bare.deleteAttribute('color');
+    for (const [key, list] of faces) (found.get(key) ?? found.set(key, []).get(key)).push(pick(bare, list));
+  }
+  return [...found].map(([key, list]) => [key, join(list)]).sort((a, b) => b[1].index.count - a[1].index.count);
+}
+
+/** Collects the surfaces of a car and writes it. `doubled` names the surfaces whose faces lie back to back in the original. */
 export class Builder {
-  constructor({ id, rim, credit, length, plain = {}, error = {}, dense = false }) {
-    Object.assign(this, { id, rim, credit, length, dense, error: { ...ERROR, ...error }, plain: { ...PLAIN, ...plain } });
+  constructor({ id, rim, credit, length, plain = {}, error = {}, dense = false, doubled = [] }) {
+    Object.assign(this, { id, rim, credit, length, dense, doubled, error: { ...ERROR, ...error }, plain: { ...PLAIN, ...plain } });
     this.found = new Map(); // `surface|panel` -> geometries, thinned out at the end
     this.buckets = new Map(); // surface -> [{g, panel}]
     this.steering = new Map();
@@ -192,11 +303,49 @@ export class Builder {
     });
   }
 
+  /** What one sees of the bare body from inside: a lining under the roof and on the posts, for models without one.
+   * @param box [[x0, x1], [y0, y1], [z0, z1]] @param off how far it keeps from the paint */
+  lining(box, off = 0.012, surface = 'headliner') {
+    for (const [key, list] of [...this.found]) {
+      const [name, panel] = key.split('|');
+      if (name !== 'paint' || +panel > 4) continue;
+      const g = within(join(list), box);
+      if (!g.index.count) continue;
+      const { position: p, normal: n } = g.attributes;
+      for (let i = 0; i < p.count; i++) {
+        p.setXYZ(i, p.getX(i) - n.getX(i) * off, p.getY(i) - n.getY(i) * off, p.getZ(i) - n.getZ(i) * off);
+        n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+      }
+      for (let k = 0; k < g.index.count; k += 3) {
+        const a = g.index.getX(k);
+        g.index.setX(k, g.index.getX(k + 1));
+        g.index.setX(k + 1, a);
+      }
+      this.add(surface, g, +panel);
+    }
+  }
+
+  /** The inside of a door for models without one. @param x of its inner face @param z, y from and to */
+  card(panel, x, [z0, z1], [y0, y1]) {
+    const s = panel % 2 ? 1 : -1;
+    const slab = (surface, x0, x1, a, b, c, d, r) => this.put(surface, s > 0 ? block(x0, x1, a, b, c, d, r) : block(-x1, -x0, a, b, c, d, r), panel);
+    const h = y1 - y0;
+    slab('lower', x, x + 0.05, y0, y0 + h * 0.48, z0, z1, 0.02);
+    slab('interior', x - 0.008, x + 0.05, y0 + h * 0.46, y1, z0, z1, 0.022);
+    slab('interior', x - 0.055, x + 0.01, y0 + h * 0.5, y0 + h * 0.6, z0 + 0.1, z0 + (z1 - z0) * 0.72, 0.02); // armrest
+    slab('stitch', x - 0.01, x, y0 + h * 0.71, y0 + h * 0.713, z0 + 0.03, z1 - 0.03, 0.001);
+    slab('m_satin', x - 0.022, x, y0 + h * 0.76, y0 + h * 0.81, z0 + (z1 - z0) * 0.66, z0 + (z1 - z0) * 0.66 + 0.11, 0.006); // handle
+    slab('m_gloss', x - 0.057, x - 0.01, y0 + h * 0.6, y0 + h * 0.607, z0 + (z1 - z0) * 0.5, z0 + (z1 - z0) * 0.7, 0.003); // window switches
+    const g = move(new THREE.CylinderGeometry(0.075, 0.08, 0.014, 28), s * (x - 0.004), y0 + h * 0.24, z1 - 0.14, 0, 0, Math.PI / 2);
+    this.put('m_black', g, panel);
+  }
+
   thin() {
     for (const [key, list] of this.found) {
       const [name, panel] = key.split('|');
       let g = join(list);
       const before = g.index.count / 3;
+      if (this.doubled.includes(name)) g = single(g);
       if (name.startsWith('mirror_') || name === 'screen' || name === 'gauges') g = facing(g);
       g = lighter(g, this.error[name] ?? 0.0005, false, BEND[name], this.dense);
       const r = (this.report[name] ??= [0, 0]);
@@ -246,11 +395,24 @@ export class Builder {
   }
 
   /** The steering wheel turns about its column. @param pieces [[surface, geometry], ...] @param ring the piece that is a ring */
-  wheel(pieces, ring) {
+  wheel(pieces, ring, spokes = false) {
     const [column] = axisOf(points([{ g: ring.toNonIndexed() }]));
     if (column.z > 0) column.negate(); // towards the driver
     const centre = boxOf(ring).getCenter(new THREE.Vector3());
     for (const [name, g] of pieces) (this.steering.get(name) ?? this.steering.set(name, []).get(name)).push({ g: lighter(g, 0.0004, false, 0.006, this.dense).translate(-centre.x, -centre.y, -centre.z) });
+    if (spokes) {
+      const r = boxOf(ring).max.x - centre.x;
+      const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), column);
+      const own = (name, g) => (this.steering.get(name) ?? this.steering.set(name, []).get(name)).push({ g: g.applyQuaternion(turn) });
+      // seen by the driver -z is near; the arms lie a little deeper than the ring
+      for (const a of [0, Math.PI, -Math.PI / 2]) {
+        const [w, long] = [a < 0 ? 0.03 : 0.042, r * 0.93];
+        own('interior', move(block(r * 0.2, long, -w / 2, w / 2, 0.012, 0.03, 0.008), 0, 0, 0, 0, 0, a));
+        own('m_satin', move(block(r * 0.42, long - 0.01, -w * 0.3, w * 0.3, 0.007, 0.014, 0.003), 0, 0, 0, 0, 0, a));
+      }
+      own('interior', block(-r * 0.36, r * 0.36, -r * 0.3, r * 0.28, -0.008, 0.034, 0.018));
+      own('chrome', move(new THREE.TorusGeometry(0.017, 0.0025, 8, 28), 0, 0, -0.009, 0, 0, 0));
+    }
     this.column = round(column.toArray());
     this.centre = centre;
   }
@@ -310,14 +472,14 @@ export class Builder {
     }
   }
 
-  /** @param doors [[panel, z of the hinge, x of the hinge, reach], ...] */
+  /** @param doors [[panel, z of the hinge, -1 when it is at the back], ...] */
   swings(doors, hood, boot, hingeX = 0.88) {
     const rad = Math.PI / 180;
     const NAMES = [, 'door_fl', 'door_fr', 'door_rl', 'door_rr'];
     this.extras.panels = JSON.stringify([
-      ...doors.map(([id, z]) => {
+      ...doors.map(([id, z, way = 1]) => {
         const side = id % 2 ? 1 : -1;
-        return { id, name: NAMES[id], pivot: round([side * hingeX, 0.5, z]), axis: [0, 1, 0], angle: -side * 64 * rad, reach: Math.round((z - this.box('paint', (p) => p === id).min.z) * 100) / 100 };
+        return { id, name: NAMES[id], pivot: round([side * hingeX, 0.5, z]), axis: [0, 1, 0], angle: -side * way * 64 * rad, reach: Math.round((z - this.box('paint', (p) => p === id)[way > 0 ? 'min' : 'max'].z) * 100) / 100 };
       }),
       { id: 5, name: 'hood', pivot: round([0, ...hood.pivot]), axis: [1, 0, 0], angle: hood.angle * rad },
       { id: 6, name: 'boot', pivot: round([0, ...boot.pivot]), axis: [1, 0, 0], angle: boot.angle * rad },
@@ -326,6 +488,9 @@ export class Builder {
 
   /** @param ahead, behind what roadWheel() gave for the left wheels */
   write({ ahead, behind, eye }) {
+    // a surface the game doesn't know would be plain white
+    const known = readFileSync(new URL('../../src/vehicle/materials.js', import.meta.url), 'utf8');
+    for (const name of new Set([...this.buckets.keys(), ...[...this.found.keys()].map((k) => k.split('|')[0])])) if (!PLAIN[name] && !name.startsWith('mirror_') && !known.includes(` ${name}:`)) console.log('UNKNOWN SURFACE', name);
     const rect = (name) => {
       const b = this.box(name);
       return round([b.min.x, b.max.x, b.min.y, b.max.y]);
@@ -338,6 +503,7 @@ export class Builder {
       eye: round(eye ?? [this.centre.x, this.centre.y + 0.21, this.centre.z - 0.6]),
       mirror_c: mirror('mirror_c'), mirror_side: mirror('mirror_l'), gauges: rect('gauges'), screen: rect('screen'), ...this.extras,
     };
+    for (const [end, name] of [[1, 'front'], [-1, 'rear']]) if (!points((this.found.get('amber|0') ?? this.buckets.get('amber') ?? []).map((g) => ({ g: g.g ?? g }))).some((p) => p.x > 0.4 && p.z * end > this.length / 2 - 0.55)) console.log('NO TURN SIGNAL', name);
     const file = writer(this.credit, this.plain);
     file.node('body', this.buckets, { extras }, true);
     file.node('steering_wheel', this.steering, { translation: this.centre.toArray(), extras: { axis: this.column } });
@@ -350,7 +516,7 @@ export class Builder {
     writeFileSync(new URL(`../../public/models/${this.id}.glb`, import.meta.url), bytes);
     console.log(extras, 'triangles', file.triangles, 'bytes', bytes.length, 'column', this.column);
     console.log(Object.entries(this.report).map(([k, [a, b]]) => `${k}:${a}>${b}`).join(' '));
-    const small = (m) => [...m].map(([k, l]) => k + ':' + l.reduce((s, { g }) => s + g.index.count / 3, 0)).join(' ');
+    const small = (m) => [...m].map(([k, l]) => k + ':' + l.reduce((s, { g }) => s + (g.index ?? g.attributes.position).count / 3, 0)).join(' ');
     console.log(small(this.steering), '|', small(behind.tyre), '|', small(behind.rim), '|', small(behind.caliper));
   }
 

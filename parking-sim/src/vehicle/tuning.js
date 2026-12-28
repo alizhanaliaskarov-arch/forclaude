@@ -83,8 +83,8 @@ export function stopping(spec) {
   const dt = 1 / 60;
   let pedal = spec.brakes.max / spec.mass;
   // the rear wheels of a tall car get light: a part of the extra force is lost
-  // (a short and tall one lifts them early)
-  const enough = spec.comHeight / spec.wheelbase > 0.25 ? 9.6 : spec.comHeight > 0.5 ? 11 : Infinity;
+  // (a short and tall one lifts them early, a very long one hardly at all)
+  const enough = spec.comHeight / spec.wheelbase > 0.25 ? 9.6 : spec.comHeight > 0.5 && spec.comHeight / spec.wheelbase > 0.173 ? 11 : Infinity;
   if (pedal > enough) pedal = enough + (pedal - enough) * 0.6;
   let [v, s] = [27.78, 0];
   while (v > 0) {

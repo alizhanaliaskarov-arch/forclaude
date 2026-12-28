@@ -7,7 +7,7 @@ const ease = (t) => t * t * (3 - 2 * t);
 export const isDoor = (name) => name.startsWith('door');
 
 export class Panels {
-  /** @param list the hinges, as the model brings them: {id, name, pivot, axis, angle, reach} or {id, name, slide} */
+  /** @param list the hinges, as the model brings them: {id, name, pivot, axis, angle, reach (below zero: ahead of the hinge)} or {id, name, slide} */
   constructor(list) {
     this.uniforms = panelUniforms();
     this.items = list.map((h) => ({ ...h, at: 0, goal: 0, limit: 1 }));
@@ -106,10 +106,11 @@ export function roomFor(p, spec, sim) {
   }
   const [px, , pz] = p.pivot;
   const n = 12;
+  const [long, side] = [Math.abs(p.reach), Math.sign(p.reach)]; // negative: the hinge is at the back
   for (let i = 1; i <= n; i++) {
     const a = (p.angle * i) / n;
-    const d = way(-Math.sin(a), 0, -Math.cos(a)); // from the hinge towards the edge of the door
-    for (const h of [0.45, 0.95]) if (physics.distance(world(px, h, pz), d, p.reach + 0.08, body) < p.reach + 0.07) return (i - 1) / n;
+    const d = way(-Math.sin(a) * side, 0, -Math.cos(a) * side); // from the hinge towards the edge of the door
+    for (const h of [0.45, 0.95]) if (physics.distance(world(px, h, pz), d, long + 0.08, body) < long + 0.07) return (i - 1) / n;
   }
   return 1;
 }

@@ -46,5 +46,53 @@ by Unn Interativa (https://sketchfab.com/unninterativa), licensed under CC-BY-4.
 Changes: scaled, fewer triangles, materials replaced, live instruments, screen, wipers, number plates and engine bay added, some
 parts left out. See `tools/audi/convert.mjs`. Audi and A5 are trademarks of their owner; there is no connection to the company.
 
+This work is based on "Toyota GT86 3D Model (Free)"
+(https://sketchfab.com/3d-models/toyota-gt86-3d-model-free-ec05296ddf2f4c22a570512245d1fba0)
+by Mpgs.studio (https://sketchfab.com/mpgs.studio), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/).
+
+Changes: scaled, fewer triangles, materials replaced, live instruments, screen, wipers and number plates added, some parts left out.
+See `tools/gt86/convert.mjs`. Toyota and GT86 are trademarks of their owner; there is no connection to the company.
+
+This work is based on "Mercedesbenz-amg-cls"
+(https://sketchfab.com/3d-models/mercedesbenz-amg-cls-1679823c75984162b54c77b0defb72c5)
+by efeekinci2k13 (https://sketchfab.com/efeekinci2k13), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/).
+
+Changes: scaled, fewer triangles, materials replaced, live instruments, screen, wipers and number plates added, some parts left out.
+See `tools/cls/convert.mjs`. Mercedes-Benz and AMG are trademarks of their owner; there is no connection to the company.
+
+This work is based on "Audi e-Tron GT - made with Blender"
+(https://sketchfab.com/3d-models/audi-e-tron-gt-made-with-blender-a48a8c4ac4474c47b8ddf5bba754db40)
+by gbarzu (https://sketchfab.com/gbarzu), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/).
+
+Changes: scaled, fewer triangles, materials replaced, live instruments, screen, wipers and number plates added, some parts left out.
+See `tools/etron/convert.mjs`. Audi and e-tron are trademarks of their owner; there is no connection to the company.
+
+This work is based on "Rolls Royce Ghost"
+(https://sketchfab.com/3d-models/rolls-royce-ghost-a45a10b1225644739475f8dd541f8875)
+by Jagguz_wrld (https://sketchfab.com/jagathkrishna148), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/).
+
+Changes: scaled, fewer triangles, materials replaced, live instruments, screen, wipers and number plates added, some parts left out.
+See `tools/ghost/convert.mjs`. Rolls-Royce and Ghost are trademarks of their owner; there is no connection to the company.
+
+This work is based on "2022 Rolls-Royce Phantom Extended Series II"
+(https://sketchfab.com/3d-models/2022-rolls-royce-phantom-extended-series-ii-1923bdcbc32f442e97dd49201aa2c928)
+by ig.ghazigfx (https://sketchfab.com/ig.ghazigfx), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/).
+
+Changes: scaled, fewer triangles, materials replaced, live instruments, screen, wipers and number plates added, some parts left out.
+See `tools/phantom/convert.mjs`. Rolls-Royce and Phantom are trademarks of their owner; there is no connection to the company.
+
+This work is based on "Toyota Kijang Innova Zenix 2023 (highpoly)"
+(https://sketchfab.com/3d-models/toyota-kijang-innova-zenix-2023-highpoly-c8e1bbc9292b4e198dba839c32f02fa9)
+by 3dShowroom (https://sketchfab.com/3dshowroom), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/).
+
+Changes: scaled, fewer triangles, materials replaced, the driver now sits on the left, live instruments, screen, wipers and number plates added, some parts left out.
+See `tools/innova/convert.mjs`. Toyota and Innova are trademarks of their owner; there is no connection to the company.
+
 The parked cars, the traffic and the rivals in the races are lighter versions of the BMW, the Mercedes and the Land Cruiser, made by `tools/traffic/make.mjs`.
 The same licences and credits apply to them.

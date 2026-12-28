@@ -129,10 +129,16 @@ export class Sound {
   }
 
   /** The key is turned: starter, then the engine catches. */
-  ignite() {
+  ignite(electric = false) {
     if (!this.ready) return;
-    this.started = 0;
     const t = this.ctx.currentTime;
+    if (electric) {
+      // no starter: three soft notes say that it is awake
+      this.started = 9;
+      [392, 523, 784].forEach((hz, i) => this.note(hz, t + i * 0.13, 0.42, 0.06, 'sine'));
+      return;
+    }
+    this.started = 0;
     // the starter labours at every compression
     for (let i = 0; i < 5; i++) {
       this.note(i % 2 ? 205 : 188, t + i * 0.1, 0.11, 0.05, 'sawtooth');
@@ -191,7 +197,8 @@ export class Sound {
     rpm *= 1 + Math.sin(this.sway) * Math.sin(this.sway * 0.37) * (0.12 * profile.uneven + 0.05 * (1 - s.health)) * (1 - share);
 
     let gain = (0.3 + 0.36 * share + 0.3 * load) * profile.loud * catching;
-    if (rpm > redline - 30 && s.load > 0.3) gain *= Math.sin(t * 2 * Math.PI * 17) > -0.1 ? 1 : 0.25; // the limiter cuts in
+    if (profile.electric) gain = (0.015 + 0.42 * share + 0.3 * load * Math.min(1, Math.abs(s.speed) / 2 + kick)) * profile.loud; // silent at the lights
+    else if (rpm > redline - 30 && s.load > 0.3) gain *= Math.sin(t * 2 * Math.PI * 17) > -0.1 ? 1 : 0.25; // the limiter cuts in
     if (s.shifting) gain *= 0.45;
     if (s.health < 0.75 && Math.random() < (0.75 - s.health) * 0.35) gain *= 0.2; // a cylinder misses
     this.voice.set(rpm, load, gain);

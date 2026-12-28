@@ -29,6 +29,18 @@ export const ENGINES = {
   porsche: { ...FOUR, at: [0, 0.16, 0.335, 0.5, 0.67, 0.83], pipe: [0, 0, 0, 1, 1, 1], length: [5.3, 5.8], ring: 0.58, body: [[122, 3, 0.95], [318, 4, 0.9], [980, 4, 0.5]], cut: 3000, uneven: 0.05, tick: 0.05, breath: 0.45, turbo: 0.85, pops: 1, loud: 1.2 },
   // a turbo four that keeps its manners
   audi: { ...FOUR, length: [6.6], ring: 0.5, body: [[106, 3, 1], [246, 4, 0.7], [700, 4, 0.35]], cut: 1950, uneven: 0.05, tick: 0.03, breath: 0.32, turbo: 0.55, pops: 1, loud: 1 },
+  // a flat four that likes to be turned: dry and busy
+  gt86: { ...FOUR, at: [0, 0.23, 0.5, 0.73], length: [5.6], ring: 0.54, body: [[128, 3, 0.95], [298, 4, 0.8], [860, 4, 0.45]], cut: 2500, uneven: 0.09, tick: 0.06, breath: 0.42, pops: 1, loud: 1.1 },
+  // a V8 with two turbines: a deep growl and bangs on the overrun
+  cls: { ...V8, ring: 0.58, body: [[70, 3, 1.15], [172, 3.5, 0.9], [470, 4, 0.45]], cut: 2300, uneven: 0.08, breath: 0.36, turbo: 0.45, pops: 1, loud: 1.25 },
+  // no pistons at all: a motor on each axle
+  etron: { electric: true, at: even(4), uneven: 0, loud: 0.6 },
+  // twelve cylinders behind much wool: a breath more than a sound
+  ghost: { at: even(12), pipe: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], length: [4.6, 5], ring: 0.36, body: [[84, 3, 0.8], [205, 3.2, 0.6]], cut: 1100, uneven: 0.015, breath: 0.42, turbo: 0.25, loud: 0.7 },
+  // the same twelve cylinders, further away still
+  phantom: { at: even(12), pipe: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], length: [5.6, 5.7], ring: 0.3, body: [[62, 3, 0.9], [150, 3, 0.7]], cut: 850, uneven: 0.01, breath: 0.5, turbo: 0.2, loud: 0.62 },
+  // a hybrid: a soft four with an electric motor humming along
+  innova: { ...FOUR, length: [7], ring: 0.36, body: [[98, 3, 0.8], [236, 3.5, 0.6], [700, 4, 0.15]], cut: 1050, uneven: 0.04, tick: 0.03, breath: 0.32, whine: 0.8, loud: 0.8 },
   sedan: FOUR,
   hatch: { ...FOUR, length: [5.3], body: [[136, 3, 0.9], [310, 4, 0.6], [740, 5, 0.28]], cut: 1700 },
   suv: { ...FOUR, at: even(6), pipe: [0, 1, 0, 1, 0, 1], length: [7, 7.9], body: [[104, 3, 1], [236, 4, 0.6], [560, 5, 0.25]], cut: 1500, uneven: 0.06 },
@@ -70,8 +82,35 @@ function lowpass(x, hz) {
   return rounds(x.length, (i) => (b += k * ((a += k * (x[i] - a)) - b)));
 }
 
+/** An electric motor: the hum of its magnets and the song of the gears, both rising with the speed. */
+function motorLoop(rpm, load, seed) {
+  const rnd = mulberry32(seed + Math.round(rpm));
+  const turn = rpm / 60; // Hz
+  const turns = Math.max(3, Math.round(LENGTH * turn));
+  const n = Math.round((turns / turn) * RATE);
+  const white = Float32Array.from({ length: n }, () => rnd() * 2 - 1);
+  const rush = resonator(white, 260 + rpm * 0.05, 0.9);
+  const out = new Float32Array(n);
+  // [times per turn, strength at rest and under load]
+  const tones = [[2, 0.5, 0.7], [4, 0.35, 0.8], [6, 0.18, 0.5], [9, 0.1, 0.3], [13, 0.05, 0.22]].filter(([k]) => k * turn < RATE * 0.42);
+  for (let i = 0; i < n; i++) {
+    const a = (2 * Math.PI * turns * i) / n;
+    for (const [k, rest, pull] of tones) out[i] += (rest + (pull - rest) * load) * Math.sin(a * k + k * k);
+    out[i] = out[i] * (0.9 + 0.1 * Math.sin(a)) + rush[i] * 0.5;
+  }
+  const deep = lowpass(out, 500);
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += (out[i] -= deep[i] * 0.6) ** 2 / n;
+  const level = 0.24 / Math.sqrt(sum);
+  let mean = 0;
+  for (let i = 0; i < n; i++) mean += (out[i] = Math.max(-1, Math.min(1, out[i] * level))) / n;
+  for (let i = 0; i < n; i++) out[i] -= mean;
+  return out;
+}
+
 /** @returns {Float32Array} a seamless loop of whole cycles @param load 0 = rolling in gear, 1 = full throttle */
 export function engineLoop(p, rpm, load, seed = 1) {
+  if (p.electric) return motorLoop(rpm, load, seed);
   const rnd = mulberry32(seed + Math.round(rpm));
   const cycle = (120 / rpm) * RATE; // samples
   const cycles = Math.max(3, Math.round((LENGTH * RATE) / cycle));

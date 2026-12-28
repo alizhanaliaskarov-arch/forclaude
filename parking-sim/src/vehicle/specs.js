@@ -292,8 +292,200 @@ export const AUDI = car({
   drag: 0.42,
 });
 
+export const GT86 = car({
+  id: 'gt86',
+  tank: 50, // litres
+  range: 10.5, // kilometres with a full tank, scaled to a small town
+  flap: [3.25, 0.82], // fuel door on the right: metres behind the front bumper, height
+  name: 'Toyota GT86',
+  about: 'Лёгкое купе: 200 сил и задний привод. Не самое быстрое, зато послушно скользит, и на нём проще всего учиться дрифту.',
+  credit: credit('Toyota GT86 3D Model (Free)', 'toyota-gt86-3d-model-free-ec05296ddf2f4c22a570512245d1fba0', 'Mpgs.studio', 'mpgs.studio'),
+  price: 0,
+  zeroToHundred: 7.4,
+  mass: 1260,
+  comHeight: 0.45,
+  comForward: 0.06,
+  wheelbase: 2.479,
+  axles: -0.027,
+  trackHalf: 0.749,
+  wheelRadius: 0.314,
+  length: 4.24,
+  outline: [[2.131, 0.26], [1.942, 0.598], [1.816, 0.761], [1.735, 0.815], [1.592, 0.87], [1.494, 0.881], [-1.333, 0.872], [-1.54, 0.861], [-1.642, 0.838], [-1.811, 0.754], [-2.002, 0.587], [-2.038, 0.537], [-2.077, 0.426], [-2.103, 0.284]],
+  levels: [0.21, 0.3, 0.72, 0.88],
+  roof: { y: 1.03, z: -0.42, half: [0.48, 0.16, 0.7] },
+  glass: [0.82, 0.12, -0.88, -1.61],
+  springs: { hz: [1.8, 1.9], bump: 0.4, rebound: 0.62, bar: [1.1, 0.55], up: 0.07, down: 0.075, centre: [0.05, 0.1], anti: 0.38, unsprung: [36, 36], tyre: 220000 },
+  grip: { front: 1.05, rear: 1.03, handbrakeRear: 0.56 },
+  steer: { max: 31.5 * deg, wheelTurns: 1.15, lateralLimit: 10.6 },
+  brakes: { max: 13200, handbrake: 6400 },
+  engine: { idle: 800, redline: 7400, torque: [[800, 100], [1500, 151], [2700, 174], [3800, 165], [5000, 178], [6400, 187], [7000, 182], [7400, 168], [7600, 128]], braking: 36, shake: 0.9 },
+  gearbox: { ratios: [3.63, 2.19, 1.54, 1.21, 1, 0.77], reverse: 3.44, final: 4.1, shiftTime: 0.2 },
+  drag: 0.38,
+});
+
+export const CLS = car({
+  id: 'cls',
+  tank: 80, // litres
+  range: 10, // kilometres with a full tank, scaled to a small town
+  flap: [4.05, 0.92], // fuel door on the right: metres behind the front bumper, height
+  name: 'Mercedes-AMG CLS 63',
+  about: 'Четырёхдверное купе с большим V8: 585 сил и полный привод. Снаружи строгий костюм, под капотом гроза.',
+  credit: credit('Mercedesbenz-amg-cls', 'mercedesbenz-amg-cls-1679823c75984162b54c77b0defb72c5', 'efeekinci2k13', 'efeekinci2k13'),
+  price: 0,
+  zeroToHundred: 3.7,
+  mass: 1870,
+  comHeight: 0.5,
+  comForward: 0.1,
+  wheelbase: 2.938,
+  axles: 0.135,
+  trackHalf: 0.807,
+  wheelRadius: 0.343,
+  length: 4.988,
+  outline: [[2.493, 0.26], [2.399, 0.538], [2.234, 0.815], [2.176, 0.869], [2.071, 0.915], [1.83, 0.936], [0.039, 0.949], [-1.633, 0.948], [-2.187, 0.832], [-2.277, 0.797], [-2.358, 0.731], [-2.407, 0.654], [-2.444, 0.543], [-2.485, 0.26]],
+  levels: [0.22, 0.32, 0.86, 1.0],
+  roof: { y: 1.17, z: -0.42, half: [0.53, 0.18, 0.9] },
+  glass: [1.094, 0.344, -1.174, -1.904],
+  springs: { hz: [1.6, 1.7], bump: 0.38, rebound: 0.6, bar: [1.2, 0.7], up: 0.08, down: 0.085, centre: [0.05, 0.1], anti: 0.4, unsprung: [46, 46], tyre: 280000 },
+  grip: { front: 1.08, rear: 1.18, handbrakeRear: 0.6 },
+  steer: { max: 35 * deg, wheelTurns: 1.2, lateralLimit: 11 },
+  brakes: { max: 20500, handbrake: 8800 },
+  drive: 'all',
+  engine: { idle: 700, redline: 6500, torque: [[700, 240], [1200, 520], [1750, 800], [5000, 800], [5500, 747], [6200, 610], [6500, 540], [6700, 420]], braking: 70, shake: 0.8 },
+  gearbox: { ratios: [4.38, 2.86, 1.92, 1.37, 1, 0.82, 0.73], reverse: 3.42, final: 2.65, shiftTime: 0.1, share: [0.7, 0.8] },
+  drag: 0.47,
+});
+
+export const ETRON = car({
+  id: 'etron',
+  electric: true, // the tank below is its battery, in kilowatt-hours
+  tank: 84,
+  range: 9, // kilometres when full, scaled to a small town
+  flap: [1.25, 0.8], // charging socket on the right: metres behind the front bumper, height
+  name: 'Audi RS e-tron GT',
+  about: 'Электрическая: 598 сил, полный привод и почти полная тишина. Тянет сразу, без ожидания, а вместо бензина заряжается у колонки.',
+  credit: credit('Audi e-Tron GT - made with Blender', 'audi-e-tron-gt-made-with-blender-a48a8c4ac4474c47b8ddf5bba754db40', 'gbarzu', 'gbarzu'),
+  price: 0,
+  zeroToHundred: 3.7,
+  mass: 2290,
+  comHeight: 0.42,
+  comForward: 0.02,
+  wheelbase: 2.914,
+  axles: 0.04,
+  trackHalf: 0.829,
+  wheelRadius: 0.365,
+  length: 4.989,
+  outline: [[2.493, 0.26], [2.427, 0.523], [2.301, 0.742], [2.224, 0.818], [2.04, 0.938], [1.872, 0.97], [1.669, 0.978], [-1.601, 0.978], [-1.833, 0.961], [-2.013, 0.901], [-2.222, 0.8], [-2.309, 0.728], [-2.399, 0.611], [-2.448, 0.479], [-2.48, 0.293]],
+  levels: [0.22, 0.32, 0.82, 0.97],
+  roof: { y: 1.08, z: -0.45, half: [0.52, 0.17, 0.9] },
+  glass: [1.075, 0.405, -1.245, -1.875],
+  springs: { hz: [1.65, 1.72], bump: 0.4, rebound: 0.62, bar: [1.05, 0.65], up: 0.075, down: 0.08, centre: [0.05, 0.1], anti: 0.42, unsprung: [50, 50], tyre: 320000 },
+  grip: { front: 1.1, rear: 1.2, handbrakeRear: 0.6 },
+  steer: { max: 35 * deg, wheelTurns: 1.15, lateralLimit: 11.4 },
+  brakes: { max: 25500, handbrake: 10800 },
+  drive: 'all',
+  engine: { idle: 900, redline: 14000, torque: [[0, 600], [7000, 600], [8500, 494], [10000, 420], [12000, 350], [14000, 300], [14200, 200]], braking: 55, shake: 0.05 },
+  gearbox: { ratios: [2, 1.06], reverse: 1.6, final: 7.25, shiftTime: 0.05, share: [0.92, 1] },
+  drag: 0.42,
+});
+
+export const GHOST = car({
+  id: 'ghost',
+  tank: 82, // litres
+  range: 9, // kilometres with a full tank, scaled to a small town
+  flap: [4.4, 0.98], // fuel door on the right: metres behind the front bumper, height
+  name: 'Rolls-Royce Ghost',
+  about: 'Два с половиной тонны тишины: V12 на 571 силу, полный привод и мягкий ход. Задние двери открываются назад.',
+  credit: credit('Rolls Royce Ghost', 'rolls-royce-ghost-a45a10b1225644739475f8dd541f8875', 'Jagguz_wrld', 'jagathkrishna148'),
+  price: 0,
+  zeroToHundred: 5.2,
+  mass: 2550,
+  comHeight: 0.58,
+  comForward: 0.04,
+  wheelbase: 3.372,
+  axles: 0.11,
+  trackHalf: 0.823,
+  wheelRadius: 0.395,
+  length: 5.546,
+  outline: [[2.771, 0.26], [2.741, 0.396], [2.54, 0.745], [2.457, 0.86], [2.292, 0.953], [2.235, 0.965], [1.689, 0.985], [-1.157, 0.998], [-1.805, 0.982], [-2.011, 0.963], [-2.344, 0.867], [-2.482, 0.817], [-2.621, 0.74], [-2.703, 0.584], [-2.766, 0.263]],
+  levels: [0.24, 0.36, 0.95, 1.12],
+  roof: { y: 1.38, z: -0.5, half: [0.58, 0.2, 1.15] },
+  glass: [1.163, 0.363, -1.483, -2.073],
+  springs: { hz: [1.15, 1.25], bump: 0.34, rebound: 0.56, bar: [1.35, 0.9], up: 0.105, down: 0.11, centre: [0.06, 0.11], anti: 0.45, unsprung: [58, 58], tyre: 300000 },
+  grip: { front: 0.98, rear: 1.08, handbrakeRear: 0.58 },
+  steer: { max: 40 * deg, wheelTurns: 1.35, lateralLimit: 8.8 },
+  brakes: { max: 26500, handbrake: 11500 },
+  drive: 'all',
+  engine: { idle: 600, redline: 6000, torque: [[600, 380], [1000, 620], [1600, 850], [4250, 850], [5000, 802], [6000, 650], [6200, 420]], braking: 80, shake: 0.25 },
+  gearbox: { ratios: [5, 3.2, 2.14, 1.72, 1.31, 1, 0.82, 0.64], reverse: 3.46, final: 2.81, shiftTime: 0.16, share: [0.62, 0.82] },
+  drag: 0.56,
+});
+
+export const PHANTOM = car({
+  id: 'phantom',
+  tank: 90, // litres
+  range: 9, // kilometres with a full tank, scaled to a small town
+  flap: [4.75, 0.98], // fuel door on the right: metres behind the front bumper, height
+  name: 'Rolls-Royce Phantom',
+  about: 'Почти шесть метров: самая длинная в гараже, парковать её целое искусство. V12, 571 сила, задний привод.',
+  credit: credit('2022 Rolls-Royce Phantom Extended Series II', '2022-rolls-royce-phantom-extended-series-ii-1923bdcbc32f442e97dd49201aa2c928', 'ig.ghazigfx', 'ig.ghazigfx'),
+  price: 0,
+  zeroToHundred: 5.6,
+  mass: 2700,
+  comHeight: 0.6,
+  comForward: 0.2,
+  wheelbase: 3.759,
+  axles: 0.274,
+  trackHalf: 0.827,
+  wheelRadius: 0.396,
+  length: 5.99,
+  outline: [[3.001, 0.26], [2.973, 0.368], [2.884, 0.589], [2.743, 0.873], [2.675, 0.912], [2.592, 0.94], [2.515, 0.955], [2.155, 0.976], [1.298, 0.984], [-1.717, 0.984], [-1.975, 0.97], [-2.734, 0.776], [-2.816, 0.707], [-2.907, 0.512], [-2.97, 0.269]],
+  levels: [0.24, 0.36, 0.97, 1.14],
+  roof: { y: 1.42, z: -0.35, half: [0.58, 0.21, 1.25] },
+  glass: [1.415, 0.755, -1.605, -2.145],
+  springs: { hz: [1.08, 1.18], bump: 0.33, rebound: 0.55, bar: [1.3, 0.85], up: 0.11, down: 0.115, centre: [0.06, 0.11], anti: 0.45, unsprung: [60, 60], tyre: 310000 },
+  grip: { front: 0.97, rear: 1.1, handbrakeRear: 0.58 },
+  steer: { max: 43 * deg, wheelTurns: 1.4, lateralLimit: 8.4 },
+  brakes: { max: 28000, handbrake: 12000 },
+  drive: 'rear',
+  engine: { idle: 600, redline: 6000, torque: [[600, 400], [1000, 640], [1700, 900], [4250, 900], [5000, 802], [6000, 640], [6200, 420]], braking: 85, shake: 0.2 },
+  gearbox: { ratios: [5, 3.2, 2.14, 1.72, 1.31, 1, 0.82, 0.64], reverse: 3.46, final: 2.81, shiftTime: 0.17, share: [0.6, 0.8] },
+  drag: 0.6,
+});
+
+export const INNOVA = car({
+  id: 'innova',
+  tank: 52, // litres
+  range: 12, // kilometres with a full tank, scaled to a small town
+  flap: [4.0, 0.95], // fuel door on the right: metres behind the front bumper, height
+  name: 'Toyota Innova Zenix',
+  about: 'Семейный гибрид на семь мест с красной кожей и стеклянной крышей. 186 сил, передний привод, бензина почти не просит.',
+  credit: credit('Toyota Kijang Innova Zenix 2023 (highpoly)', 'toyota-kijang-innova-zenix-2023-highpoly-c8e1bbc9292b4e198dba839c32f02fa9', '3dShowroom', '3dshowroom'),
+  price: 0,
+  zeroToHundred: 9.2,
+  mass: 1670,
+  comHeight: 0.62,
+  comForward: 0.18,
+  wheelbase: 2.854,
+  axles: 0.022,
+  trackHalf: 0.772,
+  wheelRadius: 0.336,
+  length: 4.755,
+  outline: [[2.378, 0.26], [2.353, 0.451], [2.316, 0.562], [2.204, 0.733], [2.108, 0.84], [2.044, 0.876], [1.849, 0.91], [1.613, 0.92], [-1.291, 0.924], [-1.808, 0.917], [-1.947, 0.903], [-2.157, 0.864], [-2.206, 0.845], [-2.273, 0.792], [-2.305, 0.745], [-2.36, 0.487], [-2.372, 0.26]],
+  levels: [0.25, 0.36, 0.98, 1.16],
+  roof: { y: 1.5, z: -0.7, half: [0.6, 0.23, 1.25] },
+  glass: [1.228, 0.538, -2.08, -2.288],
+  springs: { hz: [1.35, 1.45], bump: 0.33, rebound: 0.55, bar: [0.95, 0.5], up: 0.09, down: 0.1, centre: [0.08, 0.13], anti: 0.3, unsprung: [40, 38], tyre: 220000 },
+  grip: { front: 0.92, rear: 0.96, handbrakeRear: 0.52 },
+  steer: { max: 36 * deg, wheelTurns: 1.45, lateralLimit: 7.4 },
+  brakes: { max: 15500, handbrake: 7400 },
+  drive: 'front',
+  engine: { idle: 750, redline: 6600, torque: [[750, 150], [1500, 192], [3000, 212], [4400, 212], [5600, 200], [6600, 176], [6800, 115]], braking: 40, shake: 0.7 },
+  gearbox: { ratios: [3.8, 2.35, 1.6, 1.2, 0.95, 0.76], reverse: 3.4, final: 3.95, shiftTime: 0.14 },
+  drag: 0.5,
+});
+
 // the garage: the first one is where everybody starts. A new car goes in here
-export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE, AUDI];
+export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE, AUDI, GT86, CLS, ETRON, GHOST, PHANTOM, INNOVA];
 // what the others drive in the races: only numbers, they look like the cars in the car park
 const RIVALS = [SEDAN, HATCH, SUV];
 export const carById = (id) => [...CARS, ...RIVALS].find((c) => c.id === id);
@@ -326,6 +518,12 @@ export const RIMS = [
   ['lc', 'Заводские', 'landcruiser'],
   ['turbo', 'Заводские', 'porsche'],
   ['sline', 'Заводские', 'audi'],
+  ['gt', 'Заводские', 'gt86'],
+  ['amg', 'Заводские', 'cls'],
+  ['gtx', 'Заводские', 'etron'],
+  ['comb', 'Заводские', 'ghost'],
+  ['disc', 'Заводские', 'phantom'],
+  ['zenix', 'Заводские', 'innova'],
   ['twin', 'Двойные спицы'],
   ['star', 'Пять лучей'],
   ['steel', 'Штампованные'],
@@ -357,6 +555,12 @@ const FIRST_LOOK = {
   landcruiser: { paint: 'white', rim: 'lc', rimColor: 'silver' },
   porsche: { paint: 'silver', rim: 'turbo', rimColor: 'silver' },
   audi: { paint: 'cherry', rim: 'sline', rimColor: 'silver' },
+  gt86: { paint: 'orange', rim: 'gt', rimColor: 'graphite' },
+  cls: { paint: 'graphite', rim: 'amg', rimColor: 'silver' },
+  etron: { paint: 'white', rim: 'gtx', rimColor: 'silver' },
+  ghost: { paint: 'white', rim: 'comb', rimColor: 'silver' },
+  phantom: { paint: 'black', rim: 'disc', rimColor: 'silver' },
+  innova: { paint: 'cherry', rim: 'zenix', rimColor: 'silver' },
 };
 export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 

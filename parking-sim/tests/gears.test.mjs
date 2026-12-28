@@ -47,7 +47,7 @@ for (const spec of CARS) {
     const t = run(30, { throttle: 1 }, () => { follow(car, 1); return car.speed < 27.78; });
     check(say('whoever follows the arrow is as quick as the automatic'), Math.abs(t - spec.zeroToHundred) < 0.8, `${t.toFixed(1)} s, automatic ${spec.zeroToHundred}`);
     run(1.5, { throttle: 0.2 }, () => follow(car, 0.2));
-    check(say('no gear too low for the speed'), (() => { let r; for (let i = 0; i < 6 && !r; i++) r = car.shift(-1); return r === 'fast' && box.gear > 1; })(), `stays in ${box.gear}`);
+    if (spec.gearbox.ratios.length > 2) check(say('no gear too low for the speed'), (() => { let r; for (let i = 0; i < 6 && !r; i++) r = car.shift(-1); return r === 'fast' && box.gear > 1; })(), `stays in ${box.gear}`);
     let top = 0;
     const g = box.gear;
     run(6, { throttle: 1 }, () => { top = Math.max(top, car.speed); });
@@ -55,7 +55,7 @@ for (const spec of CARS) {
     // reverse only at rest
     while (box.gear > 0) box.gear--;
     check(say('no reverse on the move'), car.shift(-1) === 'reverse' && box.gear === 0);
-    check(say('out of neutral on the move a fitting gear goes in'), car.shift(1) === null && box.gear > 1 && box.wheelRpm(car.speed) < spec.engine.redline, box.gear);
+    check(say('out of neutral on the move a fitting gear goes in'), car.shift(1) === null && (box.gear > 1 || spec.gearbox.ratios.length < 3) && box.wheelRpm(car.speed) < spec.engine.redline, box.gear);
   }
   {
     const { car, run, box } = setup(spec);
@@ -67,7 +67,7 @@ for (const spec of CARS) {
     check(say('in reverse it drives back'), car.gearLabel === 'R' && car.reverse && car.speed < -2, car.speed.toFixed(1));
     check(say('and does not take a forward gear while it rolls back'), car.shift(1) === null && car.shift(1) === 'reverse');
   }
-  {
+  if (spec.gearbox.ratios.length > 2) { // an electric car has too few gears to compare
     const pull = (gear) => { const { car, run, box } = setup(spec); box.gear = gear; run(1.2, { throttle: 1 }); return car.speed; };
     const [a, b, c] = [1, 2, 4].map(pull);
     check(say('the higher the gear, the slower the start'), a > b * 1.15 && b > c * 1.3 && c > 0.2, [a, b, c].map((v) => (v * 3.6).toFixed(0)).join(', ') + ' km/h after 1.2 s');

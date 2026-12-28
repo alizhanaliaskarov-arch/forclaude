@@ -5,7 +5,7 @@
 //      add --car=van for another car, --tuned for one with all the work done, --manual for gears by hand, npm run test:cars takes all of them
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
-import { LEVELS, randomLevel, sceneryOf, targetOf } from '../src/game/levels.js';
+import { LEVELS, forCar, randomLevel, sceneryOf, targetOf } from '../src/game/levels.js';
 import { Session } from '../src/game/Session.js';
 import { carById } from '../src/vehicle/specs.js';
 import { WET_GRIP } from '../src/world/atmosphere.js';
@@ -41,7 +41,8 @@ const streets = townCars(1000);
 let failed = 0;
 
 /** One drive. The route keeps `margin` metres from everything. @param haste see Driver */
-function attempt(level, margin, haste) {
+function attempt(task, margin, haste) {
+  const level = forCar(task, spec.length);
   const scene = sceneryOf(level, 96, streets);
   const physics = new PhysicsWorld(site.RAPIER, [...site.solids, ...scene.solids, ...carSolids(scene.cars, site.shapes)]);
   scene.cones.forEach(([x, z]) => physics.addCone(x, z));

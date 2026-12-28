@@ -97,3 +97,8 @@ export class Washing {
     this.time += dt;
   }
 }
+
+/** What the energy of a car is called: petrol by the litre, or charge by the kilowatt-hour. */
+export const wordsOf = (spec) => (spec.electric
+  ? { unit: 'кВт·ч', name: 'Заряд', at: 'Зарядка', holds: 'В батарее', full: 'Полная батарея', poured: 'Зарядили', brought: 'Подзарядили на', what: '', empty: 'Батарея села', left: 'Заряда' }
+  : { unit: 'л', name: 'Бензин', at: 'Заправка', holds: 'В баке', full: 'Полный бак', poured: 'Залили', brought: 'Привезли', what: ' бензина', empty: 'Бензин кончился', left: 'Бензина' });

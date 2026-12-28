@@ -240,7 +240,7 @@ class GaugeCluster {
     const f = this.face.getContext('2d');
     f.fillStyle = this.s.back;
     f.fillRect(0, 0, W, H);
-    dial(f, this.s, 118, 112, 100, revs, 1, 'об/мин ×1000', red);
+    dial(f, this.s, 118, 112, 100, revs, revs > 10 ? 2 : 1, 'об/мин ×1000', red);
     dial(f, this.s, W - 118, 112, 100, speed, speed > 240 ? 50 : 40, 'км/ч', Infinity);
     this.texture = texture(c);
     this.shown = '';

@@ -46,6 +46,12 @@ export const FITTING = {
   porsche: { brand: 'Porsche', number: '911', side: [0.42, 0.76, 0.34], heights: [-5, 3], seat: { z: -2.02, y: [0.961, 0.959, 0.955, 0.951, 0.948] }, front: [1.244, 1.213, 0.869, 0.75], rear: [1.235, 1.022, 1.041, 0.74] },
   audi: { brand: 'Audi', number: '5', side: [0.4, 0.76, 0.34], heights: [-7, 3], seat: { z: -2.08, y: [1.064, 1.061, 1.047, 1.034, 1.018] }, front: [1.336, 1.313, 0.946, 0.79], rear: [1.303, 1.079, 1.066, 0.69] },
   mercedes: { brand: 'Mercedes', number: '12', side: [0.42, 0.78, 0.36], heights: [-7, 3], seat: { z: -2.2, y: [1.042, 1.037, 1.028, 1.021, 1.012] }, front: [1.273, 1.265, 0.998, 0.46], rear: [1.352, 1.08, 1.071, 0.64] },
+  gt86: { brand: 'GT86', number: '86', side: [0.4, 0.66, 0.34], heights: [-6, 3], seat: { z: -1.72, y: [0.967, 0.964, 0.956, 0.949, 0.922] }, front: [1.228, 1.204, 0.852, 0.7], rear: [1.207, 0.989, 0.99, 0.73] },
+  cls: { brand: 'AMG', number: '63', side: [0.44, 0.8, 0.36], heights: [-7, 3], seat: { z: -2.18, y: [1.047, 1.04, 1.019, 0.999, 0.974] }, front: [1.341, 1.324, 0.943, 0.75], rear: [1.34, 1.078, 1.064, 0.73] },
+  etron: { brand: 'e-tron', number: '1', side: [0.42, 0.78, 0.36], heights: [-6, 3], seat: { z: -2.12, y: [0.99, 0.985, 0.979, 0.971, 0.946] }, front: [1.282, 1.263, 0.946, 0.67], rear: [1.257, 1.066, 1.046, 0.63] },
+  ghost: { brand: 'Ghost', number: '12', side: [0.46, 0.84, 0.36], heights: [-5, 4], seat: { z: -2.42, y: [1.12, 1.105, 1.086, 1.077, 1.066] }, front: [1.503, 1.501, 1.089, 0.8], rear: [1.457, 1.199, 1.177, 0.59] },
+  phantom: { brand: 'Phantom', number: '1', side: [0.46, 0.84, 0.36], heights: [-5, 4], seat: { z: -2.55, y: [1.1, 1.092, 1.071, 1.057, 1.043] }, front: [1.549, 1.516, 1.148, 0.66], rear: [1.493, 1.193, 1.177, 0.54] },
+  innova: { brand: 'Zenix', number: '7', side: [0.46, 0.92, 0.36], heights: [-4, 4], seat: { z: -1.97, y: [1.656, 1.651, 1.644, 1.647, 1.568] }, front: [1.62, 1.611, 1.201, 0.69], rear: [1.443, 1.252, 1.2, 0.14] },
 };
 /** What to call it on this car. */
 export const nameOn = (id, item) => (item.id === 'own' ? FITTING[id].brand : item.id === 'sport' ? `Надпись «${FITTING[id].brand}»` : item.name);
