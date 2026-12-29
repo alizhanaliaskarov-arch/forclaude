@@ -124,5 +124,15 @@ Changes: scaled, fewer triangles, materials replaced, doors and both lids open. 
 Live instruments, screen, wipers, number plates, rear seats, luggage floor and engine added. See `tools/supra/convert.mjs`.
 Toyota and Supra are trademarks of their owner; there is no connection to the company.
 
+## Lamborghini Gallardo
+
+This work is based on "Lamborghini Gallardo 2010"
+(https://sketchfab.com/3d-models/lamborghini-gallardo-2010-ff0eb2242d0e42eb8b7034b4db639e56)
+by temp0.crazy (https://sketchfab.com/temp0.crazy), licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+Changes: scaled, fewer triangles, materials replaced, doors and both lids open. Its simple cabin gave way to the one of
+"Audi A5 Sportback S Line - 2021" by Unn Interativa (see above, CC BY 4.0), made lower and narrower, its doors longer, the
+badge replaced. Live instruments, screen, wipers, number plates and a luggage tub added. See `tools/gallardo/convert.mjs`.
+Lamborghini and Gallardo are trademarks of their owner; there is no connection to the company.
+
 The parked cars, the traffic and the rivals in the races are lighter versions of the BMW, the Mercedes and the Land Cruiser, made by `tools/traffic/make.mjs`.
 The same licences and credits apply to them.

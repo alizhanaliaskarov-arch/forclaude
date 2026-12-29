@@ -578,8 +578,40 @@ export const SUPRA = car({
   drag: 0.42,
 });
 
+export const GALLARDO = car({
+  id: 'gallardo',
+  tank: 80, // litres
+  range: 8.5, // kilometres with a full tank, scaled to a small town
+  flap: [2.99, 0.84], // fuel door on the right: metres behind the front bumper, height
+  name: 'Lamborghini Gallardo',
+  about: 'Итальянский клин 2010 года. Мотор V10 под стеклом за спиной, 560 сил и полный привод. Низкий, острый в поворотах и очень громкий.',
+  credit: credit('Lamborghini Gallardo 2010', 'lamborghini-gallardo-2010-ff0eb2242d0e42eb8b7034b4db639e56', 'temp0.crazy', 'temp0.crazy').replace('</a>, лицензия', '</a>, салон из <a href="https://sketchfab.com/3d-models/audi-a5-sportback-s-line-2021-aa9b8d495d324fa1adfe6eab519e21a9" target="_blank" rel="noopener">Audi A5 Sportback S Line - 2021</a>, автор Unn Interativa, лицензия'),
+  price: 0,
+  zeroToHundred: 3.7,
+  mass: 1520,
+  comHeight: 0.41,
+  comForward: -0.17,
+  wheelbase: 2.542,
+  axles: -0.165,
+  trackHalf: 0.806,
+  wheelRadius: 0.321,
+  length: 4.345,
+  outline: [[2.13, 0.26], [1.955, 0.73], [1.836, 0.803], [1.708, 0.866], [1.52, 0.937], [-1.63, 0.941], [-1.791, 0.933], [-1.847, 0.922], [-2.047, 0.76], [-2.138, 0.416], [-2.159, 0.26]],
+  levels: [0.2, 0.3, 0.66, 0.82],
+  roof: { y: 0.97, z: -0.25, half: [0.5, 0.15, 0.55] },
+  glass: [1.35, 0.29, -0.71, -0.79],
+  springs: { hz: [1.95, 2.05], bump: 0.42, rebound: 0.64, bar: [1, 0.7], up: 0.06, down: 0.065, centre: [0.045, 0.09], anti: 0.4, unsprung: [40, 44], tyre: 290000 },
+  grip: { front: 1.15, rear: 1.28, handbrakeRear: 0.6 },
+  steer: { max: 33 * deg, wheelTurns: 1.1, lateralLimit: 12.2 },
+  brakes: { max: 18800, handbrake: 8000 },
+  drive: 'all',
+  engine: { idle: 900, redline: 8300, torque: [[900, 290], [2000, 420], [3500, 490], [5000, 525], [6500, 540], [8000, 490], [8300, 440], [8500, 310]], braking: 62, shake: 0.8 },
+  gearbox: { ratios: [3.09, 2.11, 1.57, 1.24, 0.98, 0.77], reverse: 2.9, final: 4.1, shiftTime: 0.12, share: [0.72, 0.95] },
+  drag: 0.45,
+});
+
 // the garage: the first one is where everybody starts. A new car goes in here
-export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE, AUDI, GT86, CLS, ETRON, GHOST, PHANTOM, INNOVA, R8, MUSTANG, SUPRA];
+export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE, AUDI, GT86, CLS, ETRON, GHOST, PHANTOM, INNOVA, R8, MUSTANG, SUPRA, GALLARDO];
 // what the others drive in the races: only numbers, they look like the cars in the car park
 const RIVALS = [SEDAN, HATCH, SUV];
 export const carById = (id) => [...CARS, ...RIVALS].find((c) => c.id === id);
@@ -621,6 +653,7 @@ export const RIMS = [
   ['six', 'Заводские', 'r8'],
   ['magnum', 'Заводские', 'mustang'],
   ['supra', 'Заводские', 'supra'],
+  ['cross', 'Заводские', 'gallardo'],
   ['twin', 'Двойные спицы'],
   ['star', 'Пять лучей'],
   ['steel', 'Штампованные'],
@@ -661,6 +694,7 @@ const FIRST_LOOK = {
   r8: { paint: 'yellow', rim: 'six', rimColor: 'graphite' },
   mustang: { paint: 'blue', rim: 'magnum', rimColor: 'silver' },
   supra: { paint: 'cherry', rim: 'supra', rimColor: 'silver' },
+  gallardo: { paint: 'orange', rim: 'cross', rimColor: 'black' },
 };
 export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 

@@ -23,6 +23,7 @@ const CABINS = {
   r8: cabin({ roof: 0x2a2a2c, interior: 0x1d1e20, lower: 0x1a1b1d, seat: 0x232427, insert: 0x232427, carpet: 0x141516, stitch: 0xe0a21a, decor: 'carbon', decorColor: 0x666b73, ambient: 0xffb84a, accent: '#ff4a3a', revs: 10, speed: 340, red: 8.5 }),
   mustang: cabin({ roof: 0xcbb591, interior: 0x1d1c1b, lower: 0x1d1c1b, seat: 0xc9ad84, insert: 0xc9ad84, carpet: 0x1e2430, stitch: 0xe6d3b0, decor: 'wood', decorColor: 0x6b3d22, dials: 'classic', ambient: 0xffd9a0, accent: '#ffb45a', revs: 7, speed: 220, red: 5.8 }),
   supra: cabin({ roof: 0x2a2a2c, interior: 0x1f2022, lower: 0x1a1b1d, seat: 0x232325, insert: 0x232325, carpet: 0x131415, stitch: 0x8e9298, decor: 'metal', decorColor: 0x3c3f44, dials: 'trio', ambient: 0xff9a3c, accent: '#ff9a3c', revs: 8, speed: 280, red: 6.8 }),
+  gallardo: cabin({ roof: 0x232325, interior: 0x1c1d1f, lower: 0x18191b, seat: 0x232427, insert: 0x232427, carpet: 0x121314, stitch: 0xe0691a, decor: 'carbon', decorColor: 0x666b73, ambient: 0xff7a2a, accent: '#ff7a2a', revs: 9, speed: 340, red: 8.3 }),
 };
 
 export const cabinOf = (id) => CABINS[id] || base;

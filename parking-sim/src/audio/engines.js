@@ -47,6 +47,8 @@ export const ENGINES = {
   mustang: { ...V8, length: [7.6, 9.4], ring: 0.6, body: [[62, 3, 1.25], [146, 3.5, 0.95], [390, 4, 0.5]], cut: 2100, uneven: 0.14, tick: 0.07, breath: 0.42, pops: 0.8, loud: 1.3 },
   // a straight six under two turbochargers: a hard, hollow howl and plenty of whistle
   supra: { ...FOUR, at: even(6), pipe: [0, 0, 0, 0, 0, 0], length: [6.9], ring: 0.56, body: [[98, 3, 1.05], [246, 4, 0.9], [700, 4, 0.42]], cut: 2300, uneven: 0.05, tick: 0.04, breath: 0.42, turbo: 1, pops: 0.9, loud: 1.2 },
+  // an Italian V10 with an even beat: brighter and rawer than the German one
+  gallardo: { ...FOUR, at: even(10), pipe: [0, 0, 0, 0, 0, 1, 1, 1, 1, 1], length: [3.7, 4.0], ring: 0.62, body: [[165, 3, 0.85], [440, 4, 1.05], [1350, 4, 0.75]], cut: 4000, uneven: 0.07, tick: 0.05, breath: 0.55, pops: 1.1, loud: 1.3 },
   sedan: FOUR,
   hatch: { ...FOUR, length: [5.3], body: [[136, 3, 0.9], [310, 4, 0.6], [740, 5, 0.28]], cut: 1700 },
   suv: { ...FOUR, at: even(6), pipe: [0, 1, 0, 1, 0, 1], length: [7, 7.9], body: [[104, 3, 1], [236, 4, 0.6], [560, 5, 0.25]], cut: 1500, uneven: 0.06 },
