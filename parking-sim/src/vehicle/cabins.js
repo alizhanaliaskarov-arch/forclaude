@@ -20,6 +20,7 @@ const CABINS = {
   ghost: cabin({ roof: 0xb9b2a6, interior: 0x2c2523, lower: 0xcfc6b6, seat: 0xd9d0c0, insert: 0xcfc4b2, carpet: 0x3a3431, stitch: 0x5a2f24, decor: 'wood', decorColor: 0x4a2f1f, ambient: 0xffe6c4, accent: '#e9e2d4', revs: 7, speed: 260, red: 6 }),
   phantom: cabin({ roof: 0xd6cfc2, interior: 0x25272e, lower: 0xcfc7ba, seat: 0xe0d8ca, insert: 0xd6cdbd, carpet: 0x46403a, stitch: 0x2c3550, decor: 'wood', decorColor: 0x3f2518, ambient: 0xfff0dc, accent: '#e9e2d4', revs: 7, speed: 260, red: 6 }),
   innova: cabin({ roof: 0xb5b2ac, interior: 0x202124, lower: 0x1d1e20, seat: 0x6b2a26, insert: 0x5e2420, carpet: 0x17181a, stitch: 0x9a4a42, decor: 'metal', decorColor: 0x8d9298, ambient: 0x8fb8ff, accent: '#58b7ff', revs: 8, speed: 220, red: 6.6 }),
+  r8: cabin({ roof: 0x2a2a2c, interior: 0x1d1e20, lower: 0x1a1b1d, seat: 0x232427, insert: 0x232427, carpet: 0x141516, stitch: 0xe0a21a, decor: 'carbon', decorColor: 0x666b73, ambient: 0xffb84a, accent: '#ff4a3a', revs: 10, speed: 340, red: 8.5 }),
 };
 
 export const cabinOf = (id) => CABINS[id] || base;

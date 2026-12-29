@@ -94,5 +94,15 @@ by 3dShowroom (https://sketchfab.com/3dshowroom), licensed under CC-BY-4.0
 Changes: scaled, fewer triangles, materials replaced, the driver now sits on the left, live instruments, screen, wipers and number plates added, some parts left out.
 See `tools/innova/convert.mjs`. Toyota and Innova are trademarks of their owner; there is no connection to the company.
 
+This work is based on "Audi R8"
+(https://sketchfab.com/3d-models/audi-r8-e17e438f076f4427a58d93aa779edaed)
+by wallon (https://sketchfab.com/realwallon), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/).
+
+Changes: scaled, a little narrower, fewer triangles, materials replaced, wheels set straight, doors and both lids open. The model has no
+cabin of its own: the one it has here comes from "Audi A5 Sportback S Line - 2021" by Unn Interativa (see above, CC-BY-4.0), made
+narrower, its doors longer. Live instruments, screen, wipers and number plates added, some parts left out. See `tools/r8/convert.mjs`.
+Audi and R8 are trademarks of their owner; there is no connection to the company.
+
 The parked cars, the traffic and the rivals in the races are lighter versions of the BMW, the Mercedes and the Land Cruiser, made by `tools/traffic/make.mjs`.
 The same licences and credits apply to them.

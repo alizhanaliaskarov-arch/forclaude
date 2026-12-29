@@ -41,6 +41,8 @@ export const ENGINES = {
   phantom: { at: even(12), pipe: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], length: [5.6, 5.7], ring: 0.3, body: [[62, 3, 0.9], [150, 3, 0.7]], cut: 850, uneven: 0.01, breath: 0.5, turbo: 0.2, loud: 0.62 },
   // a hybrid: a soft four with an electric motor humming along
   innova: { ...FOUR, length: [7], ring: 0.36, body: [[98, 3, 0.8], [236, 3.5, 0.6], [700, 4, 0.15]], cut: 1050, uneven: 0.04, tick: 0.03, breath: 0.32, whine: 0.8, loud: 0.8 },
+  // ten cylinders that never miss a breath: high and hard
+  r8: { ...FOUR, at: even(10), pipe: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1], length: [4.4, 4.9], ring: 0.6, body: [[140, 3, 0.9], [372, 4, 0.95], [1120, 4, 0.6]], cut: 3600, uneven: 0.05, tick: 0.04, breath: 0.5, pops: 1, loud: 1.25 },
   sedan: FOUR,
   hatch: { ...FOUR, length: [5.3], body: [[136, 3, 0.9], [310, 4, 0.6], [740, 5, 0.28]], cut: 1700 },
   suv: { ...FOUR, at: even(6), pipe: [0, 1, 0, 1, 0, 1], length: [7, 7.9], body: [[104, 3, 1], [236, 4, 0.6], [560, 5, 0.25]], cut: 1500, uneven: 0.06 },

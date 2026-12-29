@@ -484,8 +484,40 @@ export const INNOVA = car({
   drag: 0.5,
 });
 
+export const R8 = car({
+  id: 'r8',
+  tank: 73, // litres
+  range: 9, // kilometres with a full tank, scaled to a small town
+  flap: [2.98, 0.84], // fuel door on the right: metres behind the front bumper, height
+  name: 'Audi R8 V10',
+  about: 'Мотор V10 стоит за сиденьями, под стеклом. 620 сил, полный привод и широкий обвес. Быстро меняет направление и громко поёт на высоких оборотах.',
+  credit: `${credit('Audi R8', 'audi-r8-e17e438f076f4427a58d93aa779edaed', 'wallon', 'realwallon')} ${credit('Audi A5 Sportback S Line - 2021', 'audi-a5-sportback-s-line-2021-aa9b8d495d324fa1adfe6eab519e21a9', 'Unn Interativa', 'unninterativa').replace('3D-модель', 'Салон')}`,
+  price: 0,
+  zeroToHundred: 3.2,
+  mass: 1660,
+  comHeight: 0.42,
+  comForward: -0.2,
+  wheelbase: 2.575,
+  axles: -0.193,
+  trackHalf: 0.833,
+  wheelRadius: 0.347,
+  length: 4.43,
+  outline: [[2.09, 0.26], [1.85, 0.711], [1.479, 0.952], [1.356, 0.968], [-1.268, 1.03], [-1.731, 1.025], [-2.027, 0.764], [-2.084, 0.677], [-2.135, 0.546], [-2.201, 0.327]],
+  levels: [0.2, 0.3, 0.68, 0.84],
+  roof: { y: 1, z: -0.28, half: [0.5, 0.16, 0.62] },
+  glass: [1.105, 0.395, -0.785, -1.705],
+  springs: { hz: [1.95, 2.05], bump: 0.42, rebound: 0.64, bar: [1, 0.7], up: 0.06, down: 0.065, centre: [0.045, 0.09], anti: 0.4, unsprung: [42, 46], tyre: 300000 },
+  grip: { front: 1.16, rear: 1.3, handbrakeRear: 0.6 },
+  steer: { max: 33 * deg, wheelTurns: 1.1, lateralLimit: 12.4 },
+  brakes: { max: 20800, handbrake: 8600 },
+  drive: 'all',
+  engine: { idle: 900, redline: 8500, torque: [[900, 300], [2000, 440], [3500, 520], [5000, 560], [6600, 580], [8000, 542], [8500, 470], [8700, 330]], braking: 62, shake: 0.7 },
+  gearbox: { ratios: [3.69, 2.24, 1.6, 1.23, 0.96, 0.77, 0.62], reverse: 3.2, final: 4.0, shiftTime: 0.08, share: [0.85, 1] },
+  drag: 0.47,
+});
+
 // the garage: the first one is where everybody starts. A new car goes in here
-export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE, AUDI, GT86, CLS, ETRON, GHOST, PHANTOM, INNOVA];
+export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE, AUDI, GT86, CLS, ETRON, GHOST, PHANTOM, INNOVA, R8];
 // what the others drive in the races: only numbers, they look like the cars in the car park
 const RIVALS = [SEDAN, HATCH, SUV];
 export const carById = (id) => [...CARS, ...RIVALS].find((c) => c.id === id);
@@ -524,6 +556,7 @@ export const RIMS = [
   ['comb', 'Заводские', 'ghost'],
   ['disc', 'Заводские', 'phantom'],
   ['zenix', 'Заводские', 'innova'],
+  ['six', 'Заводские', 'r8'],
   ['twin', 'Двойные спицы'],
   ['star', 'Пять лучей'],
   ['steel', 'Штампованные'],
@@ -561,6 +594,7 @@ const FIRST_LOOK = {
   ghost: { paint: 'white', rim: 'comb', rimColor: 'silver' },
   phantom: { paint: 'black', rim: 'disc', rimColor: 'silver' },
   innova: { paint: 'cherry', rim: 'zenix', rimColor: 'silver' },
+  r8: { paint: 'yellow', rim: 'six', rimColor: 'graphite' },
 };
 export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 

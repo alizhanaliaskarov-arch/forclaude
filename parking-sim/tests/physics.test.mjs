@@ -22,6 +22,7 @@ const EXPECT = {
   ghost: { hundred: [4.3, 5.6], stop: [32, 47], top: [235, 300], circle: [8, 13.6], grip: [0.65, 1.25], roll: [1, 7] },
   phantom: { hundred: [4.6, 6.2], stop: [32, 48], top: [235, 300], circle: [8, 14], grip: [0.6, 1.25], roll: [1, 7.5] },
   innova: { hundred: [8, 11.5], stop: [36, 52], top: [170, 230], circle: [8, 12.6], grip: [0.6, 1.1], roll: [1, 6.5] },
+  r8: { hold: 4.5, hundred: [2.8, 3.8], stop: [28, 42], top: [280, 345], circle: [8, 12.2], grip: [0.85, 1.45], roll: [0.3, 4.5] },
 };
 let spec;
 let expect;

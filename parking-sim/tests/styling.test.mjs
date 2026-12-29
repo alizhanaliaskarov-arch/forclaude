@@ -41,7 +41,7 @@ for (const [id, fit] of Object.entries(FITTING)) {
     return [y[y.length - 1], y[0]];
   };
   const steep = 0.004 + 0.012 * Math.max((fit.front[0] - fit.front[2]) / fit.front[3], (fit.rear[0] - fit.rear[1]) / fit.rear[3]); // the rays are a centimetre apart
-  const [f, fs, r, rs] = [pane(1, 0), pane(1, 0.5), pane(-1, 0), pane(-1, 0.5)];
+  const [f, fs, r, rs] = [pane(1, 0), pane(1, 0.5), pane(-1, 0), [0.5, 0.4].map((x) => pane(-1, x)).find((p) => p[1] !== undefined)]; // the rear window of the R8 is narrow
   check(`${id}: the glass is where the words go`, f[0] - fit.front[0] < 0.06 && fs[0] - fit.front[1] < 0.06 && [[Math.min(f[0], fit.front[0]), fit.front[0]], [Math.min(fs[0], fit.front[1]), fit.front[1]], [f[1], fit.front[2]], [r[0], fit.rear[0]], [r[1], fit.rear[1]], [rs[1], fit.rear[2]]].every(([a, b]) => Math.abs(a - b) < steep));
 
   const lid = JSON.parse(body.userData.panels).find((p) => p.name === 'boot').id;

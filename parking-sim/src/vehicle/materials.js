@@ -438,6 +438,11 @@ const OWN = {
   },
 };
 
+/** Woven carbon on the outside, drawn like the band in the cabin. */
+OWN.r8 = (kit) => ({
+  ...OWN.landcruiser(kit),
+  m_carbon: (kit.high ? kit.phys : kit.std)({ color: 0x7b8087, map: once('decorcarbon', () => decorTexture('carbon')), roughness: kit.high ? 0.32 : 0.2, metalness: 0.35, ...(kit.high ? { clearcoat: 1, clearcoatRoughness: 0.05 } : {}) }),
+});
 OWN.landcruiser = ({ std, phys, high, C, soft }) => ({
   m_saddle: std({ color: C.seat, roughness: 0.56, ...soft }),
   m_walnut: (high ? phys : std)({ color: C.decorColor, map: once('decor' + C.decor, () => decorTexture(C.decor)), roughness: high ? 0.28 : 0.15, metalness: DECOR[C.decor].metalness, ...(high ? { clearcoat: 1, clearcoatRoughness: 0.05 } : {}) }),
@@ -482,6 +487,8 @@ export function dress(mesh, name, materials, extras = {}) {
     });
   } else if (['interior', 'lower', 'carpet', 'seat', 'm_leather', 'm_saddle'].includes(name)) {
     boxUV(geo, 0.055);
+  } else if (name === 'm_carbon' && !geo.attributes.uv) {
+    boxUV(geo, DECOR.carbon.size);
   } else if (name === 'm_walnut') {
     boxUV(geo, DECOR[extras.decor ?? 'wood'].size);
   } else if (['taillight', 'brake_light', 'amber', 'reverse_light'].includes(name)) {

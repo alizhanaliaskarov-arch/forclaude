@@ -60,6 +60,7 @@ function rimSvg(id) {
     comb: () => ring(9, 'M0-4V-16', 1.6),
     disc: () => '<circle r="12.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle r="5" fill="none" stroke="currentColor" stroke-width="1.6"/>',
     zenix: () => ring(5, 'M-1.500-3L-3.800-15.400M1.500-3L3.800-15.400M0-6V-15.900', 1.7),
+    six: () => ring(6, 'M-1.500-3L-2.800-16L2.800-16L1.500-3', 1.7),
     sline: () => ring(5, 'M-2.400-3L-5.200-14.600L-1.200-15.700M2.400-3L.800-11', 1.8),
     twin: () => ring(5, straight, 1.9, -8) + ring(5, straight, 1.9, 8),
     star: () => ring(5, straight, 4.6),
