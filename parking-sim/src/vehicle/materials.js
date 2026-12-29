@@ -362,8 +362,9 @@ export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' })
   const soft = { normalMap: grain, normalScale: new THREE.Vector2(0.3, 0.3), envMapIntensity: 0.75 };
   const glow = (map, k) => std({ color: 0x000000, roughness: 0.22, emissive: 0xffffff, emissiveMap: map ?? null, emissiveIntensity: k });
   const sidewall = once('sidewall', () => sidewallTexture(high ? 2048 : 1024));
+  const paint = () => phys({ color: paintColor, metalness: 0.4, roughness: 0.46, specularIntensity: 0.25, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.9 });
   const all = {
-    paint: phys({ color: paintColor, metalness: 0.4, roughness: 0.46, specularIntensity: 0.25, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.9 }),
+    paint: paint(),
     glass: phys({ color: 0x0b1117, metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.8 }),
     frit: std({ color: 0x050506, roughness: 0.08, metalness: 0.1 }),
     trim: std({ color: 0x0b0c0e, roughness: 0.38, metalness: 0.15 }),
@@ -404,7 +405,7 @@ export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' })
     brake_disc: std({ color: 0x8b8d90, roughness: 0.38, metalness: 1 }),
     caliper: std({ color: 0xb3241b, roughness: 0.4, metalness: 0.2 }),
     plain: plainMaterial(),
-    ...(OWN[id] ?? OWN.landcruiser)({ std, phys, high, C, soft }),
+    ...(OWN[id] ?? OWN.landcruiser)({ std, phys, high, C, soft, paint }),
   };
   if (!ONE_SIDED.has(id)) for (const name of BOTH_SIDES) all[name].side = THREE.DoubleSide;
   if (id === 'etron') all.paint.side = THREE.FrontSide; // its sheet metal has two layers of its own, millimetres apart
@@ -461,6 +462,14 @@ OWN.mustang = (kit) => ({
 });
 
 /** Prepares one exported mesh for its material: uvs and shadow flags. */
+/** The big wing is painted like the body, but gives way to other spoilers: a surface of its own. */
+OWN.supra = (kit) => ({
+  ...OWN.landcruiser(kit),
+  taillight: kit.phys({ color: 0x960b0e, roughness: 0.15, clearcoat: 1, emissive: 0xff1a14, emissiveIntensity: 0.55 }),
+  brake_light: kit.phys({ color: 0x8c0a0d, roughness: 0.15, clearcoat: 1, emissive: 0xff1a10, emissiveIntensity: 0 }),
+  m_wing: Object.assign(kit.paint(), { side: THREE.DoubleSide, userData: { painted: true } }),
+});
+
 const CASTERS = new Set(['paint', 'glass', 'frit', 'underbody', 'wheelwell', 'tire', 'm_carbon']); // the big surfaces are enough for a full shadow
 
 export function dress(mesh, name, materials, extras = {}) {

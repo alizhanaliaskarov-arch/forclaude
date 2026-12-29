@@ -61,6 +61,7 @@ export class CarModel {
     for (const [name, m] of Object.entries(M)) coat(m, name, coating);
     coat(this.rimMaterials.rim, 'wheel', coating);
     for (const name of ['paint', 'headlight', 'lens', 'taillight', 'brake_light', 'reflector', 'reverse_light']) mirrorsSurroundings(M[name], 'coat');
+    if (M.m_wing?.userData.painted) mirrorsSurroundings(M.m_wing, 'coat');
     for (const name of ['glass', 'frit', 'chrome', 'lamp_glass', 'tail_glass', 'mirror']) mirrorsSurroundings(M[name], 'outside');
     mirrorsSurroundings(this.rimMaterials.rim, 'face');
     this.shadowMaterial = shadowCoat(this.panels.uniforms);
@@ -374,7 +375,9 @@ export class CarModel {
   }
 
   setPaint(color) {
-    this.materials.paint.color.set(color);
+    const { paint, m_wing: wing } = this.materials;
+    paint.color.set(color);
+    if (wing?.userData.painted) wing.color.set(color);
   }
 
   setRims(name, color) {

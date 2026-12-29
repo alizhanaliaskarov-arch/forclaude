@@ -114,5 +114,15 @@ surface, the boot tub taken off the lid. Live instruments, screen, wipers, numbe
 See `tools/mustang/convert.mjs`. The pictures in `src/vehicle/mustangPictures.js` come from the same model.
 Ford and Mustang are trademarks of their owner; there is no connection to the company.
 
+## Toyota Supra
+
+This work is based on "Toyota Supra MK IV (1994)"
+(https://sketchfab.com/3d-models/toyota-supra-mk-iv-1994-eb9bb1eb41db431cb078088ae1ce45f8)
+by Martin Trafas (https://sketchfab.com/TinoD2), licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+Changes: scaled, fewer triangles, materials replaced, doors and both lids open. Its bare cabin gave way to the one of
+"Audi A5 Sportback S Line - 2021" by Unn Interativa (see above, CC BY 4.0), made narrower, its doors longer, the badge replaced.
+Live instruments, screen, wipers, number plates, rear seats, luggage floor and engine added. See `tools/supra/convert.mjs`.
+Toyota and Supra are trademarks of their owner; there is no connection to the company.
+
 The parked cars, the traffic and the rivals in the races are lighter versions of the BMW, the Mercedes and the Land Cruiser, made by `tools/traffic/make.mjs`.
 The same licences and credits apply to them.

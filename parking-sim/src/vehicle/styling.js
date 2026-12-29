@@ -55,6 +55,7 @@ export const FITTING = {
   innova: { brand: 'Zenix', number: '7', side: [0.46, 0.92, 0.36], heights: [-4, 4], seat: { z: -1.97, y: [1.656, 1.651, 1.644, 1.647, 1.568] }, front: [1.62, 1.611, 1.201, 0.69], rear: [1.443, 1.252, 1.2, 0.14] },
   r8: { brand: 'Audi', number: '10', side: [0.36, 0.58, 0.32], heights: [-3, 3], seat: { z: -1.93, y: [0.901, 0.897, 0.883, 0.875, 0.858] }, front: [1.16, 1.126, 0.828, 0.71], rear: [1.174, 0.943, 0.937, 0.92] },
   mustang: { brand: 'Mustang', number: '69', own: true, side: [0.44, 0.74, 0.4], heights: [-5, 4], seat: { z: -2.1, y: [0.946, 0.946, 0.946, 0.946, 0.946] }, front: [1.227, 1.223, 0.934, 0.36], rear: [1.255, 1.017, 1.018, 0.87] },
+  supra: { brand: 'Supra', number: '94', own: true, side: [0.42, 0.7, 0.36], heights: [-7, 3], seat: { z: -1.94, y: [0.975, 0.966, 0.954, 0.954, 0.911] }, front: [1.21, 1.169, 0.883, 0.71], rear: [1.196, 0.985, 0.963, 0.86] },
 };
 /** What to call it on this car. */
 export const nameOn = (id, item) => (item.id === 'none' && FITTING[id].own ? 'Заводской' : item.id === 'own' ? FITTING[id].brand : item.id === 'sport' ? `Надпись «${FITTING[id].brand}»` : item.name);

@@ -547,8 +547,39 @@ export const MUSTANG = car({
   drag: 0.74,
 });
 
+export const SUPRA = car({
+  id: 'supra',
+  tank: 70, // litres
+  range: 9.5, // kilometres with a full tank, scaled to a small town
+  flap: [3.75, 0.8], // fuel door on the right: metres behind the front bumper, height
+  name: 'Toyota Supra',
+  about: 'Легенда девяностых, 1994 год. Рядная «шестёрка» с двумя турбинами: 330 сил и задний привод. Держит дорогу крепко, а на ручнике красиво уходит в занос.',
+  credit: credit('Toyota Supra MK IV (1994)', 'toyota-supra-mk-iv-1994-eb9bb1eb41db431cb078088ae1ce45f8', 'Martin Trafas', 'TinoD2').replace('</a>, лицензия', '</a>, салон из <a href="https://sketchfab.com/3d-models/audi-a5-sportback-s-line-2021-aa9b8d495d324fa1adfe6eab519e21a9" target="_blank" rel="noopener">Audi A5 Sportback S Line - 2021</a>, автор Unn Interativa, лицензия'),
+  price: 0,
+  zeroToHundred: 5.1,
+  mass: 1550,
+  comHeight: 0.48,
+  comForward: 0.05,
+  wheelbase: 2.541,
+  axles: 0.03,
+  trackHalf: 0.745,
+  wheelRadius: 0.334,
+  length: 4.515,
+  outline: [[2.268, 0.26], [2.197, 0.477], [2.127, 0.592], [2.017, 0.706], [1.786, 0.83], [1.705, 0.859], [1.144, 0.902], [-1.466, 0.899], [-1.639, 0.881], [-1.854, 0.799], [-2.095, 0.683], [-2.163, 0.614], [-2.2, 0.536], [-2.238, 0.377], [-2.247, 0.259]],
+  levels: [0.215, 0.3, 0.68, 0.88],
+  roof: { y: 1.08, z: -0.45, half: [0.52, 0.17, 0.75] },
+  glass: [0.77, 0.05, -0.92, -1.78],
+  springs: { hz: [1.75, 1.85], bump: 0.4, rebound: 0.62, bar: [1.1, 0.5], up: 0.07, down: 0.075, centre: [0.05, 0.11], anti: 0.36, unsprung: [40, 42], tyre: 225000 },
+  grip: { front: 1.08, rear: 1.09, handbrakeRear: 0.56 },
+  steer: { max: 32 * deg, wheelTurns: 1.2, lateralLimit: 10.8 },
+  brakes: { max: 16400, handbrake: 7600 },
+  engine: { idle: 750, redline: 6800, torque: [[750, 180], [1500, 290], [2500, 390], [4000, 440], [5000, 425], [5700, 407], [6400, 355], [6800, 310], [7000, 210]], braking: 48, shake: 0.7 },
+  gearbox: { ratios: [3.83, 2.36, 1.69, 1.31, 1, 0.79], reverse: 3.28, final: 3.27, shiftTime: 0.2, share: [0.75, 1] },
+  drag: 0.42,
+});
+
 // the garage: the first one is where everybody starts. A new car goes in here
-export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE, AUDI, GT86, CLS, ETRON, GHOST, PHANTOM, INNOVA, R8, MUSTANG];
+export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE, AUDI, GT86, CLS, ETRON, GHOST, PHANTOM, INNOVA, R8, MUSTANG, SUPRA];
 // what the others drive in the races: only numbers, they look like the cars in the car park
 const RIVALS = [SEDAN, HATCH, SUV];
 export const carById = (id) => [...CARS, ...RIVALS].find((c) => c.id === id);
@@ -589,6 +620,7 @@ export const RIMS = [
   ['zenix', 'Заводские', 'innova'],
   ['six', 'Заводские', 'r8'],
   ['magnum', 'Заводские', 'mustang'],
+  ['supra', 'Заводские', 'supra'],
   ['twin', 'Двойные спицы'],
   ['star', 'Пять лучей'],
   ['steel', 'Штампованные'],
@@ -628,6 +660,7 @@ const FIRST_LOOK = {
   innova: { paint: 'cherry', rim: 'zenix', rimColor: 'silver' },
   r8: { paint: 'yellow', rim: 'six', rimColor: 'graphite' },
   mustang: { paint: 'blue', rim: 'magnum', rimColor: 'silver' },
+  supra: { paint: 'cherry', rim: 'supra', rimColor: 'silver' },
 };
 export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 
