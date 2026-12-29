@@ -1,6 +1,7 @@
 // Stars, money, cars and settings, kept in this browser. Works without storage too, until the page closes.
 import { CARS, PAINTS, RIM_COLORS, TINTS, firstLook, rimsOf } from '../vehicle/specs.js';
 import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS } from '../vehicle/styling.js';
+import { COMPOUNDS } from '../vehicle/compounds.js';
 import { FACTORY, SETUP, STEPS, UPGRADES, rangeOf, stock, tune } from '../vehicle/tuning.js';
 import { EVENTS, counts } from '../race/events.js';
 import { FIRST_SKY, TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
@@ -26,10 +27,10 @@ export class Progress {
     this.money = 0;
     this.owned = new Set(); // ids of what was bought
     this.tuning = Object.fromEntries(CARS.map((c) => [c.id, stock()]));
-    this.setup = Object.fromEntries(CARS.map((c) => [c.id, { ...FACTORY }])); // of the springs
+    this.setup = Object.fromEntries(CARS.map((c) => [c.id, { ...FACTORY, tyres: COMPOUNDS[0].id }])); // of the springs, and the kind of tyres
     this.state = Object.fromEntries(CARS.map((c) => [c.id, { fuel: c.tank * 0.6, dirt: 0 }])); // litres, 0..1
     const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    this.settings = { sound: true, sensors: true, fps: false, manual: false, head: !calm, dice: true, effects: true };
+    this.settings = { sound: true, sensors: true, fps: false, manual: false, stable: false, head: !calm, dice: true, effects: true };
     this.sky = { ...FIRST_SKY }; // the hour and the weather
     try {
       const saved = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -62,6 +63,7 @@ export class Progress {
           if (whole(step) && step <= STEPS) this.tuning[id][u.id] = step;
         }
         const set = saved.setup?.[id] || { height: OLD_STANCE[saved.looks?.[id]?.stance] };
+        if (COMPOUNDS.some((c) => c.id === set.tyres)) this.setup[id].tyres = set.tyres;
         for (const { id: key } of SETUP) {
           const [low, high] = rangeOf(id, key);
           if (Number.isInteger(set[key])) this.setup[id][key] = Math.min(high, Math.max(low, set[key]));
@@ -192,11 +194,11 @@ export class Progress {
     return tune(CARS.find((c) => c.id === id), this.tuning[id], this.setup[id]);
   }
 
-  /** Sets the springs of a car. @param change some of {height, springs, dampers} @returns false when nothing changes */
+  /** Sets the springs and tyres of a car. @param change some of {height, springs, dampers, tyres} @returns false when nothing changes */
   adjust(id, change) {
     const old = this.setup[id];
     const now = { ...old, ...change };
-    for (const key of Object.keys(now)) now[key] = Math.min(rangeOf(id, key)[1], Math.max(rangeOf(id, key)[0], now[key]));
+    for (const { id: key } of SETUP) now[key] = Math.min(rangeOf(id, key)[1], Math.max(rangeOf(id, key)[0], now[key]));
     if (Object.keys(now).every((k) => now[k] === old[k])) return false;
     this.setup[id] = now;
     this.save();

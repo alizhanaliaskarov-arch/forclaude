@@ -16,6 +16,7 @@ export function match(spec, me, pull = 1) {
   return {
     ...spec,
     drive: me.drive,
+    split: me.split,
     engine: { ...me.engine, torque: me.engine.torque.map(([rpm, t]) => [rpm, t * k * pull]), braking: me.engine.braking * k },
     gearbox: me.gearbox,
     drag: (me.drag * spec.mass) / me.mass,
@@ -48,9 +49,10 @@ export class Rivals {
       const sim = new VehiclePhysics(this.physics, spec, spot);
       for (const c of sim.colliders) this.physics.kinds.set(c.handle, 'rival');
       sim.grip = grip;
+      sim.stable = true;
       const s = this.line.locate(spot.x, spot.z, this.line.from - 10, 25).s;
       const car = {
-        id: i, type: TYPES.indexOf(id), sim, body: sim.body, spec, pilot: new Pilot(this.line, spec, { pace, s, top: event.side ? 70 : 36, wet: grip * tyres, base: event.side ? LANES : 0, gas: event.gas }),
+        id: i, type: TYPES.indexOf(id), sim, body: sim.body, spec, pilot: new Pilot(this.line, spec, { pace, s, top: event.side ? 70 : 36, wet: grip * tyres, base: event.side ? LANES : 0, gas: event.gas, soft: 0 }),
         length: spec.length, halfWidth: Math.max(...spec.outline.map(([, w]) => w)), paint: PAINT[i], path: {}, left: 0, right: 0, stuck: 0, done: null, v: 0, state: 'race',
       };
       this.show(car);

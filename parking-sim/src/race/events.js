@@ -94,7 +94,7 @@ export const EVENTS = [
   {
     id: 'duel', kind: 'race', title: 'Дуэль', where: 'Квартал у Новой улицы', prize: 6000, route: WESTERN, laps: 2, match: true, gaps: [2, 6],
     tip: 'Два круга один на один. Обгоняйте на прямых, в поворотах места на двоих нет.',
-    gas: 1, pull: 0.88, chase: true, rivals: [['bmw', 0.97]], // a little less power: otherwise nobody gets past on the short straights
+    gas: 1, pull: 0.75, chase: true, rivals: [['bmw', 0.9]], // a little less power: otherwise nobody gets past on the short straights
   },
   {
     id: 'knockout', kind: 'knockout', title: 'На вылет', where: 'Круг у парка', prize: 8000, route: PARK, laps: 5, match: true, lead: true,
@@ -137,7 +137,7 @@ export const EVENTS = [
   {
     id: 'night', kind: 'race', title: 'Ночной заезд', where: 'От Западной улицы до Северной', prize: 15000, route: NIGHT, laps: 1, sky: { time: 'night', weather: 'clear' },
     tip: 'Два километра ночью, девять поворотов и пять соперников. Вы стартуете последним.',
-    rivals: [['bmw', 0.84, { engine: 1, chassis: 1 }], ['landcruiser', 0.88, { engine: 2, chassis: 1 }], ['mercedes', 0.9, { engine: 2, chassis: 2 }], ['bmw', 0.93, { engine: 3, chassis: 2 }], ['mercedes', 0.96, { engine: 3, chassis: 3, brakes: 2 }]],
+    rivals: [['bmw', 0.84, { engine: 1, chassis: 1 }], ['landcruiser', 0.88, { engine: 2, chassis: 1 }], ['mercedes', 0.9, { engine: 2, chassis: 2 }], ['bmw', 0.9, { engine: 3, chassis: 2 }], ['mercedes', 0.92, { engine: 3, chassis: 3, brakes: 2 }]],
   },
   {
     id: 'cup', kind: 'cup', title: 'Кубок города', where: 'Три гонки подряд', prize: 20000,
@@ -247,8 +247,8 @@ export function medalOf(event, r) {
   return i < 0 ? 0 : 3 - i;
 }
 
-/** The car as it starts: for drifting it is lowered and gets slippery tyres at the back and more steering lock. */
-export const setup = (spec, event) => (event.kind === 'drift' ? { ...spec, comHeight: Math.min(0.4, spec.comHeight), slides: { limit: 0.55, stiffness: 14, damping: 1.6 }, grip: { front: 1.05, rear: 0.8, handbrakeRear: 0.38 }, steer: { ...spec.steer, max: 0.78, lateralLimit: 16 } } : spec);
+/** The car as it starts: for drifting it gets the tyres for that and more steering lock. */
+export const setup = (spec, event) => (event.kind === 'drift' ? { ...spec, tyres: 'drift', free: true, steer: { ...spec.steer, max: Math.max(spec.steer.max, 0.75) } } : spec);
 
 /** On a wet road everybody is slower: the medals of contests against the clock, and the seconds that gates bring, allow for it. */
 export const inRain = (event) => (event.clock ? { ...event, clock: Object.fromEntries(Object.entries(event.clock).map(([k, s]) => [k, s * WET_TIME])) } : event.medals && !counts(event) ? { ...event, medals: event.medals.map((s) => Math.round(s * WET_TIME * 2) / 2) } : event);

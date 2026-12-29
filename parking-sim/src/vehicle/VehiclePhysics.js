@@ -2,12 +2,13 @@
 // the origin is on the ground in the middle of the car, the same as in the 3D model.
 import { Drivetrain } from './Drivetrain.js';
 import { Suspension } from './Suspension.js';
-import { Tyres } from './Tyres.js';
+import { Tyres, smooth } from './Tyres.js';
 import { rotate } from './rotate.js';
 
 export { rotate };
 
 const G = 9.81;
+const CASTOR = 0.75; // of a slide that the front wheels follow by themselves
 const CRAWL = 5; // m/s with an empty tank
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -42,10 +43,6 @@ export class VehiclePhysics {
     const points = spec.outline.flatMap(([z, w]) => [-1, 1].flatMap((s) => [0.95, 1, 1, 0.93].flatMap((k, i) => [s * w * k, spec.levels[i], z])));
     this.colliders = [part(R.ColliderDesc.convexHull(new Float32Array(points))), part(R.ColliderDesc.roundCuboid(...spec.roof.half, 0.1), spec.roof.y, spec.roof.z)];
 
-    const c = world.createVehicleController(this.body);
-    c.indexUpAxis = 1;
-    c.setIndexForwardAxis = 2;
-    this.controller = c;
     const zf = spec.wheelbase / 2;
     this.wheelPos = [
       { x: spec.trackHalf, z: spec.axles + zf },
@@ -53,17 +50,7 @@ export class VehiclePhysics {
       { x: spec.trackHalf, z: spec.axles - zf },
       { x: -spec.trackHalf, z: spec.axles - zf },
     ];
-    // the springs are our own; Rapier's controller only adds the grip of the tyres, see carry()
     this.suspension = new Suspension(physics, spec, this.wheelPos);
-    const { mount, reach } = this.suspension;
-    this.wheelPos.forEach((p, i) => {
-      c.addWheel({ x: p.x, y: mount, z: p.z }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, reach, spec.wheelRadius);
-      c.setWheelSuspensionCompression(i, 0);
-      c.setWheelSuspensionRelaxation(i, 0);
-      c.setWheelMaxSuspensionTravel(i, reach);
-      c.setWheelMaxSuspensionForce(i, spec.mass * G * 8);
-      c.setWheelSideFrictionStiffness(i, 1);
-    });
 
     this.drivetrain = new Drivetrain(spec);
     this.tyres = new Tyres(spec);
@@ -72,6 +59,7 @@ export class VehiclePhysics {
     this.power = 1; // less than 1 with a damaged engine
     this.grip = 1; // less than 1 on a wet road
     this.pull = 0; // steering that is bent by this angle
+    this.stable = false; // stability control: does not let the car slide
     this.dry = false; // no petrol: the last drops are enough to crawl
     this.reset();
   }
@@ -79,7 +67,6 @@ export class VehiclePhysics {
   /** Takes the car out of the world. */
   dispose() {
     const { world } = this.physics;
-    world.removeVehicleController(this.controller);
     world.removeRigidBody(this.body);
   }
 
@@ -107,7 +94,7 @@ export class VehiclePhysics {
     this.speed = 0;
     this.lateral = 0;
     this.forward = 0;
-    this.was = undefined;
+    this.angles = [0, 0, 0, 0]; // of the wheels
     this.reverse = false;
     this.braking = false;
     this.stopTime = 0;
@@ -119,13 +106,12 @@ export class VehiclePhysics {
   }
 
   snapshot() {
-    const c = this.controller;
     return {
       p: { ...this.body.translation() },
       q: { ...this.body.rotation() },
       wheels: this.wheelPos.map((_, i) => ({
         y: this.suspension.mount - this.suspension.state[i].wave - this.suspension.state[i].length,
-        steer: c.wheelSteering(i) || 0,
+        steer: this.angles[i],
         spin: this.spin[i],
       })),
     };
@@ -137,7 +123,7 @@ export class VehiclePhysics {
    * also reverses once the car has stopped (keyboard); otherwise `reverse` is set by a lever.
    */
   step(dt, input) {
-    const { spec, controller: c, body } = this;
+    const { spec, body } = this;
     let { throttle, brake } = input;
     const q = body.rotation();
     const v = body.linvel();
@@ -164,122 +150,150 @@ export class VehiclePhysics {
     const burnout = !this.dry && this.tyres.wantsBurnout(throttle, brake, this.speed, this.drivetrain.gear);
     this.load = this.braking && !burnout ? 0 : throttle;
 
-    // steering: the rack moves at a finite speed, and less lock is offered at speed
-    const lock = Math.min(spec.steer.max, Math.atan((spec.wheelbase * spec.steer.lateralLimit * this.grip) / Math.max(1, abs * abs)) + 0.03);
-    const goal = (clamp(input.steer, -1, 1) * lock) / spec.steer.max;
-    const rate = (Math.abs(goal) < Math.abs(this.steer) ? 3.4 : 2.1) * dt;
-    this.steer += clamp(goal - this.steer, -rate, rate);
-    const angle = this.steer * spec.steer.max + this.pull;
-    // Ackermann: the inner wheel turns tighter than the outer one
-    const t = Math.tan(angle);
-    const ack = (x) => Math.atan((spec.wheelbase * t) / (spec.wheelbase - x * t));
-    c.setWheelSteering(0, ack(spec.trackHalf));
-    c.setWheelSteering(1, ack(-spec.trackHalf));
+    this.turn(dt, clamp(input.steer, -1, 1), v, fwd);
 
-    // engine
+    // engine; the gearbox looks at the road, the engine at the wheels it turns
     const { rpm } = this.drivetrain;
-    const force = this.drivetrain.update(dt, this.braking ? 0 : throttle, this.speed, this.reverse) * this.power;
+    const { tyres } = this;
+    const loose = input.handbrake && spec.drive !== 'front'; // the clutch lets go
+    const pace = loose ? this.speed : tyres.pace;
+    const force = this.drivetrain.update(dt, this.braking && !burnout ? 0 : throttle, pace, this.reverse, this.speed) * this.power;
     if (burnout) this.drivetrain.rpm = rpm + (spec.engine.redline * (0.35 + 0.45 * throttle) - rpm) * Math.min(1, dt * 5);
-    const { driven } = this.tyres;
-    for (let i = 0; i < 4; i++) {
-      const pulling = driven.includes(i) && !(input.handbrake && i > 1);
-      c.setWheelEngineForce(i, pulling ? force / driven.length : 0);
-    }
 
-    // brakes: Rapier takes an impulse per step, so newtons are multiplied by dt
-    // auto hold: a stopped car stays put, and it does not roll against the selected gear
+    // brakes. Auto hold: a stopped car stays put, and it does not roll against the selected gear
     // (for example after touching a wheel stop)
     const wrongWay = this.drivetrain.gear !== 0 && (this.reverse ? this.speed > 0.1 : this.speed < -0.1);
-    const holding = throttle < 0.02 && (abs < 0.45 || (wrongWay && abs < 3)) ? 0.25 : 0;
-    const pedal = Math.max(brake, holding) * spec.brakes.max * this.grip; // on a wet road the wheels would lock sooner
-    const front = (pedal * spec.brakes.frontShare) / 2;
-    const rear = (pedal * (1 - spec.brakes.frontShare)) / 2;
-    const hb = input.handbrake ? spec.brakes.handbrake / 2 : 0;
-    for (let i = 0; i < 4; i++) c.setWheelBrake(i, (i < 2 ? front : rear + hb) * dt);
-    const rearGrip = input.handbrake && abs > 2 ? spec.grip.handbrakeRear : spec.grip.rear;
-    const grip = [0, 1, 2, 3].map((i) => (i < 2 ? spec.grip.front : rearGrip) * this.grip);
+    const holding = throttle < 0.02 && (abs < 0.45 || (wrongWay && abs < 3)) ? 0.5 : 0;
+    const R = spec.wheelRadius;
+    const pedal = Math.max(brake, holding) * spec.brakes.max * R * tyres.heavy;
+    const { frontShare } = spec.brakes;
+    const slows = throttle < 0.02 && !holding ? (this.drivetrain.engineBraking(this.speed) * R * tyres.heavy) / tyres.driven.length : 0;
+    const brakes = [0, 1, 2, 3].map((i) => {
+      if (burnout && i > 1 === (spec.drive !== 'front')) return 0;
+      return (pedal * (i < 2 ? frontShare : 1 - frontShare)) / 2 + (tyres.driven.includes(i) ? slows : 0);
+    });
+    const hand = [0, 1, 2, 3].map((i) => (input.handbrake && i > 1 ? Math.max(spec.brakes.handbrake, spec.mass * G * 0.8) * R * 0.5 : 0));
 
-    // air drag, rolling resistance and engine braking act on the body as a whole
-    const grounded = [0, 1, 2, 3].some((i) => c.wheelIsInContact(i));
-    let resist = spec.drag * abs * abs;
-    if (grounded) {
-      resist += spec.rolling * spec.mass * G;
-      if (throttle < 0.02) resist += this.drivetrain.engineBraking(this.speed);
-    }
+    // air drag and rolling resistance act on the body as a whole
+    const grounded = this.suspension.state.some((s) => s.touching);
+    const resist = spec.drag * abs * abs + (grounded ? spec.rolling * spec.mass * G : 0);
     const imp = -Math.min(resist * dt, abs * spec.mass) * Math.sign(this.speed);
     body.applyImpulse({ x: fwd.x * imp, y: fwd.y * imp, z: fwd.z * imp }, true);
 
-    // Rapier applies tyre side forces close to the centre of mass, so the body would corner
-    // flat. Add the missing overturning moment: mass x lateral acceleration x height above the
-    // axis around which the links let it roll. (The rest goes from tyre to tyre, see Suspension.)
-    const lateral = grounded ? clamp(body.angvel().y * this.speed, -G * 1.1, G * 1.1) : 0;
-    this.lateral += (lateral - this.lateral) * Math.min(1, dt * 10);
-    // once the inner wheels lift, a real driver would let go: no more push, and the car falls back
-    const down = this.suspension.state.filter((s) => s.touching).length;
-    const arm = spec.comHeight - (spec.suspension.centre[0] + spec.suspension.centre[1]) / 2;
-    const roll = down < 4 ? 0 : spec.mass * this.lateral * arm * dt;
-    body.applyTorqueImpulse({ x: fwd.x * roll, y: fwd.y * roll, z: fwd.z * roll }, true);
-
-    // the same for pulling away and braking: the links hold a part of the squat and the dive
-    const pull = grounded ? clamp((this.speed - (this.was ?? this.speed)) / dt, -G * 1.1, G * 1.1) : 0;
-    this.was = this.speed;
-    this.forward += (pull - this.forward) * Math.min(1, dt * 12);
-    const side = rotate(q, { x: 1, y: 0, z: 0 });
-    const pitch = down < 4 ? 0 : spec.mass * this.forward * spec.comHeight * spec.suspension.anti * dt;
-    body.applyTorqueImpulse({ x: side.x * pitch, y: side.y * pitch, z: side.z * pitch }, true);
-
-    if (spec.slides && grounded && this.speed > 3) this.holdSlide(dt, v.x * fwd.z - v.z * fwd.x);
-
     const flags = this.physics.R.QueryFilterFlags.EXCLUDE_DYNAMIC; // wheels do not climb cones
-    this.carry(this.suspension.step(dt, body, flags, down < 4 ? 0 : this.lateral, down < 4 ? 0 : this.forward), grip, fwd, dt);
-    c.updateVehicle(dt, flags);
-    this.tyres.update(dt, this, fwd, { force, brake, handbrake: input.handbrake, gas: throttle });
+    const states = this.suspension.step(dt, body, flags, this.lateral, this.forward);
+    this.roll(dt, states, fwd, { torque: loose ? 0 : force * R * tyres.heavy, brake: brakes, hand, gas: throttle, slack: this.slack(throttle, input.steer), pedal: brake, handbrake: input.handbrake });
 
-    for (let i = 0; i < 4; i++) {
-      const locked = input.handbrake && i > 1;
-      if (!locked) this.spin[i] += ((this.speed + this.tyres.over[i]) / spec.wheelRadius) * dt;
-    }
+    for (let i = 0; i < 4; i++) this.spin[i] += tyres.wheels[i].turn * dt;
     this.time += dt;
     this.before = { v: { ...body.linvel() }, w: { ...body.angvel() } };
   }
 
+  /** The front wheels: the rack moves at a finite speed, and less lock is offered at speed. */
+  turn(dt, wanted, v, fwd) {
+    const { spec } = this;
+    const { max, lateralLimit } = spec.steer;
+    const lock = Math.min(max, Math.atan((spec.wheelbase * lateralLimit * this.grip) / Math.max(1, this.speed * this.speed)) + 0.03);
+    // where the rear axle goes, seen from the car: more than a few degrees is a slide
+    const flat = Math.hypot(fwd.x, fwd.z) || 1;
+    const left = (v.x * fwd.z - v.z * fwd.x) / flat - this.body.angvel().y * (spec.wheelbase / 2 + spec.comForward);
+    const drift = this.speed > 2 ? Math.atan2(left, this.speed) : 0;
+    this.swing = Math.abs(drift) + clamp((Math.abs(drift) - Math.abs(this.drift || 0)) / dt, -2, 2) * 0.3; // where it will be in a moment
+    this.drift = drift;
+    const slide = Math.sign(drift) * Math.max(0, Math.abs(drift) - 0.1) * smooth(this.speed, 3, 7);
+    // the wheels of a sliding car turn into the slide by themselves, and there is the whole lock to catch it
+    const room = wanted * slide > 0 ? lock + Math.abs(slide) : lock * (1 - 0.65 * smooth(Math.abs(slide), 0.15, 0.6));
+    const goal = clamp(wanted * room + slide * CASTOR, -max, max) / max;
+    const rate = (slide ? 4.5 : Math.abs(goal) < Math.abs(this.steer) ? 3.4 : 2.1) * dt;
+    this.steer += clamp(goal - this.steer, -rate, rate);
+    // Ackermann: the inner wheel turns tighter than the outer one
+    const t = Math.tan(this.steer * max + this.pull);
+    const ack = (x) => Math.atan((spec.wheelbase * t) / (spec.wheelbase - x * t));
+    this.angles[0] = ack(spec.trackHalf);
+    this.angles[1] = ack(-spec.trackHalf);
+  }
+
   /**
-   * Hands the forces of the springs to Rapier's controller. It knows only a plain spring, whose force
-   * is mass x stiffness x way x slope: so the stiffness is chosen that gives the force wanted. The grip
-   * of a tyre depends on what presses it on the road, not on what presses on the body.
+   * Slip that the traction control allows the driven wheels. Going straight they pull best just before they
+   * spin; who turns the wheel and floors the gas, or is sliding already, wants them to spin.
    */
-  carry(states, grip, fwd, dt) {
-    const { controller: c, spec, suspension, body } = this;
-    states.forEach((s, i) => {
-      if (!s.hit) return;
-      const way = Math.max(1e-4, suspension.reach + spec.wheelRadius - s.hit.d);
-      const slope = s.hit.slope < -0.1 ? -1 / s.hit.slope : 10;
-      const force = Math.max(s.touching ? 40 : 0, s.force);
-      c.setWheelSuspensionStiffness(i, force / (spec.mass * way * slope));
-      c.setWheelFrictionSlip(i, force ? grip[i] * Math.min(12, s.load / force) : 0);
-      if (!s.push) return;
-      const p = c.wheelHardPoint(i);
-      if (p) body.applyImpulseAtPoint({ x: fwd.x * s.push * dt, y: 0, z: fwd.z * s.push * dt }, { x: p.x, y: s.hub, z: p.z }, true);
+  slack(gas, steer) {
+    if (this.stable && !this.spec.free) return 0.08;
+    const sliding = smooth(Math.abs(this.drift), 0.12, 0.3);
+    const enough = 1 - smooth(this.swing, 0.45, 0.72); // before the car turns round it gets less gas
+    return 0.12 + 1.1 * enough * smooth(gas, 0.45, 0.95) * Math.max(sliding, smooth(Math.abs(steer), 0.3, 0.7));
+  }
+
+  /** Hands the forces of the springs and the tyres to the body. */
+  roll(dt, states, fwd, o) {
+    const { body, spec, tyres } = this;
+    const com = body.worldCom();
+    const v = body.linvel();
+    const spin = body.angvel();
+    // the plane of the road under the wheels
+    const n = { x: 0, y: 0, z: 0 };
+    for (const s of states) if (s.touching) for (const k of ['x', 'y', 'z']) n[k] += s.hit.normal[k];
+    const l = Math.hypot(n.x, n.y, n.z);
+    if (l < 0.5 || n.y / l < 0.5) Object.assign(n, { x: 0, y: 1, z: 0 });
+    else for (const k of ['x', 'y', 'z']) n[k] /= l;
+    const d = fwd.x * n.x + fwd.y * n.y + fwd.z * n.z;
+    const m = Math.hypot(fwd.x - n.x * d, fwd.y - n.y * d, fwd.z - n.z * d) || 1;
+    const f = { x: (fwd.x - n.x * d) / m, y: (fwd.y - n.y * d) / m, z: (fwd.z - n.z * d) / m };
+    const left = { x: n.y * f.z - n.z * f.y, y: n.z * f.x - n.x * f.z, z: n.x * f.y - n.y * f.x };
+    const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+
+    const q = body.rotation();
+    const spots = states.map((s, i) => {
+      const r = rotate(q, { x: this.wheelPos[i].x, y: 0, z: this.wheelPos[i].z });
+      const t = body.translation();
+      return { x: t.x + r.x, y: s.touching ? s.hub - spec.wheelRadius : t.y + r.y, z: t.z + r.z };
     });
+    const places = spots.map((p) => {
+      const r = { x: p.x - com.x, y: p.y - com.y, z: p.z - com.z };
+      return { f: dot(r, f), l: dot(r, left) };
+    });
+    if (this.stable && !spec.free) this.steady(o.brake);
+    const jolts = tyres.solve(dt, { along: dot(v, f), side: dot(v, left), yaw: dot(spin, n), mass: spec.mass, inertia: spec.inertia.y }, {
+      ...o, places, angle: this.angles, load: states.map((s) => s.load), soft: states.map((s) => s.soft), grip: this.grip,
+    });
+
+    let [ahead, aside] = [0, 0];
+    states.forEach((s, i) => {
+      const p = spots[i];
+      if (s.hit && s.force > 0) {
+        // the spring pushes along the leg; the edge of a step pushes the wheel back
+        const k = s.force * dt;
+        body.applyImpulseAtPoint({ x: s.hit.normal.x * k, y: s.hit.normal.y * k, z: s.hit.normal.z * k }, p, true);
+        if (s.push) body.applyImpulseAtPoint({ x: fwd.x * s.push * dt, y: 0, z: fwd.z * s.push * dt }, { ...p, y: s.hub }, true);
+      }
+      const j = jolts[i];
+      if (!j.f && !j.l) return;
+      ahead += j.f;
+      aside += j.l;
+      // The force of a tyre leans the body around the axis that the links let it roll around, and they hold a
+      // part of the squat and the dive: what they carry themselves goes from tyre to tyre, see Suspension.
+      const high = (y) => ({ x: p.x + n.x * y, y: p.y + n.y * y, z: p.z + n.z * y });
+      body.applyImpulseAtPoint({ x: left.x * j.l, y: left.y * j.l, z: left.z * j.l }, high(spec.suspension.centre[i > 1 ? 1 : 0]), true);
+      body.applyImpulseAtPoint({ x: f.x * j.f, y: f.y * j.f, z: f.z * j.f }, high(spec.comHeight * spec.suspension.anti), true);
+    });
+    // what the car feels, m/s²: the links pass it on to the tyres in the next step
+    const ease = Math.min(1, dt * 25);
+    this.lateral += (aside / spec.mass / dt - this.lateral) * ease;
+    this.forward += (ahead / spec.mass / dt - this.forward) * ease;
+    tyres.listen(dt, states.map((s, i) => (s.touching ? spots[i] : null)), { brake: o.pedal, handbrake: o.handbrake });
+  }
+
+  /** Stability control: brakes the front wheel on the outside when the tail steps out. */
+  steady(brakes) {
+    const { spec, drift } = this;
+    const much = smooth(Math.abs(drift), 0.06, 0.16);
+    if (!much) return;
+    brakes[drift > 0 ? 0 : 1] += much * spec.brakes.max * 0.4 * spec.wheelRadius; // drift > 0: the tail goes left, in a bend to the right
   }
 
   /** How fast the road pushes a wheel up, m/s: for the sound. */
   get jolt() {
     return this.suspension.jolt;
-  }
-
-  /**
-   * Set up for drifting, the car helps to hold a slide instead of spinning round.
-   * @param left sideways speed, + = to the left
-   */
-  holdSlide(dt, left) {
-    const { limit, stiffness, damping } = this.spec.slides;
-    const angle = Math.atan2(left, this.speed);
-    const w = this.body.angvel().y;
-    const over = Math.max(0, Math.abs(angle) - limit) * Math.sign(angle);
-    const further = w * angle < 0 ? Math.min(1, Math.abs(angle) / limit) : 0; // still turning in
-    const y = this.spec.inertia.y * (stiffness * over - damping * further * w) * dt;
-    this.body.applyTorqueImpulse({ x: 0, y, z: 0 }, true);
   }
 
   /**
@@ -331,7 +345,7 @@ export class VehiclePhysics {
   pose() {
     const { x, y, z } = this.body.translation();
     const f = rotate(this.body.rotation(), { x: 0, y: 0, z: 1 });
-    return { x, z, yaw: Math.atan2(f.x, f.z), speed: this.speed, up: y };
+    return { x, z, yaw: Math.atan2(f.x, f.z), speed: this.speed, up: y, drift: this.drift || 0 };
   }
 
   afterStep() {

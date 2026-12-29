@@ -8,10 +8,10 @@ export class Pilot {
    * @param line from track.js @param spec of the car
    * @param skill 1 = everything the tyres give @param pace below 1: slower than it could, everywhere
    * @param s where on the line it starts @param room metres it may leave the line for passing
-   * @param base metres beside the line where it drives by itself
+   * @param base metres beside the line where it drives by itself @param soft how much less gas it gives in a bend
    */
-  constructor(line, spec, { skill = 0.9, pace = 1, s = 0, back = false, top = 70, grip = 8.6, wet = 1, room = 2.6, base = 0, gas } = {}) {
-    Object.assign(this, { line, spec, s, back, room, skill, base });
+  constructor(line, spec, { skill = 0.9, pace = 1, s = 0, back = false, top = 70, grip = 8.6, wet = 1, room = 2.6, base = 0, gas, soft = 0.25 } = {}) {
+    Object.assign(this, { line, spec, s, back, room, skill, base, soft });
     const tall = spec.comHeight > 0.55 ? 0.85 : 1;
     this.speeds = line.speeds(grip * wet * tall * skill ** 1.5, 7.4 * wet * skill, top).map((v) => v * pace);
     this.gas = gas ?? (pace === 1 ? 1 : 0.2 + 0.7 * pace); // of the pedal
@@ -69,7 +69,9 @@ export class Pilot {
     const look = back ? 4.4 + v * 0.3 : 4.2 + v * 0.42;
     const p = line.at(this.s + look);
     const [tx, tz] = [p.x + Math.cos(p.yaw) * this.offset, p.z - Math.sin(p.yaw) * this.offset];
-    const err = wrap(Math.atan2(tx - x, tz - z) - yaw);
+    // a sliding car goes where it slides, not where its nose points
+    const slide = back ? 0 : Math.sign(pose.drift || 0) * Math.max(0, Math.abs(pose.drift || 0) - 0.1);
+    const err = wrap(Math.atan2(tx - x, tz - z) - yaw - slide);
     const bend = (2 * Math.sin(err)) / Math.max(3, Math.hypot(tx - x, tz - z));
     const angle = Math.atan(spec.wheelbase * bend) * (back ? -1 : 1);
     const lock = Math.min(spec.steer.max, Math.atan((spec.wheelbase * spec.steer.lateralLimit) / Math.max(1, v * v)) + 0.03);
@@ -87,7 +89,8 @@ export class Pilot {
     const u = goal - v;
     return {
       steer: clamp(angle / lock, -1, 1),
-      throttle: u > 0 ? Math.min(this.gas, 0.25 + u * 0.5) : 0,
+      // the tyres that corner cannot pull as well, and a tail that comes round wants less gas
+      throttle: u > 0 ? Math.min(this.gas, 0.25 + u * 0.5) * (1 - this.soft * clamp((Math.abs(angle / lock) - 0.35) / 0.65, 0, 1)) * (1 - 0.8 * clamp((Math.abs(pose.drift || 0) - 0.08) / 0.15, 0, 1)) : 0,
       brake: u < -0.35 ? Math.min(1, -u * 0.45) : 0,
       handbrake: false, autoReverse: false, reverse: back,
     };

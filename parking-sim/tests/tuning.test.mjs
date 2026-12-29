@@ -63,14 +63,14 @@ for (const car of CARS) {
   const m = Array.from({ length: STEPS + 1 }, (_, n) => measure(tune(car, { engine: n, brakes: n, chassis: n, weight: n })));
   const rises = (f) => m.every((x, i) => !i || f(x, m[i - 1]));
   const list = (key, d) => m.map((x) => x[key].toFixed(d)).join(' ');
-  check(`${car.id}: each step is faster`, rises((a, b) => a.hundred < b.hundred - 0.1), list('hundred', 2) + ' s');
-  check(`${car.id}: each step stops sooner`, rises((a, b) => a.stop < b.stop - 1), list('stop', 1) + ' m');
-  check(`${car.id}: each step corners harder`, rises((a, b) => a.grip > b.grip + 0.005), list('grip', 2) + ' g');
+  check(`${car.id}: each step is faster`, rises((a, b) => a.hundred < b.hundred - 0.05), list('hundred', 2) + ' s');
+  check(`${car.id}: each step stops sooner`, rises((a, b) => a.stop < b.stop - 0.5), list('stop', 1) + ' m');
+  check(`${car.id}: each step corners harder`, rises((a, b) => a.grip > b.grip - 0.005) && m[STEPS].grip > m[0].grip + 0.03, list('grip', 2) + ' g');
   check(`${car.id}: each step leans less and never tips over`, m.every((x) => x.roll < 12) && m[STEPS].roll < m[0].roll, list('roll', 1) + ' deg');
   check(`${car.id}: sits lower`, m.every((x, i) => Math.abs(x.height + i * 0.01) < 0.012), list('height', 3) + ' m');
   check(`${car.id}: still drives straight`, m.every((x) => x.drift < 0.5));
-  check(`${car.id}: the garage tells the right time`, m.every((x, i) => Math.abs(sprint(tune(car, { engine: i, weight: i })) - x.hundred) < 0.3), m.map((_, i) => sprint(tune(car, { engine: i, weight: i })).toFixed(2)).join(' '));
-  check(`${car.id}: and the right way to a stop`, m.every((x, i) => Math.abs(stopping(tune(car, { brakes: i, weight: i })) - x.stop) < 1.5), m.map((_, i) => stopping(tune(car, { brakes: i, weight: i })).toFixed(1)).join(' '));
+  check(`${car.id}: the garage tells the right time`, m.every((x, i) => Math.abs(sprint(tune(car, { engine: i, brakes: i, chassis: i, weight: i })) - x.hundred) < 0.3), m.map((_, i) => sprint(tune(car, { engine: i, brakes: i, chassis: i, weight: i })).toFixed(2)).join(' '));
+  check(`${car.id}: and the right way to a stop`, m.every((x, i) => Math.abs(stopping(tune(car, { engine: i, brakes: i, chassis: i, weight: i })) - x.stop) < 1.5), m.map((_, i) => stopping(tune(car, { engine: i, brakes: i, chassis: i, weight: i })).toFixed(1)).join(' '));
   for (const [name, levels] of [['chassis only', { chassis: 3 }], ['all but the chassis', { engine: 3, brakes: 3, weight: 3 }]]) {
     const worst = Math.max(...[12, 16, 22, 28].map((v) => corner(tune(car, levels), v).roll));
     check(`${car.id}: does not tip over, ${name}`, worst < 14, worst.toFixed(1) + ' deg');

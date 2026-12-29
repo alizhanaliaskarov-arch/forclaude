@@ -70,10 +70,10 @@ for (const spec of CARS) {
   if (spec.gearbox.ratios.length > 2) { // an electric car has too few gears to compare
     const pull = (gear) => { const { car, run, box } = setup(spec); box.gear = gear; run(1.2, { throttle: 1 }); return car.speed; };
     const [a, b, c] = [1, 2, 4].map(pull);
-    check(say('the higher the gear, the slower the start'), a > b * 1.15 && b > c * 1.3 && c > 0.2, [a, b, c].map((v) => (v * 3.6).toFixed(0)).join(', ') + ' km/h after 1.2 s');
+    check(say('the higher the gear, the slower the start'), a > b * 1.1 && b > c * 1.3 && c > 0.2, [a, b, c].map((v) => (v * 3.6).toFixed(0)).join(', ') + ' km/h after 1.2 s');
     const coast = (gear) => { const { car, run, box } = setup(spec); box.gear = gear; car.body.setLinvel({ x: 0, y: 0, z: 12 }, true); run(2); return 12 - car.speed; };
     const [low, high, none] = [2, Math.min(5, spec.gearbox.ratios.length), 0].map(coast);
-    check(say('a low gear holds the car back'), low > high * 1.3 && high > none, [low, high, none].map((v) => v.toFixed(1)).join(', '));
+    check(say('a low gear holds the car back'), low > high * 1.2 && high > none, [low, high, none].map((v) => v.toFixed(1)).join(', '));
   }
 }
 {

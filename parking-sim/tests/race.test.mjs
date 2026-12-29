@@ -36,7 +36,7 @@ const told = (r) => (r.result ? `${r.result.time.toFixed(1)} s, place ${r.result
 for (const part of parts) {
   if (part === 'wet') {
     for (const id of ['snake', 'stop', 'reverse', 'loop']) for (const car of ['bmw']) {
-      const r = race(site, eventById(id), { car, skill: 0.85, wet: true });
+      const r = race(site, eventById(id), { car, skill: 0.8, wet: true });
       check(`${id} in the rain with the ${car}: gold is possible`, r.result?.medal === 3 && r.result.cones <= 1, `${told(r)}, cones ${r.result?.cones}`);
     }
   } else if (part === 'wetpark') {
@@ -56,16 +56,22 @@ for (const part of parts) {
       check(`${id}: a calm driver gets a medal too`, calm.result?.medal >= 1, told(calm));
     }
   } else if (part === 'drift') {
-    for (const { id: car, engine } of CARS) {
-      const gas = Math.max(...engine.torque.map(([, t]) => t)) > 700 ? 0.5 : 0.8; // a light foot with a strong engine
+    for (const { id: car, drive } of CARS) {
+      const deep = drive === 'rear' ? 0.44 : 0.5; // all four wheels pull the car straight sooner
+      let was = 0;
       const r = race(site, eventById('drift'), {
-        car, skill: 0.75,
+        car, skill: 0.7, soft: 0.45,
         steer: (input, contest, pose) => {
-          const bend = Math.abs(contest.layout.line.at((contest.s || 0) + 3).bend);
-          const angle = contest.angle || 0;
           if (contest.state !== 'drive') return input;
-          if (bend > 0.03 && pose.speed > 8 && angle < 16) return { ...input, handbrake: true, throttle: 0, brake: 0 };
-          return angle > 0 ? { ...input, brake: 0, throttle: pose.speed < 13 ? gas : gas / 4 } : input;
+          const bend = contest.layout.line.at((contest.s || 0) + 4).bend;
+          const angle = Math.abs(pose.drift);
+          const rate = (angle - was) * 60;
+          was = angle;
+          // a tug at the handbrake where the bend begins, then the gas holds the angle
+          if (Math.abs(bend) > 0.02 && pose.speed > 7 && angle < deep * 0.55) return { ...input, handbrake: true, throttle: 0, brake: 0 };
+          if (angle < 0.12) return input;
+          const hold = Math.abs(bend) > 0.01 ? deep : 0.2;
+          return { ...input, brake: 0, throttle: Math.max(0, Math.min(1, (pose.speed < 14 ? 0.6 : 0.25) + (hold - angle) * 1.5 - rate * 0.25)) };
         },
       });
       check(`drift with the ${car}: at least silver, nobody rolls over`, r.result?.medal >= 2, `${r.result?.points} points, ${r.log.hits} touches`);

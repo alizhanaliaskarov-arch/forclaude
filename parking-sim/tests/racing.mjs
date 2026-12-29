@@ -82,7 +82,7 @@ export function race(site, event, o = {}) {
   if (!o.alone) rivals.start(event, layout, grip, spec);
   const contest = new Contest(event, layout, spec);
   const { line } = layout;
-  const pilot = new Pilot(line, spec, { skill: o.skill ?? 0.9, s: event.route ? line.locate(layout.start.x, layout.start.z, line.from - 12, 25).s : 0, back: !!event.back, top: o.top, wet: grip, room: event.route ? 2.6 : 0, base: event.side ? -LANES : 0 });
+  const pilot = new Pilot(line, spec, { skill: o.skill ?? 0.9, soft: o.soft, s: event.route ? line.locate(layout.start.x, layout.start.z, line.from - 12, 25).s : 0, back: !!event.back, top: o.top, wet: grip, room: event.route ? 2.6 : 0, base: event.side ? -LANES : 0 });
   let lane = null;
   let step = () => {};
   let town = null;

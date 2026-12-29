@@ -66,14 +66,18 @@ export class Drivetrain {
     return this.gear > 1 && rpm < 1150 ? -1 : 0;
   }
 
-  /** @param speed forward speed in m/s (negative when rolling backwards) @returns newtons, signed */
-  update(dt, throttle, speed, reverse) {
+  /**
+   * @param speed of the driven wheels in m/s (negative when rolling backwards) @param road speed of the car, for
+   * choosing the gear: wheels that spin for a moment are no reason to shift @returns newtons, signed
+   */
+  update(dt, throttle, speed, reverse, road = speed) {
     const { engine, gearbox } = this.spec;
     if (!this.manual && reverse !== this.gear < 0) {
       this.gear = reverse ? -1 : 1;
       this.shiftTimer = 0;
     }
-    const wheelRpm = (gear) => this.wheelRpm(speed, gear);
+    const seen = road + (speed - road) * 0.4;
+    const wheelRpm = (gear) => this.wheelRpm(seen, gear);
 
     this.sinceShift += dt;
     if (this.shiftTimer > 0) this.shiftTimer -= dt;
@@ -94,7 +98,7 @@ export class Drivetrain {
     }
 
     // the torque converter lets the engine rev above the wheels when pulling away
-    const coupled = wheelRpm(this.gear);
+    const coupled = this.wheelRpm(speed);
     const slip = engine.idle + throttle * (this.gear === 0 ? engine.redline - engine.idle : 1500);
     const target = Math.min(engine.redline + 100, Math.max(coupled, slip));
     this.rpm += (target - this.rpm) * Math.min(1, dt * 12);
@@ -104,7 +108,7 @@ export class Drivetrain {
     const revs = Math.max(coupled, slip);
     // closing the throttle a little must not feel like an on/off switch: soften the pedal
     const pedal = throttle * (0.55 + 0.45 * throttle);
-    const limit = this.gear < 0 && Math.abs(speed) > 9 ? 0 : 1; // about 32 km/h in reverse
+    const limit = this.gear < 0 ? Math.min(1, Math.max(0, 9.4 - Math.abs(road))) : 1; // about 32 km/h in reverse
     // by hand one can be in too high a gear: the engine labours
     const labour = this.manual && this.gear > 1 ? Math.min(1, Math.max(0.8 - 0.12 * this.gear, coupled / 1100)) : 1;
     // strong engines are held back in the low gears, or they would only spin the tyres

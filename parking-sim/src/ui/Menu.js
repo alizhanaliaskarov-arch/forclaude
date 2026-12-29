@@ -9,6 +9,7 @@ import { TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
 import { VIEWS } from './CityMap.js';
 import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS, nameOn } from '../vehicle/styling.js';
 import { SETUP, STEPS, UPGRADES, presetsOf, rangeOf, sprint, stopping, tune } from '../vehicle/tuning.js';
+import { COMPOUNDS, compoundById } from '../vehicle/compounds.js';
 import { manners } from '../vehicle/Suspension.js';
 
 const CRASH = {
@@ -95,6 +96,13 @@ const star = (on) => `<svg class="star${on ? ' on' : ''}" viewBox="0 0 24 24" ar
 const stars = (n) => `<span class="stars" role="img" aria-label="Звёзды: ${n} из 3">${[1, 2, 3].map((i) => star(i <= n)).join('')}</span>`;
 const button = (act, text, kind = '') => `<button type="button" class="act ${kind}" data-act="${act}">${text}</button>`;
 
+/** How the car slides, by its driven wheels. */
+const DRIVES = {
+  rear: 'Привод задний: резкий газ в повороте срывает корму.',
+  front: 'Привод передний: под газом машину тянет наружу, в занос её пускает ручник.',
+  all: 'Привод полный: держится дольше всех, в занос идёт с ручника и под полным газом.',
+};
+
 export class Menu {
   /** @param progress Progress @param on {act: fn} called with the value after the colon in data-act */
   constructor(progress, on) {
@@ -153,7 +161,7 @@ export class Menu {
   switches() {
     const s = this.progress.settings;
     const one = (key, text) => `<button type="button" class="switch" role="switch" aria-checked="${s[key]}" data-act="toggle:${key}"><i></i>${text}</button>`;
-    return `<details class="settings"><summary>Настройки</summary><div class="switches">${one('sound', 'Звук')}${one('manual', 'Механическая коробка')}${one('sensors', 'Парктроник')}${one('head', 'Живая камера в салоне')}${one('dice', 'Кубики на зеркале')}${one('effects', 'Мягкие тени и свечение')}${one('fps', 'Счётчик кадров')}</div></details>`;
+    return `<details class="settings"><summary>Настройки</summary><div class="switches">${one('sound', 'Звук')}${one('manual', 'Механическая коробка')}${one('stable', 'Стабилизация: без заносов')}${one('sensors', 'Парктроник')}${one('head', 'Живая камера в салоне')}${one('dice', 'Кубики на зеркале')}${one('effects', 'Мягкие тени и свечение')}${one('fps', 'Счётчик кадров')}</div></details>`;
   }
 
   /** Shows the new state of a switch without rebuilding the screen. */
@@ -303,7 +311,10 @@ export class Menu {
       <div class="tints pairs presets">${presetsOf(car.id).map((p) => `<button type="button" class="tint" data-act="preset:${p.id}" aria-pressed="${same(p)}">${p.name}</button>`).join('')}</div>
       <ul class="tuning springs">${SETUP.map(row).join('')}</ul>
       <p class="lead">В крутом повороте кузов кренится на ${comma(roll)}°, при резком торможении клюёт на ${comma(dive)}°.</p>
-      <div class="acts">${button('sway', 'Качнуть машину')}</div>`;
+      <div class="acts">${button('sway', 'Качнуть машину')}</div>
+      <h3>Шины</h3>
+      <div class="tints pairs tyres">${COMPOUNDS.map((c) => `<button type="button" class="tint" data-act="tyres:${c.id}" aria-pressed="${c.id === set.tyres}">${c.name}</button>`).join('')}</div>
+      <p class="lead" role="status">${compoundById(set.tyres).about}. ${DRIVES[car.drive]}</p>`;
   }
 
   tuning(car) {

@@ -149,6 +149,7 @@ export class Game {
         this.adjust({ [key]: this.progress.setup[this.progress.car][key] + Number(step) });
       },
       preset: (v) => this.adjust(presetsOf(this.progress.car).find((x) => x.id === v).set),
+      tyres: (v) => this.adjust({ tyres: v }),
       sway: () => this.sway(),
       spoiler: (v) => this.style('spoiler', SPOILERS, v),
       wrap: (v) => this.style('wrap', WRAPS, v),
@@ -932,6 +933,7 @@ export class Game {
     if (key === 'sound') this.sound.setOn(on);
     if (key === 'head' || key === 'dice') this.applyCabin();
     if (key === 'effects') this.post.effects = on;
+    if (key === 'stable') this.applyGearbox();
     if (key === 'fps') document.body.classList.toggle('show-fps', on);
     if (key === 'manual') {
       this.applyGearbox();
@@ -940,10 +942,11 @@ export class Game {
     this.menu.refreshSwitch(key);
   }
 
-  /** The gearbox as chosen in the settings: automatic, or gears by hand. */
+  /** As chosen in the settings: the gearbox (automatic, or gears by hand) and the stability control. */
   applyGearbox() {
-    const { manual } = this.progress.settings;
+    const { manual, stable } = this.progress.settings;
     this.car.sim.manual = manual;
+    this.car.sim.stable = stable;
     this.input.lever = this.car.sim.reverse; // the selector D / R shows what is in
     document.body.classList.toggle('manual', manual);
   }

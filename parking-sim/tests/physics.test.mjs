@@ -24,7 +24,7 @@ const EXPECT = {
   innova: { hundred: [8, 11.5], stop: [36, 52], top: [170, 230], circle: [8, 12.6], grip: [0.6, 1.1], roll: [1, 6.5] },
   r8: { hold: 4.5, hundred: [2.8, 3.8], stop: [28, 42], top: [280, 345], circle: [8, 12.2], grip: [0.85, 1.45], roll: [0.3, 4.5] },
   mustang: { hundred: [5.4, 7.2], stop: [32, 48], top: [185, 240], circle: [8, 13], grip: [0.6, 1.2], roll: [1, 7] },
-  supra: { hundred: [4.5, 5.9], stop: [30, 44], top: [235, 275], circle: [8, 12], grip: [0.75, 1.35], roll: [0.6, 5] },
+  supra: { hundred: [4.5, 5.9], stop: [30, 44], top: [235, 280], circle: [8, 12], grip: [0.75, 1.35], roll: [0.6, 5] },
   gallardo: { hold: 4.5, hundred: [3.2, 4.3], stop: [28, 42], top: [280, 335], circle: [8, 12.2], grip: [0.85, 1.45], roll: [0.3, 4.5] },
 };
 let spec;

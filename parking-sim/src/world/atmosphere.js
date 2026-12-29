@@ -15,7 +15,7 @@ export const WEATHERS = [
 export const FIRST_SKY = { time: 'day', weather: 'clear', vary: false };
 
 /** Tyres on a wet road hold this much of what they hold on a dry one. */
-export const WET_GRIP = 0.86;
+export const WET_GRIP = 0.82;
 /** ...so contests against the clock allow that much more time. */
 export const WET_TIME = 1.08;
 

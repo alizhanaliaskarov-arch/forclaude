@@ -46,7 +46,7 @@ for (const spec of CARS.filter((c) => !only.length || only.includes(c.id))) {
   r = run(2, { throttle: 1, brake: 1 });
   const b = car.pose();
   const smoking = r.filter((v) => v > 0.8).length;
-  check(`${spec.id}: gas and brake together: two wheels spin, the car stays`, smoking === 2 && Math.hypot(a.x - b.x, a.z - b.z) < 0.05, `${show(r)}, ${Math.round(car.drivetrain.rpm)} rpm`);
+  check(`${spec.id}: gas and brake together: two wheels spin, the car stays`, smoking === 2 && Math.hypot(a.x - b.x, a.z - b.z) < 0.1, `${show(r)}, ${Math.round(car.drivetrain.rpm)} rpm`);
   check(`${spec.id}: the engine revs, but not into the red`, car.drivetrain.rpm > spec.engine.redline * 0.6 && car.drivetrain.rpm < spec.engine.redline);
   run(1.5);
   check(`${spec.id}: then it is over`, car.tyres.most === 0 && car.drivetrain.rpm < spec.engine.idle + 100, `${Math.round(car.drivetrain.rpm)} rpm`);

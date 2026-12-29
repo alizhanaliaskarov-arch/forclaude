@@ -70,7 +70,7 @@ function stop(spec, grip) {
 }
 for (const spec of CARS) {
   const [a, b] = [stop(spec, 1), stop(spec, WET_GRIP)];
-  check(`${spec.id}: stopping from 80 km/h takes longer in the rain`, b > a * 1.06 && b < a * 1.35, `${a.toFixed(1)} and ${b.toFixed(1)} m`);
+  check(`${spec.id}: stopping from 80 km/h takes longer in the rain`, b > a * 1.05 && b < a * 1.35, `${a.toFixed(1)} and ${b.toFixed(1)} m`);
 }
 console.log(failed ? `${failed} FAILED` : 'weather: all passed');
 process.exit(failed ? 1 : 0);

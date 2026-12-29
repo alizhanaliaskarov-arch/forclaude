@@ -30,6 +30,7 @@ and stage 35 (two multi-storey car parks to drive in, a showroom, a shopping cen
 and stage 36 (the country: a village of wooden houses, fields, a windmill, a wood, two country roads)
 a twelfth car, an Audi R8 with the cabin of the Audi A5, a Ford Mustang Mach 1 of 1969, a
 Toyota Supra of 1994 and a Lamborghini Gallardo of 2010, both with the cabin of the Audi A5.
+Stage 37: a new model of tyres and slides (every wheel turns and slides by itself, five kinds of tyres, stability control).
 
 ## Run
 
@@ -99,7 +100,7 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - The garage («Гараж») has fifteen cars, from a Toyota Innova to a six-metre Rolls-Royce Phantom and an electric Audi RS e-tron GT, all yours from the start. Paint, rims and window tints are free. The «Тюнинг» tab improves the chosen car.
   The «Стайлинг» tab changes its looks: how high they sit, spoilers, stickers and words on the glass. 
 - «Погода» sets the hour (day, sunset, night) and the weather (clear, cloudy, rain, fog), from the start screen or from the pause;
-  it can also change before every drive. In the rain tyres and brakes hold 14% less, contests against the clock allow 8% more time.
+  it can also change before every drive. In the rain ordinary tyres hold 18% less, contests against the clock allow 8% more time.
   Trips in the dark, in rain or fog pay up to 20% more.
 - Petrol is used in the city only. Stop at a pump and fill up; ten litres are there even without money. With an empty tank the car
   crawls on, and ten litres can be delivered. Driving makes the car dirty, rain and grass more so. The car wash next to the
@@ -134,13 +135,19 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   are painted into one light map that all materials read, windows and signs light up, traffic drives with headlights. In the rain the
   road mirrors the street, puddles stand on it, drops run over the windows and the wipers wipe them.
 - **Rivals.** Real cars with the same physics as the player's, driven along a computed racing line. They pass, keep off, wait
-  before bends, and ease off a little when they are far ahead. For the drift the player's car is lowered and gets slippery rear tyres.
+  before bends, and ease off a little when they are far ahead. For the drift the player's car gets drift tyres and more steering lock; the rest is up to the driver.
 - **Money.** A new star pays 1000 ₽, a trip pays by its length: more without faults, half with one. Repairs and the tow truck
   cost money, but never more than there is. Everything in the garage is free.
 - **Suspension.** Every wheel is a mass of its own between two springs: the tyre below, the spring of the car above, with a damper
   that gives way more slowly on the way back, rubber stops and anti-roll bars. It is worked out eight times per physics step and
   pushes on the body, so squat, dive and lean come out of the forces. Each car has its own numbers; the garage changes height,
   springs and dampers.
+- **Tyres and slides.** `Tyres.js` works out every tyre by itself: its tread bends like the hairs of a brush, pulls and holds sideways
+  out of one budget, holds best shortly before it slides and less when it does. Every wheel turns with its own speed, driven through
+  the differentials of front, rear or all-wheel drive, so too much gas, the brake or the handbrake can break it loose. Where the load
+  goes the grip goes. Nothing helps from outside: a slide is held with the gas and the steering, and the castor turns the front wheels
+  the way the car goes. Traction control lets the tail out only so far, ABS keeps the wheels turning, stability control («Стабилизация»
+  in the settings, off at first) prevents slides. Five kinds of tyres (`compounds.js`) are chosen in the garage for each car.
 - **Tuning.** Engine, brakes, suspension with tyres, and weight, three steps each, free and reversible. It changes the numbers of the physics;
   the figures in the garage are computed from the same numbers. Saves from before keep stars, medals and money and open with the BMW.
 - **Damage.** Place, direction and force of a crash come from the physics. All parts of the body follow one smooth field, so
@@ -235,6 +242,7 @@ tests/upkeep.test.mjs         petrol, dirt, the wash, saves, and doors beside a 
 tests/sound.test.mjs          pitch, loudness and seams of all engine loops
 tests/signals.test.mjs        turn signals spring back after a turn; every car has its amber lamps
 tests/road.test.mjs           the springs of every car over speed bumps, asphalt and lawns
+tests/handling.test.mjs       every car: calm driving, a swerve, hard braking, pulling away, a held slide and the way out, kinds of tyres
 tests/tyres.test.mjs          which wheels slide when (marks and smoke), burnout, the horn in the traffic
 tests/cabin.test.mjs          the driver's head and the dice under the mirror: right direction, never outside the cabin
 tests/gears.test.mjs          gears by hand on every car: as quick as the automatic, refusals, neutral, engine braking

@@ -118,7 +118,7 @@ export class Suspension {
       // speed of the mounting point
       s.vy = v.y + RESIDUE * dt + w.z * (o.x - com.x) - w.x * (o.z - com.z);
       const hit = look(o, this.reach + this.radius);
-      s.hit = hit && { d: hit.timeOfImpact, slope: hit.normal.x * down.x + hit.normal.y * down.y + hit.normal.z * down.z };
+      s.hit = hit && { normal: hit.normal };
       let road = hit ? o.y - hit.timeOfImpact * up.y : -Infinity;
       const flat = road;
       s.edge = 0;
@@ -135,6 +135,7 @@ export class Suspension {
       this.jolt = Math.max(this.jolt, Math.min(9, (now.lift + now.wave - s.lift - s.wave) / dt));
       s.lift = now.lift;
       s.wave = now.wave;
+      s.soft = !!now.soft;
       s.from = s.road === null || s.road === -Infinity ? road : s.road;
       s.road = road + now.lift + now.wave;
       if (s.from === road) s.from = s.road;

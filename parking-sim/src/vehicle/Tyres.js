@@ -1,14 +1,50 @@
-// Which wheels are sliding, and how much: for the marks they leave, their smoke and their squeal.
-// This only watches the physics (which has no wheelspin of its own) and never pushes the car.
+// The four tyres: the only things that move the car. Each one is a ring of rubber hairs that bend where the
+// wheel and the road do not go the same way. A little bending gives grip, up to a peak; beyond it the hairs
+// let go one after the other and the tyre slides, with less grip and in the direction of the slide. Pulling
+// and cornering share the same rubber, so gas in a bend takes the tail away, and lifting brings it back.
+// The wheels turn for themselves between the engine, the brakes and the road.
+import { compoundById } from './compounds.js';
+
+const PARTS = 16; // rubber is stiff: it is worked out in finer steps than the body
 const G = 9.81;
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const FREE = 0.7; // m/s that a tyre creeps in any corner without being heard
+const PEAK = [0.11, 0.145]; // slip along and across at which a road tyre holds best
+const LENGTH = [0.22, 0.36]; // metres it rolls until the hairs are bent
+const ALONG = 1.1; // tyres pull a little better than they corner
+const DAMPING = 20; // 1/s
+const LOAD = 0.09; // twice the load gives this much less than twice the grip
+const INERTIA = 1.3; // kg m² of a wheel
+const GEARS = 1.1; // what hangs on a driven one
+const FREE = 0.45; // m/s of sliding that is not heard
 const FULL = 6; // m/s of sliding at which rubber burns as much as it can
+const BURNT = 0.3; // grip of rubber that spins in its own smoke
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+export const smooth = (v, a, b) => {
+  const t = clamp((v - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+/** Shape of the grip: rises, 1 at slip 1, then falls towards `after`. */
+export function gripCurve(after) {
+  const c = 2 - (2 / Math.PI) * Math.asin(after); // sin(c * 90°) = after
+  const b = Math.tan(Math.PI / 2 / c);
+  return (s) => Math.sin(c * Math.atan(b * s));
+}
 
 export class Tyres {
   constructor(spec) {
     this.spec = spec;
     this.driven = { rear: [2, 3], front: [0, 1], all: [0, 1, 2, 3] }[spec.drive];
+    this.kind = compoundById(spec.tyres);
+    this.curve = gripCurve(this.kind.after);
+    this.peak = PEAK.map((p) => p * this.kind.peak);
+    const front = 0.5 + spec.comForward / spec.wheelbase;
+    this.rest = [front, front, 1 - front, 1 - front].map((k) => (spec.mass * G * k) / 2);
+    // engine torque: how much of it goes to each axle
+    const split = spec.drive === 'rear' ? 0 : spec.drive === 'front' ? 1 : (spec.split ?? 0.4);
+    this.split = [split, 1 - split];
+    // engines and brakes are given as what they do to the car; they have to turn the wheels as well
+    this.heavy = 1 + (4 * INERTIA + this.driven.length * GEARS) / (spec.mass * spec.wheelRadius ** 2);
+    this.wheels = [0, 1, 2, 3].map(() => ({}));
     this.reset();
   }
 
@@ -17,6 +53,7 @@ export class Tyres {
     this.over = [0, 0, 0, 0]; // m/s by which its surface runs ahead of the road
     this.at = [null, null, null, null]; // where it touches the road
     this.burnout = false;
+    for (const w of this.wheels) Object.assign(w, { turn: 0, x: 0, y: 0, jx: 0, jy: 0, slip: 0, side: 0, along: 0 });
   }
 
   /** Gas and brake together on a standing car: the brakes hold it and the driven wheels spin. */
@@ -25,48 +62,139 @@ export class Tyres {
     return this.burnout;
   }
 
+  /** How fast the driven wheels turn, as a speed over the road, m/s: this is what the engine feels. */
+  get pace() {
+    return (this.driven.reduce((a, i) => a + this.wheels[i].turn, 0) / this.driven.length) * this.spec.wheelRadius;
+  }
+
+  /** The most that a tyre can hold now, in newtons. @param grip of the road */
+  hold(i, load, grip, soft) {
+    const { spec, kind, rest } = this;
+    const own = i < 2 ? spec.grip.front : spec.grip.rear;
+    const more = clamp(load / rest[i] - 1, -1, 1.6);
+    return own * kind.grip * grip * (grip < 1 ? kind.wet : 1) * (soft ? kind.soft : 1) * (1 - LOAD * more) * load;
+  }
+
   /**
-   * After the wheels have been updated.
-   * @param sim VehiclePhysics @param fwd its forward direction @param o {force of the engine in newtons, brake 0..1, handbrake, gas}
+   * Works out what the road does to the car during one step.
+   * @param car {along, side, yaw: speeds of the centre of mass, mass, inertia}
+   * @param o {places: [{f, l}] of the wheels from the centre of mass, angle: [4] steering, load: [4], grip, soft: [4],
+   *   torque: of the engine at the wheels, brake: [4] and hand: [4] N m, slack: slip that the traction control allows, gas}
+   * @returns impulses [{f, l}] at the wheels, in the plane of the road
    */
-  update(dt, sim, fwd, { force, brake, handbrake, gas }) {
-    const { spec } = this;
-    const c = sim.controller;
-    const v = sim.body.linvel();
-    const w = sim.body.angvel();
-    const m = sim.body.translation();
-    const flat = Math.hypot(fwd.x, fwd.z) || 1;
-    const [fx, fz] = [fwd.x / flat, fwd.z / flat];
-    const spinners = this.burnout && this.driven.length === 4 ? [2, 3] : this.driven;
-    for (let i = 0; i < 4; i++) {
-      const at = c.wheelIsInContact(i) ? c.wheelContactPoint(i) : null;
-      this.at[i] = at && { x: at.x, y: at.y, z: at.z };
-      const pulling = spinners.includes(i) && !(handbrake && i > 1);
-      // more pull than the tyre can hold; pulling away, the weight goes to the rear
-      let spin = 0;
-      if (this.burnout) spin = pulling ? (0.45 + 0.55 * gas) * 11 : 0;
-      else if (pulling && Math.abs(sim.speed) < 16) {
-        const grip = (i < 2 ? spec.grip.front * 0.86 : spec.grip.rear * 1.12) * sim.grip * ((spec.mass * G) / 4);
-        const excess = Math.abs(force) / this.driven.length / grip - 0.72;
-        spin = clamp(excess * 18, 0, 9) * (1 - Math.abs(sim.speed) / 16);
+  solve(dt, car, o) {
+    const { spec, wheels, driven, burnout } = this;
+    const R = spec.wheelRadius;
+    const h = dt / PARTS;
+    let { along: vf, side: vl, yaw } = car;
+    const spinners = burnout && driven.length === 4 ? [2, 3] : driven;
+    const cos = o.angle.map(Math.cos);
+    const sin = o.angle.map(Math.sin);
+    const most = wheels.map((_, i) => this.hold(i, o.load[i], o.grip, o.soft[i]) * (burnout && spinners.includes(i) ? BURNT : 1));
+    const pull = [0, 0, 0, 0];
+    const out = wheels.map(() => ({ f: 0, l: 0 }));
+    const way = Math.sign(o.torque) || 1;
+    const floor = 7 + 9 * smooth(o.gas, 0.7, 1); // the control is blind at walking pace: a hard start leaves marks
+    for (let n = 0; n < PARTS; n++) {
+      this.share(o.torque, pull, spinners);
+      let [sf, sl, st] = [0, 0, 0];
+      for (let i = 0; i < 4; i++) {
+        const w = wheels[i];
+        const p = o.places[i];
+        const [cf, cl] = [vf - yaw * p.l, vl + yaw * p.f]; // of this corner of the car
+        const vx = cf * cos[i] + cl * sin[i];
+        const vy = cl * cos[i] - cf * sin[i];
+        const surface = w.turn * R;
+        // bend the hairs, let those go that have rolled out from under the wheel
+        const v = Math.max(Math.abs(surface), Math.hypot(vx, vy));
+        const [x0, y0] = [w.x, w.y];
+        w.x = (x0 + (vx - surface) * h) / (1 + (v * h) / LENGTH[0]);
+        w.y = (y0 + vy * h) / (1 + (v * h) / LENGTH[1]);
+        const [sx, sy] = [w.x / LENGTH[0] / this.peak[0], w.y / LENGTH[1] / this.peak[1]];
+        const s = Math.hypot(sx, sy);
+        let [fx, fy] = [0, 0];
+        const max = most[i];
+        if (max > 0) {
+          const k = s > 1e-6 ? (max * this.curve(s)) / s : 0;
+          // rubber also dampens while it bends, until it slides
+          const calm = (Math.max(0, 1 - s) * DAMPING * o.load[i]) / G / h;
+          fx = -k * sx * ALONG - calm * 0.3 * (w.x - x0);
+          fy = -k * sy - calm * (w.y - y0);
+          const f = Math.hypot(fx / ALONG, fy);
+          if (f > max) {
+            fx *= max / f;
+            fy *= max / f;
+          }
+        } else w.x = w.y = 0;
+
+        // the wheel between engine, brakes and road
+        let drive = pull[i];
+        if (drive) {
+          const ahead = (surface - vx) * way;
+          drive *= burnout ? clamp((4 + 8 * o.gas - ahead) / 2, 0, 1) : clamp(1 - (ahead / Math.max(floor, Math.abs(vx)) - o.slack) / 0.09, 0, 1);
+        }
+        const inertia = INERTIA + (driven.includes(i) ? GEARS : 0);
+        let turn = w.turn + ((drive - fx * R) * h) / inertia;
+        // the brakes let go a little when a wheel is about to lock
+        const behind = (Math.abs(vx) - surface * Math.sign(vx)) / Math.max(1, Math.abs(vx));
+        const abs = Math.abs(vx) > 1.6 ? clamp(1 - (behind - 0.1 * this.kind.peak) / 0.06, 0, 1) : 1;
+        const slow = ((o.brake[i] * abs + o.hand[i]) * h) / inertia;
+        turn = Math.abs(turn) <= slow ? 0 : turn - Math.sign(turn) * slow;
+        w.turn = turn;
+
+        const [ff, fl] = [fx * cos[i] - fy * sin[i], fx * sin[i] + fy * cos[i]];
+        out[i].f += ff * h;
+        out[i].l += fl * h;
+        sf += ff;
+        sl += fl;
+        st += p.f * fl - p.l * ff;
+        if (n === PARTS - 1) Object.assign(w, { along: vx, side: vy, slip: s });
       }
-      spin *= sim.reverse ? -1 : 1;
-      this.over[i] += (spin - this.over[i]) * Math.min(1, dt * (Math.abs(spin) > Math.abs(this.over[i]) ? 7 : 5));
+      vf += (sf / car.mass) * h;
+      vl += (sl / car.mass) * h;
+      yaw += (st / car.inertia) * h;
+    }
+    return out;
+  }
+
+  /** The differentials: half to each side, more to the wheel that turns more slowly. */
+  share(torque, pull, spinners) {
+    const { wheels, split, driven } = this;
+    pull.fill(0);
+    let [front, rear] = [torque * split[0], torque * split[1]];
+    if (spinners.length < driven.length) [front, rear] = [0, torque];
+    else if (driven.length === 4) {
+      const lock = 60 + 0.18 * Math.abs(torque);
+      const t = clamp((wheels[0].turn + wheels[1].turn - wheels[2].turn - wheels[3].turn) * 30, -lock, lock);
+      front -= t;
+      rear += t;
+    }
+    for (const [a, t] of [[0, front], [2, rear]]) {
+      if (!spinners.includes(a)) continue;
+      const lock = 50 + (a && this.spec.drive !== 'front' ? 0.4 : 0.15) * Math.abs(t);
+      const d = clamp((wheels[a].turn - wheels[a + 1].turn) * 40, -lock, lock) / 2;
+      pull[a] = t / 2 - d;
+      pull[a + 1] = t / 2 + d;
+    }
+  }
+
+  /** For the marks, the smoke and the squeal. @param spots [4] where the wheels touch the road, or null */
+  listen(dt, spots, { brake, handbrake }) {
+    const R = this.spec.wheelRadius;
+    this.wheels.forEach((w, i) => {
+      this.at[i] = spots[i];
+      this.over[i] = w.turn * R - w.along;
       let rub = 0;
-      if (at) {
-        const [rx, rz] = [at.x - m.x, at.z - m.z];
-        const [vx, vz] = [v.x + w.y * rz, v.z - w.y * rx]; // of this corner of the car
-        const s = c.wheelSteering(i) || 0;
-        const [wx, wz] = [fx * Math.cos(s) + fz * Math.sin(s), fz * Math.cos(s) - fx * Math.sin(s)];
-        const along = vx * wx + vz * wz;
-        const side = Math.max(0, Math.abs(vx * wz - vz * wx) - FREE - Math.abs(along) * 0.035);
-        const locked = handbrake && i > 1 ? Math.abs(along) : 0;
+      if (spots[i]) {
+        const v = Math.hypot(w.along, w.side);
+        const free = FREE + v * 0.11 * this.kind.peak; // what the hairs do without sliding
         // the brakes hold a wheel just short of locking: a faint line
-        const braked = brake > 0.82 && Math.abs(along) > 4 ? 2.1 * Math.min(1, (brake - 0.82) / 0.12) : 0;
-        rub = clamp((Math.hypot(side, Math.max(locked, braked, Math.abs(this.over[i]))) - 0.4) / FULL, 0, 1);
+        const braked = brake > 0.82 && v > 4 && !handbrake ? 2.1 * Math.min(1, (brake - 0.82) / 0.12) - 0.4 : 0;
+        rub = clamp(Math.max(Math.hypot(this.over[i], w.side) - free, braked) / FULL, 0, 1);
+        if (braked && Math.abs(w.side) < 1) rub = Math.min(rub, 0.29);
       }
       this.rub[i] = rub > this.rub[i] ? rub : Math.max(rub, this.rub[i] - dt * 4);
-    }
+    });
   }
 
   /** The loudest of the four. */
