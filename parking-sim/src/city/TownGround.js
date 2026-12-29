@@ -55,8 +55,14 @@ export function buildTownGround(paving, town = 0) {
     paving.asphalt(rect, alongX ? (px, pz) => streetUV(px, (pz - z) * wide) : (px, pz) => streetUV(pz, (px - x) * wide));
   }
 
+  const { rural } = TOWNS[town];
   for (const b of blocksOf(town)) {
     const line = blockOutline(b);
+    if (rural) { // grass up to the edge of the asphalt
+      soil.push(lawnGeometry(flatShape(line, 0.03)));
+      for (const [x0, z0, x1, z1] of LAWNS[b.id]) solids.push({ type: 'box', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: 1, y: -0.985 });
+      continue;
+    }
     paving.kerb(line, true);
     const lawns = LAWNS[b.id];
     const works = YARDS[b.id];
@@ -74,13 +80,13 @@ export function buildTownGround(paving, town = 0) {
   // the far side of the ring road, with a gap where the highway comes in
   const t = TOWNS[town];
   const outer = outerKerb(t);
-  for (const line of outer) {
+  if (!rural) for (const line of outer) {
     paving.kerb(line);
     paving.walk(line);
   }
   const o = [t.x0 - HALF, t.z0 - HALF, t.x1 + HALF, t.z1 + HALF];
   const w = PAVEMENT;
-  for (const [side, z0, z1] of [['n', o[1] - w, o[1]], ['s', o[3], o[3] + w]]) {
+  if (!rural) for (const [side, z0, z1] of [['n', o[1] - w, o[1]], ['s', o[3], o[3] + w]]) {
     let from = o[0] - w;
     for (const g of t.gates.filter((q) => q.side === side)) {
       paving.step(from, z0, g.x - BOX, z1);
@@ -88,7 +94,7 @@ export function buildTownGround(paving, town = 0) {
     }
     paving.step(from, z0, o[2] + w, z1);
   }
-  for (const [side, x0, x1] of [['w', o[0] - w, o[0]], ['e', o[2], o[2] + w]]) {
+  if (!rural) for (const [side, x0, x1] of [['w', o[0] - w, o[0]], ['e', o[2], o[2] + w]]) {
     let from = o[1];
     for (const g of t.gates.filter((q) => q.side === side).sort((a, b) => a.z - b.z)) {
       paving.step(x0, from, x1, g.z - BOX);
@@ -100,9 +106,21 @@ export function buildTownGround(paving, town = 0) {
   for (const corner of [[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]]) {
     const bend = outer.flat().filter(([x, z]) => Math.abs(x - corner[0]) < 18.01 && Math.abs(z - corner[1]) < 18.01);
     soil.push(lawnGeometry(flatShape([corner, ...bend.map(([x, z]) => [x + Math.sign(corner[0] - mx) * 0.8, z + Math.sign(corner[1] - mz) * 0.8])], 0.03)));
-    for (let i = 0; i < bend.length - 1; i += 3) solids.push({ type: 'prism', pts: [corner, ...bend.slice(i, i + 4)], h: KERB.height, slope: 0.05 });
+    if (!rural) for (let i = 0; i < bend.length - 1; i += 3) solids.push({ type: 'prism', pts: [corner, ...bend.slice(i, i + 4)], h: KERB.height, slope: 0.05 });
   }
   for (const pts of t.gates.flatMap((g) => gateCorners(t, g))) {
+    if (rural) {
+      soil.push(lawnGeometry(flatShape(pts, 0.03)));
+      // closes the seam between this corner and the lawn of the block beside it
+      const [[cx, cz], first, last] = [pts[0], pts[1], pts.at(-1)];
+      const [ax, az] = [first, last].reduce((o, p) => [o[0] + p[0] - cx, o[1] + p[1] - cz], [0, 0]); // towards the junction
+      const south = TOWNS[town].gates.some((g) => g.x !== undefined && Math.abs(Math.abs(g.x - cx) - BOX) < 0.1);
+      const [x0, x1] = south ? [cx + Math.sign(ax) * 0.4, cx - Math.sign(ax) * 8] : [cx, cx + ax];
+      const [z0, z1] = south ? [cz, cz + az] : [cz + Math.sign(az) * 0.4, cz - Math.sign(az) * 8];
+      const [w, e, n, s] = [Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)];
+      soil.push(lawnGeometry(flatShape([[w, n], [e, n], [e, s], [w, s]], 0.022)));
+      continue;
+    }
     solids.push({ type: 'prism', pts, h: KERB.height, slope: 0.05 });
     const [[cx, cz], ...bend] = pts;
     const shape = [[cx, cz], ...bend.map(([x, z]) => [cx + (x - cx) * 0.93, cz + (z - cz) * 0.93])];
@@ -130,7 +148,7 @@ export function buildTownGround(paving, town = 0) {
       paving.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], LAWN_Y + 0.02);
     }
   }
-  for (const [x0, z0, x1, z1] of [PARK_PATHS(), SEA_PATHS, HIGH_PATHS, []][town]) paving.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], LAWN_Y + 0.02);
+  for (const [x0, z0, x1, z1] of [PARK_PATHS(), SEA_PATHS, HIGH_PATHS, [], []][town]) paving.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], LAWN_Y + 0.02);
   if (town === 1) {
     paving.slabGeometry(ring(PLAZA.x, PLAZA.z, 3, 3, PLAZA.r - 3, LAWN_Y + 0.025));
     // the promenade between the ring road and the beach
@@ -169,7 +187,7 @@ export function markings(p, town) {
         else p.bar('white', x, z, across, along);
       };
       const { slip, link } = EDGES[id];
-      const wide = EDGES[id].highway && !slip;
+      const wide = EDGES[id].highway && !slip && !EDGES[id].road.rural;
       const site = EDGES[id].alongX && n.z === 161 && EDGES[id].length === 300;
       const heading = Math.atan2(d[0], d[1]); // an arrow for heading 0 points north, that is, at the junction from the south
       if (slip) { // one lane, and only towards the junction
@@ -203,7 +221,7 @@ export function markings(p, town) {
         for (let i = 0; i < 5; i++) bar(BOX + 0.9, 0.75 + i * 0.95, 0.6, 0.35);
         bar(BOX + 6, 0, 0.12, 10);
       }
-      if (site || link) continue;
+      if (site || link || EDGES[id].road?.rural) continue;
       const half = EDGES[id].length / 2;
       const from = n.lights ? STOP_LINE + 15 : n.minor === leg ? BOX + 14 : BOX + 2;
       for (let s = half - 1.5; s > from; s -= 6) if (s < half) bar(s, 0, 0.12, 3);
@@ -239,7 +257,7 @@ export function markings(p, town) {
       for (let k = -l / 2 + 0.5; k < l / 2; k += 2) p.bar('white', x + (alongX ? k : 0), z + (alongX ? 0 : k), alongX ? 1 : 0.1, alongX ? 0.1 : 1);
     }
   }
-  if (town < 0) return;
+  if (town < 0 || TOWNS[town].rural) return;
   const FUEL = STATIONS[['W2', 'A2', 'M3', 'R2'][town]];
   for (const q of FUEL.pumps) {
     for (const s of [-1, 1]) for (const k of [-1.25, 1.25]) p.bar('yellow', q.x + s * 2.15 + k, q.z, 0.1, 5.6);

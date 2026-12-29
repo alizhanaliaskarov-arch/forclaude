@@ -23,6 +23,8 @@ import { CarParks } from '../city/CarParks.js';
 import { Showroom } from '../city/Showroom.js';
 import { DECKS } from '../city/decks.js';
 import { buildInterchangeGround, furnishInterchange } from '../city/Interchange.js';
+import { buildCrops, buildSails, buildSoil, buildTracks, furnishCountry, furnishPond, pondWater } from '../city/Country.js';
+import { MILL } from '../city/country.js';
 import { Yards, buildSteam } from '../city/Industry.js';
 import { ROADS, HILL_ROAD, LAKE_ROAD } from '../city/highway.js';
 import { buildLake, furnishHill, furnishLake, hillSoil, lakeBanks } from '../city/LakeAndHill.js';
@@ -54,6 +56,10 @@ export class World {
     lawns.push(...buildTownGround(paving, 2));
     paving.zone = 'works';
     lawns.push(...buildTownGround(paving, 3));
+    paving.zone = 'village';
+    lawns.push(...buildTownGround(paving, 4));
+    paving.zone = 'country';
+    buildTracks(paving);
     paving.zone = 'interchange';
     lawns.push(...buildInterchangeGround(paving));
     ROADS.forEach((road, i) => {
@@ -90,6 +96,8 @@ export class World {
         this.tunnelLamps = furnishHill(props, panels);
       }],
       ['interchange', () => furnishInterchange(props, panels)],
+      ['country', () => furnishCountry(props, panels)],
+      ['pond', () => furnishPond(props)],
       ['coast', () => {
         for (const l of LAMPS) if (l.shore) props.lamp(l.x, l.z, 0.13, [l.dir]);
         furnishCoast(props, panels);
@@ -111,6 +119,12 @@ export class World {
       this.signals = new Signals(props, crossings);
       signSpeedBumps(props);
     });
+    const soil = buildSoil(quality, anisotropy);
+    this.sails = buildSails(matte);
+    const crops = buildCrops(quality, anisotropy);
+    this.group.add(soil, this.sails, pondWater(), ...crops);
+    for (const m of crops) this.fade(m, quality.name === 'high' ? 420 : 260);
+    this.fade(soil, 1400);
     this.humps = buildSpeedBumps(matte);
     this.group.add(this.humps);
     this.group.add(crossings.matte.mesh(matte, 'crossings'), crossings.metal.mesh(metal, 'crossings-metal'), this.signals.mesh, this.signals.halos, town.group, water());
@@ -151,7 +165,7 @@ export class World {
     lightTheLamps();
 
     this.solids = [paving, this.lot, props, shop, city, town, greenery, ...this.washes, decks, salon].flatMap((p) => p.solids);
-    greenery.sow(quality, paving.meshes, this.solids);
+    greenery.sow(quality, [...paving.meshes, soil], this.solids);
     // invisible fence before the hills; in the east is the sea
     const E = 1200;
     const [mid, long] = [(COAST.end - E) / 2, COAST.end + E + 2];
@@ -169,6 +183,8 @@ export class World {
   update(eye) {
     for (const { object, box, reach } of this.distant) object.visible = box.distanceToPoint(eye) < reach;
     this.greenery.update(eye);
+    this.sails.visible = Math.hypot(eye.x - MILL.x, eye.z - MILL.z) < 900;
+    this.sails.rotation.z = -performance.now() / 2600;
     this.town.update(eye);
     const near = eye.x > HILL_ROAD.from[0] - 150 && eye.x < HILL_ROAD.to[0] + 150 && eye.z > 0 && eye.z < 560;
     shared.uTunnel.value = near ? 1.25 : 0;

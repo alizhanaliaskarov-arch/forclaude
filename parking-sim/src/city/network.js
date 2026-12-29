@@ -116,7 +116,8 @@ export function buildNetwork() {
   };
   const highway = (a, b, road) => {
     for (const back of [false, true]) {
-      const [from, to, leg, legTo] = back ? [b, a, 'w', 'e'] : [a, b, 'e', 'w'];
+      const [first, last] = road.turned ? ['s', 'n'] : ['e', 'w'];
+      const [from, to, leg, legTo] = back ? [b, a, last, first] : [a, b, first, last];
       const stretch = (u0, u1, first, last) => {
         const pair = pieces(road, back, u0, u1, { kind: 'lane', from: first.id, node: last.id, leg: legTo });
         for (const lane of pair) {
@@ -126,7 +127,7 @@ export function buildNetwork() {
           if (first === from) (byLeg[from.id + leg] ||= { in: [], out: [] }).out.push(lane);
           if (last === to) (byLeg[to.id + legTo] ||= { in: [], out: [] }).in.push(lane);
         }
-        [pair[0].beside, pair[1].beside] = [pair[1], pair[0]]; // one can change over
+        if (pair[1]) [pair[0].beside, pair[1].beside] = [pair[1], pair[0]]; // one can change over
         return pair;
       };
       if (road !== HIGHWAY) {

@@ -4,9 +4,11 @@ import { share } from './ambience.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { barkTextures, bladesTexture, foliageTexture, grassTextures, mulberry32, noiseTexture } from './textures.js';
 import { ASPHALT, KERB, LOT, ROAD, STREET, WALK, builtUp } from './layout.js';
-import { BLOCK, BOX, COAST, HALF, LAWN_Y, NODES, PLAZA, POND, SITE, TOWN, TOWN2, TOWN3, TOWN4, TOWNS, TREES, gateBox, inEast } from '../city/plan.js';
-import { CROSS, LAKE, LAKE_ROAD, LINKS, ROADS, SLIPS } from '../city/highway.js';
+import { BLOCK, BOX, COAST, HALF, LAWN_Y, NODES, PLAZA, POND, SITE, TOWN, TOWN2, TOWN3, TOWN4, TOWN5, TOWNS, TREES, gateBox, inEast } from '../city/plan.js';
+import { CROSS, LAKE, LAKE_ROAD, FIELD_ROAD, FOREST_ROAD, LINKS, ROADS, SLIPS } from '../city/highway.js';
 import { roadsideTrees } from '../city/HighwayScene.js';
+import { countryTrees } from '../city/Country.js';
+import { FIELDS, VILLAGE_POND } from '../city/country.js';
 import { buildPalms } from '../city/Palms.js';
 import { REGIONS, REGION_GLSL, TALL } from './regions.js';
 import { GRASS_Y } from '../physics/PhysicsWorld.js';
@@ -14,6 +16,8 @@ import { GRASS_Y } from '../physics/PhysicsWorld.js';
 const UP = new THREE.Vector3(0, 1, 0);
 /** Between the cities the lawn follows the highways and the shore of the lake. */
 const BETWEEN = [TOWN.x1 + BOX, -560, TOWN2.x0 - BOX, 690];
+/** The same for the two roads of the country: a strip for each, wide enough for its bends. */
+const MEADOWS = { south: [-200, TOWN5.z1 + BOX, -40, TOWN.z0 - BOX], east: [TOWN5.x1 + BOX, -640, BETWEEN[0], -420] };
 /** Where the big lawn has holes: the paved parts of the site and the whole city around it. */
 const PAVED = (() => {
   const [x0, z0, x1, z1] = [TOWN.x0 - HALF, TOWN.z0 - HALF, TOWN.x1 + HALF, TOWN.z1 + HALF];
@@ -24,7 +28,9 @@ const PAVED = (() => {
     ...NODES.filter((n) => Math.abs(n.x) === 150 && (n.z === -180 || n.z === 161)).map((n) => [n.x - BOX, n.z - BOX, n.x + BOX, n.z + BOX]),
     [TOWN2.x0 - HALF, TOWN2.z0 - HALF, TOWN2.x1 + HALF, TOWN2.z1 + HALF],
     ...TOWNS.slice(0, 2).flatMap((t) => t.gates.map((gate) => gateBox(t, gate))),
-    BETWEEN,
+    BETWEEN, MEADOWS.south, MEADOWS.east,
+    [TOWN5.x0 - HALF, TOWN5.z0 - HALF, TOWN5.x1 + HALF, TOWN5.z1 + HALF],
+    ...TOWNS[4].gates.map((gate) => gateBox(TOWNS[4], gate)),
     [COAST.sand, -2500, 2500, 2500],
   ];
 })();
@@ -37,7 +43,7 @@ diffuseColor.rgb *= 0.74 + 0.34 * big + 0.22 * mid;
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.3, 1.08, 0.8), smoothstep(0.45, 0.9, mid * 0.6 + big * 0.5));`;
 
 /** Leaves are thin: their back is lit like the front. (three.js would flip the normal there.) */
-function litBothSides(material) {
+export function litBothSides(material) {
   material.side = THREE.DoubleSide;
   material.onBeforeCompile = (sh) => {
     share(sh);
@@ -91,11 +97,10 @@ function crownGeometry(tufts, seed, low = 1.75) {
 }
 
 /**
- * The open country between the cities in columns from north to south, with gaps where a road, the lake or
- * the business district lies. @param put (x, z) is called for the corners of the triangles
+ * The open country between the cities, with gaps where a road, the lake or the business district lies.
+ * @param put (x, z) is called for the corners of the triangles
  */
 function landBetween(put) {
-  const [x0, z0, x1, z1] = BETWEEN;
   /** Where a curve [[x, z], ...] that runs to the east crosses a meridian. */
   const crossing = (line) => (x) => {
     let i = 1;
@@ -104,7 +109,7 @@ function landBetween(put) {
     return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])));
   };
   const gaps = [];
-  for (const road of ROADS) {
+  for (const road of [...ROADS, FOREST_ROAD]) {
     const edge = (k, s0, s1, n = Math.ceil((s1 - s0) / 2)) => crossing(Array.from({ length: n + 1 }, (_, i) => {
       const s = s0 + ((s1 - s0) * i) / n;
       const y = road.y(s);
@@ -133,6 +138,25 @@ function landBetween(put) {
   for (const r of LINKS) for (const [s0, s1] of r.bridge ? [[BOX, r.bridge[0]], [r.bridge[1], r.length - BOX]] : [[BOX, r.length - BOX]]) box(CROSS.x - e, r.at(s1).z, CROSS.x + e, r.at(s0).z);
   for (const z of [CROSS.south, CROSS.north]) box(CROSS.x - BOX, z - BOX, CROSS.x + BOX, z + BOX);
 
+  columns(BETWEEN, gaps, put);
+  columns(MEADOWS.east, gaps, put);
+  // the road through the fields runs from north to south: the same with x and z exchanged
+  const side = (k) => crossing(Array.from({ length: 121 }, (_, i) => {
+    const p = FIELD_ROAD.at(BOX + ((FIELD_ROAD.length - 2 * BOX) * i) / 120, k * (FIELD_ROAD.edge - 0.1));
+    return [p.z, p.x];
+  }));
+  const [a0, b0, a1, b1] = MEADOWS.south;
+  let corner = [];
+  columns([b0, a0, b1, a1], [{ from: b0, to: b1, north: side(1), south: side(-1) }], (z, x) => {
+    corner.push([x, z]);
+    if (corner.length < 3) return;
+    for (const p of corner.reverse()) put(...p); // exchanged, a triangle would look down
+    corner = [];
+  });
+}
+
+/** Fills a rectangle in columns from north to south; gaps = [{from, to, north(x), south(x)}]. */
+function columns([x0, z0, x1, z1], gaps, put) {
   const xs = [...new Set([x0, x1, ...gaps.flatMap((g) => [g.from, g.to])])].filter((x) => x >= x0 && x <= x1).sort((a, b) => a - b);
   for (let i = 1; i < xs.length; i++) {
     const n = Math.ceil((xs[i] - xs[i - 1]) / 6);
@@ -275,7 +299,7 @@ export class Greenery {
     // far away gets lighter crowns
     const bark = new THREE.MeshStandardMaterial({ ...barkTextures(quality.textureSize / 4), roughness: 0.95 });
     this.groves = [];
-    const town = TREES.filter((_, i) => (i * 0.618) % 1 < share).map((t) => ({ ...t, y: LAWN_Y - 0.02 }));
+    const town = TREES.filter((_, i) => (i * 0.618) % 1 < share).map((t) => ({ y: LAWN_Y - 0.02, ...t }));
     const inside = (b) => (t) => t.x > b.x0 && t.x < b.x1 && t.z > b.z0 && t.z < b.z1;
     const near = list.filter(inside(SITE));
     const wild = list.filter((t) => !near.includes(t) && !inEast(t.x, t.z, 4));
@@ -293,6 +317,8 @@ export class Greenery {
     for (let x = 615; x < 1055; x += 13) for (const z of [TOWN4.z0 - 15, TOWN4.z1 + 15]) belt(x, z);
     for (let z = TOWN4.z0; z < TOWN4.z1 + 6; z += 13) for (const x of [TOWN4.x0 - 15, TOWN4.x1 + 15]) belt(x, z);
     for (let x = 300; x < 1900; x += 220) for (const [n, s] of [[-900, -110], [-110, 215], [215, 900]]) groups.push(road.filter((t) => t.x >= x && t.x < x + 220 && t.z > n && t.z <= s));
+    const country = countryTrees(share);
+    for (let x = -500; x < 640; x += 190) for (const [n, s] of [[-900, -470], [-470, -180]]) groups.push(country.filter((t) => t.x >= x && t.x < x + 190 && t.z > n && t.z <= s));
     for (const g of groups) if (g.length) this.grove(g, trunk, bark, crowns);
   }
 
@@ -495,8 +521,9 @@ export class Greenery {
     };
     // green: lawn, red: how high it lies
     triangles(this.ground[0].geometry, (y) => y > 0.3 ? '#000' : `rgb(${Math.round(((y + 0.1) / 0.4) * 255)},255,0)`, 0.35);
-    for (const m of covers) if (['slabs', 'asphalt', 'kerbs'].includes(m.name)) triangles(m.geometry, () => '#000', 0.5);
+    for (const m of covers) if (['slabs', 'asphalt', 'kerbs', 'soil'].includes(m.name)) triangles(m.geometry, () => '#000', 0.5);
     g.fillStyle = '#000';
+    for (const { rect: [x0, z0, x1, z1] } of FIELDS) g.fillRect(x0, z0, x1 - x0, z1 - z0);
     for (const s of solids) {
       if (s.type !== 'box' || s.h < 0.3 || s.y < 0 || s.y > 1) continue;
       g.save();
@@ -505,7 +532,7 @@ export class Greenery {
       g.fillRect(-s.w / 2 - 0.2, -s.d / 2 - 0.2, s.w + 0.4, s.d + 0.4);
       g.restore();
     }
-    for (const [x, z, a, b] of [[POND.x, POND.z, POND.a + 1, POND.b + 1], [PLAZA.x, PLAZA.z, PLAZA.r + 0.3, PLAZA.r + 0.3]]) {
+    for (const [x, z, a, b] of [[POND.x, POND.z, POND.a + 1, POND.b + 1], [PLAZA.x, PLAZA.z, PLAZA.r + 0.3, PLAZA.r + 0.3], [VILLAGE_POND.x, VILLAGE_POND.z, VILLAGE_POND.a, VILLAGE_POND.b]]) {
       g.beginPath();
       g.ellipse(x, z, a, b, 0, 0, 7);
       g.fill();

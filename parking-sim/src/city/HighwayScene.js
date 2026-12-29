@@ -168,8 +168,8 @@ function slopes() {
 // ---------------------------------------------------------------- the panels
 const [CW, CH] = [512, 256];
 const GREEN = '#0c6b41';
-const PANELS = ['far2', 'lanes2', 'far1', 'lanes1', 'town2', 'town1', 'hotelA', 'hotelB', 'lakeEast', 'lakeWest', 'hillEast', 'hillWest', 'town3', 'lake', 'tunnel', 'exitEast', 'exitWest', 'soonEast', 'soonWest', 'town4'];
-const ROWS = 10;
+const PANELS = ['far2', 'lanes2', 'far1', 'lanes1', 'town2', 'town1', 'hotelA', 'hotelB', 'lakeEast', 'lakeWest', 'hillEast', 'hillWest', 'town3', 'lake', 'tunnel', 'exitEast', 'exitWest', 'soonEast', 'soonWest', 'town4', 'town5', 'toVillage', 'toWorks', 'spare'];
+const ROWS = 12;
 
 function panelAtlas(anisotropy) {
   const c = document.createElement('canvas');
@@ -259,6 +259,10 @@ function panelAtlas(anisotropy) {
     soonEast: () => exit('Сити', 'Промзона', 'через 100 м'),
     soonWest: () => exit('Промзона', 'Сити', 'через 100 м'),
     town4: () => entry('Промзона'),
+    town5: () => entry('Сосновка'),
+    toVillage: () => far('Сосновка', 'деревня'),
+    toWorks: () => far('Промзона', '700 м, лес'),
+    spare: () => {},
   };
   PANELS.forEach((name, i) => {
     g.save();

@@ -87,7 +87,7 @@ export function findRoute(from, to) {
     if (head || from.yaw === undefined) return 0;
     const { highway, road, alongX } = edge;
     const along = highway ? Math.cos(from.yaw - road.at(a.t).yaw) : alongX ? Math.sin(from.yaw) : Math.cos(from.yaw);
-    return along * sign < -0.3 ? (highway ? 5000 : 70) : 0; // there is a barrier in the middle of the highway
+    return along * sign < -0.3 ? (highway && !road.rural ? 5000 : 70) : 0; // there is a barrier in the middle of the highway
   };
   const dist = ARROWS.map(() => Infinity);
   const back = [];

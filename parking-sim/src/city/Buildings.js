@@ -7,6 +7,7 @@ import { shine } from '../world/ambience.js';
 import { Batch } from '../world/geometry.js';
 import { finish, fractalNoise, makeCanvas, mulberry32 } from '../world/textures.js';
 import { drawWorks } from './Industry.js';
+import { drawVillage } from './Village.js';
 import { Glass, curtainWall, skyscraper } from './Skyscrapers.js';
 import { BLOCK, BUILDINGS, DIR, FENCES, LAWN_Y, STATIONS } from './plan.js';
 
@@ -18,7 +19,7 @@ const SHOPS = [
 const S = 1024;
 /** Pixel rectangle of the atlas as [u0, v0, u1, v1]. */
 const uvOf = (x, y, w, h) => [(x + 1) / S, 1 - (y + h - 1) / S, (x + w - 1) / S, 1 - (y + 1) / S];
-const SIGN = SHOPS.map((_, i) => uvOf((i % 4) * 256, 704 + Math.floor(i / 4) * 64, 256, 64));
+export const SIGN = SHOPS.map((_, i) => uvOf((i % 4) * 256, 704 + Math.floor(i / 4) * 64, 256, 64));
 export const FRONT = Array.from({ length: 4 }, (_, i) => uvOf(i * 256, 0, 256, 256)); // shop windows, the last one with the door
 export const GLASS = Array.from({ length: 4 }, (_, i) => uvOf(i * 256, 256, 256, 256)); // storey-high office glazing
 export const BRICK = uvOf(0, 512, 256, 192);
@@ -197,6 +198,7 @@ export class TownBuildings {
   block(id, batches) {
     this.b = batches;
     this.sea = BLOCK[id].sea;
+    this.floor = BLOCK[id].rural ? 0 : LAWN_Y;
     this.walls = new Quads();
     this.fronts = new Quads();
     this.glass = new Glass();
@@ -209,6 +211,7 @@ export class TownBuildings {
         this.solids.push({ type: 'pole', x: h.x, z: h.z, r: h.w / 2 + 0.2, h: h.h });
       } else {
         if (h.kind === 'works') drawWorks(this, h);
+        else if (BLOCK[id].rural) drawVillage(this, h);
         else this[h.kind](h);
         const [x0, z0, x1, z1] = h.rect;
         this.solids.push({ type: 'box', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: h.floors * CELL + 1.4, wall: true });
@@ -481,7 +484,7 @@ export class TownBuildings {
 
   fence({ x, z, w, d, h, hedge }) {
     if (hedge) {
-      this.b.matte.box(0x3c5a2c, x, LAWN_Y, z, Math.max(w, 0.6), h, Math.max(d, 0.6));
+      this.b.matte.box(0x3c5a2c, x, this.floor, z, Math.max(w, 0.6), h, Math.max(d, 0.6));
       this.solids.push({ type: 'box', x, z, w: Math.max(w, 0.6), d: Math.max(d, 0.6), h });
       return;
     }
@@ -489,10 +492,10 @@ export class TownBuildings {
     const alongX = w > d;
     const n = Math.round(long / 0.32);
     const paint = [0xb9a68a, 0x7c5a3c, 0xd9d4c8][Math.abs(Math.round(x / 22)) % 3];
-    for (const y of [0.3, 0.95]) this.b.matte.box(paint, x, LAWN_Y + y, z, alongX ? long : 0.05, 0.08, alongX ? 0.05 : long);
+    for (const y of [0.3, 0.95]) this.b.matte.box(paint, x, this.floor + y, z, alongX ? long : 0.05, 0.08, alongX ? 0.05 : long);
     for (let i = 0; i <= n; i += 1) {
       const k = -long / 2 + (i * long) / n;
-      this.b.matte.box(paint, x + (alongX ? k : 0), LAWN_Y, z + (alongX ? 0 : k), alongX ? 0.13 : 0.03, h, alongX ? 0.03 : 0.13);
+      this.b.matte.box(paint, x + (alongX ? k : 0), this.floor, z + (alongX ? 0 : k), alongX ? 0.13 : 0.03, h, alongX ? 0.03 : 0.13);
     }
     this.solids.push({ type: 'box', x, z, w: Math.max(w, 0.15), d: Math.max(d, 0.15), h });
   }

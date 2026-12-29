@@ -64,6 +64,7 @@ export class Batch {
 
   /** Everything collected so far as one geometry. */
   geometry() {
+    if (!this.parts.length) this.add(new THREE.PlaneGeometry(0.001, 0.001), 0); // nothing in it: a speck
     const g = mergeGeometries(this.parts);
     this.parts.forEach((p) => p.dispose());
     this.parts = [];

@@ -5,8 +5,8 @@ import { onStreet } from './route.js';
 import { PAINTS } from '../world/ParkedCars.js';
 import { mulberry32 } from '../world/random.js';
 
-const NEAR = { W4: 'у магазинов', S2: 'у магазинов', S3: 'у парка', W1: 'у частных домов', E1: 'у частных домов', A1: 'у частных домов', B1: 'у магазинов', B2: 'у магазинов', B3: 'у магазинов', C1: 'у гостиницы', C2: 'у парка', C3: 'у гостиницы', K1: 'у башен', L1: 'у башен', M1: 'у торгового центра', K2: 'у парка с видом на озеро', L2: 'на площади у «Иглы»', M2: 'у офисов', K3: 'у жилых домов', L3: 'у магазинов', P1: 'у нефтебазы', Q1: 'у электростанции', R1: 'у контейнеров', P2: 'у складов', Q2: 'у завода', R2: 'у бетонного завода' };
-const YARD = { E4: 'Торговый центр', E2: 'Офисы', C1: 'Гостиница «Маяк»', C3: 'Гостиница «Прибой»', K1: 'Башни «Север»', M2: 'Банк', P2: 'Складской комплекс', Q2: 'Завод «Маяк»' };
+const NEAR = { W4: 'у магазинов', S2: 'у магазинов', S3: 'у парка', W1: 'у частных домов', E1: 'у частных домов', A1: 'у частных домов', B1: 'у магазинов', B2: 'у магазинов', B3: 'у магазинов', C1: 'у гостиницы', C2: 'у парка', C3: 'у гостиницы', K1: 'у башен', L1: 'у башен', M1: 'у торгового центра', K2: 'у парка с видом на озеро', L2: 'на площади у «Иглы»', M2: 'у офисов', K3: 'у жилых домов', L3: 'у магазинов', P1: 'у нефтебазы', Q1: 'у электростанции', R1: 'у контейнеров', P2: 'у складов', Q2: 'у завода', R2: 'у бетонного завода', V1: 'у палисадника', V2: 'у палисадника', V3: 'у палисадника', V4: 'у палисадника', V5: 'у сада', V7: 'у палисадника', V8: 'у палисадника' };
+const YARD = { E4: 'Торговый центр', E2: 'Офисы', C1: 'Гостиница «Маяк»', C3: 'Гостиница «Прибой»', K1: 'Башни «Север»', M2: 'Банк', P2: 'Складской комплекс', Q2: 'Завод «Маяк»', V2: 'Магазин и клуб', V6: 'Ферма' };
 
 /** @param from where the way starts @returns {title, about}: a name for the place and how to stand there */
 export function describe(spot, from = null) {
@@ -14,7 +14,7 @@ export function describe(spot, from = null) {
   if (from && spot.town !== undefined && townOf(from.x, from.z) !== spot.town) {
     const { name: city, where } = TOWNS[spot.town];
     place.title += `, ${city}`;
-    place.about = `Это ${where}, по шоссе. ${place.about}`;
+    place.about = `Это ${where}, ${TOWNS[spot.town].rural ? 'по загородной дороге' : 'по шоссе'}. ${place.about}`;
   }
   return place;
 }
@@ -38,11 +38,11 @@ function name(spot) {
   const metres = edge.alongX ? spot.x - TOWNS[spot.town].x0 : spot.z - TOWNS[spot.town].z0;
   const even = edge.alongX ? spot.z > node.z : spot.x > node.x;
   const number = Math.floor(metres / 24) * 2 + (even ? 2 : 1);
-  return { title: `${street}, ${number}`, about: `Встаньте вдоль бордюра${NEAR[spot.block] ? ` ${NEAR[spot.block]}` : ''}.` };
+  return { title: `${street}, ${number}`, about: `Встаньте ${spot.town === 4 ? 'на обочине' : 'вдоль бордюра'}${NEAR[spot.block] ? ` ${NEAR[spot.block]}` : ''}.` };
 }
 
 /** Fills about 60 % of the places by the kerb and in the yards with cars; pumps stay free. @param count for the first city */
-export const townCars = (count) => [...carsOf(0, count, 21), ...carsOf(1, Math.round(count * 0.6), 22), ...carsOf(2, Math.round(count * 0.6), 23), ...carsOf(3, Math.round(count * 0.5), 24), ...carsOf(0, Math.round(count * 0.38), 25, 'deck'), ...carsOf(2, Math.round(count * 0.42), 26, 'deck'), ...showCars()];
+export const townCars = (count) => [...carsOf(0, count, 21), ...carsOf(1, Math.round(count * 0.6), 22), ...carsOf(2, Math.round(count * 0.6), 23), ...carsOf(3, Math.round(count * 0.5), 24), ...carsOf(4, Math.round(count * 0.15), 27), ...carsOf(0, Math.round(count * 0.38), 25, 'deck'), ...carsOf(2, Math.round(count * 0.42), 26, 'deck'), ...showCars()];
 
 /** The new ones in the showroom. */
 const showCars = () => SHOW_STANDS.map((p, i) => ({ ...p, y: 0.28, type: [0, 2, 1, 0, 2, 1][i], paint: [0x7a1218, 0xe8e9ea, 0x16365f, 0x101113, 0xa9adb1, 0x24402f][i], plate: 255 - 1 }));

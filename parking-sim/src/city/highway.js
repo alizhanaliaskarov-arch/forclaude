@@ -83,6 +83,23 @@ function createRoad({ lead, sway = 0, height, line: shape, ...more }) {
   return road;
 }
 
+/** The same road running from north to south: made with x and z exchanged. from and to are places on the real map. */
+function turned({ from, to, ...more }) {
+  const road = createRoad({ ...more, from: [from[1], from[0]], to: [to[1], to[0]] });
+  const { at, near, covers } = road;
+  return { ...road, from, to, turned: true,
+    at: (s, q = 0) => {
+      const p = at(s, -q);
+      return { x: p.z, z: p.x, yaw: Math.PI / 2 - p.yaw, y: p.y };
+    },
+    near: (x, z) => {
+      const p = near(z, x);
+      return { ...p, q: -p.q, x: p.z, z: p.x };
+    },
+    covers: (x, z, margin = 0) => covers(z, x, margin),
+  };
+}
+
 const DECK = 4.6; // metres above the lake
 const RAMP = [40, 80]; // where the road begins to climb, and how long it does
 export const ROADS = [
@@ -94,6 +111,14 @@ export const ROADS = [
   createRoad({ name: 'Горное шоссе', from: [1030, 380], to: [1400, 150], lead: 30, fast: [18, 16], limit: 60, calm: true }),
 ];
 export const [HIGHWAY, LAKE_ROAD, HILL_ROAD] = ROADS;
+
+/** Roads through the country: as wide as a street, without kerbs and barriers. */
+const RURAL = { half: 5, edge: 5.7, rail: 6.6, lanes: [2.5], fast: [17], limit: 60, rural: true };
+export const TRACKS = [
+  turned({ ...RURAL, name: 'Полевая дорога', from: [-90, -500], to: [-150, -180], lead: 46 }),
+  createRoad({ ...RURAL, name: 'Лесная дорога', from: [-30, -560], to: [640, -380], lead: 60, sway: -34 }),
+];
+export const [FIELD_ROAD, FOREST_ROAD] = TRACKS;
 
 /** The part of the lake road that stands on pillars; the rest of the climb is a bank of earth. */
 LAKE_ROAD.bridge = [108, LAKE_ROAD.length - 108];
@@ -197,14 +222,14 @@ function slipRoad(side, k) {
 export const SLIPS = [slipRoad(-1, 1), slipRoad(1, 1), slipRoad(1, -1), slipRoad(-1, -1)]; // off, on (to the east), off, on (to the west)
 
 /** Everything outside the cities one can drive on. */
-const WAYS = [...ROADS, ...LINKS, ...SLIPS];
+const WAYS = [...ROADS, ...LINKS, ...SLIPS, ...TRACKS];
 /** The slip road or the link at a place, or null. */
 export const linkAt = (x, z, margin = 0) => [...LINKS, ...SLIPS].find((r) => r.covers(x, z, margin)) || null;
 
 /** The highway at a place, not more than `margin` metres beside it: {road, s, q, d, x, z}, or null. */
 export function roadAt(x, z, margin = 0) {
   let best = null;
-  for (const road of ROADS) {
+  for (const road of [...ROADS, ...TRACKS]) {
     if (!road.covers(x, z, margin)) continue;
     const p = road.near(x, z);
     if (!best || p.d < best.d) best = { road, ...p };
@@ -212,8 +237,13 @@ export function roadAt(x, z, margin = 0) {
   return best;
 }
 export const nearHighway = (x, z, margin = 0) => WAYS.some((r) => r.covers(x, z, margin));
+const onTheWay = (road, x, z) => {
+  if (!road.covers(x, z, 50)) return false;
+  const { s } = road.near(x, z);
+  return s > 40 && s < road.length - 40;
+};
 /** Between the cities, away from their streets? */
-export const outOfTown = (x, z) => ROADS.some((r) => x > r.from[0] + 40 && x < r.to[0] - 40 && r.covers(x, z, 50)) || !!linkAt(x, z, 25);
+export const outOfTown = (x, z) => ROADS.some((r) => x > r.from[0] + 40 && x < r.to[0] - 40 && r.covers(x, z, 50)) || !!linkAt(x, z, 25) || TRACKS.some((r) => onTheWay(r, x, z));
 /** Height of the road under a point: 0 everywhere but on the two bridges and their ramps. */
 export function deckAt(x, z) {
   const road = [LAKE_ROAD, FLYOVER].find((r) => r.covers(x, z));

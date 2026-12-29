@@ -107,6 +107,7 @@ export class Signals {
         if (!n.lights) {
           if (n.count === 3) {
             const [x, z] = at(BOX + 1.2, half + 0.75);
+            if (n.town === 4 && SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < 4)) continue; // no kerb to stand on there
             props.sign(n.minor === leg ? 'giveway' : 'mainroad', x, z, face);
           }
           continue;

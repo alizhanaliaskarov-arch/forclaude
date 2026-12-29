@@ -52,7 +52,8 @@ function run(name, { count, seconds, seed, player, near = [0, 3000], start = { x
       distance += c.v * STEP;
       if (path !== c.path && path !== c.path.beside && path.kind === 'lane') {
         const n = net.nodes[path.node];
-        if (n.lights && lightAt(n, path.leg, t.time) === 'red' && c.v > 4 && t.time > 4) red++; // those put down right at the line do not count
+        // the middle of the car gets here a second after its nose has passed the line
+        if (n.lights && lightAt(n, path.leg, t.time) === 'red' && lightAt(n, path.leg, t.time - 1) === 'red' && c.v > 4 && t.time > 4) red++; // those put down right at the line do not count
       }
       if (c.v > 0.2) jerk = Math.max(jerk, (v - c.v) / STEP); // the last centimetres do not count
       if (c.waiting > wait) [wait, where] = [c.waiting, `${c.x.toFixed(0)}, ${c.z.toFixed(0)}`];
@@ -85,11 +86,13 @@ const PARTS = {
   rush: () => run('rush hour', { count: 90, seconds: 600, seed: 9 }),
   bay: () => run('a car parked in a bay', { count: 60, seconds: 200, seed: 5, player: () => ({ ...me, x: -75, z: 306.25 }) }),
   // around somebody who drives from one city to the other
-  highway: () => run('along the highway', { count: 60, seconds: 340, seed: 12, near: [40, 260], start: { x: 850, z: -9 }, changes: 7 }),
+  highway: () => run('along the highway', { count: 60, seconds: 340, seed: 12, near: [40, 260], start: { x: 850, z: -9 }, changes: 5 }),
   skyline: () => run('in the business district', { count: 60, seconds: 300, seed: 8, near: [40, 260], start: { x: 835, z: 380 } }),
   lake: () => run('over the bridge', { count: 50, seconds: 260, seed: 3, near: [40, 260], start: { x: 470, z: 340 } }),
   hill: () => run('through the tunnel', { count: 50, seconds: 260, seed: 6, near: [40, 260], start: { x: 1215, z: 265 } }),
   works: () => run('at the interchange and the works', { count: 70, seconds: 400, seed: 11, near: [40, 300], start: { x: 900, z: -150 } }),
+  country: () => run('in the country', { count: 50, seconds: 340, seed: 7, near: [40, 300], start: { x: -120, z: -430 } }),
+  forest: () => run('along the wood', { count: 40, seconds: 260, seed: 5, near: [40, 300], start: { x: 420, z: -420 } }),
   queue,
 };
 

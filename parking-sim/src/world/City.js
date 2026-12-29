@@ -459,6 +459,13 @@ export class City {
       lines.push(Array.from({ length: 27 }, (_, i) => [TOWN4.x0 - 65 + i * 20, TOWN4.z0 - 60 - d + wave(i * 20), 0, 1]));
       for (const [x, n] of [[TOWN4.x0 - 62 - d, 1], [TOWN4.x1 + 62 + d, -1]]) lines.push(Array.from({ length: 17 }, (_, i) => [x + wave(i * 22), TOWN4.z0 - 60 + i * 20, n, 0]));
     }
+    // north of the village and west of its fields
+    for (const d of [0, 90]) {
+      const wave = (v) => 13 * Math.sin(v / 33 + d);
+      lines.push(Array.from({ length: 42 }, (_, i) => [-520 + i * 20, -868 - d + wave(i * 20), 0, 1]));
+      lines.push(Array.from({ length: 32 }, (_, i) => [-482 - d + wave(i * 23), -868 + i * 20, 1, 0]));
+    }
+    lines.push(Array.from({ length: 24 }, (_, i) => [320 + 12 * Math.sin(i * 0.9) + i * 12, -868 + i * 6, -0.4, 0.9]));
     lines.push(Array.from({ length: 13 }, (_, i) => [T.x1 + 9 * Math.sin(i), 470 + i * 20, -1, 0]));
     lines.forEach((line, k) => {
       let u = k * 0.37;

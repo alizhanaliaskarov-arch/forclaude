@@ -26,7 +26,8 @@ stage 31 (two more cars: a Porsche 911 Turbo S and an Audi A5 Sportback)
 stage 32 (six more: Toyota GT86, Mercedes-AMG CLS, Audi RS e-tron GT, Rolls-Royce Ghost and Phantom, Toyota Innova)
 and stage 33 (a third town with skyscrapers, a lake with a bridge, a hill with a tunnel; see docs/CITY.md)
 and stage 34 (an interchange with a flyover and slip roads, the works north of the highway)
-and stage 35 (two multi-storey car parks to drive in, a showroom, a shopping centre, a second car wash).
+and stage 35 (two multi-storey car parks to drive in, a showroom, a shopping centre, a second car wash)
+and stage 36 (the country: a village of wooden houses, fields, a windmill, a wood, two country roads).
 
 ## Run
 

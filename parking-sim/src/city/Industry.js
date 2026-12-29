@@ -259,7 +259,7 @@ const DRAW = {
     matte.pole(0xd9dcda, x, 7, z, r, h - 8.4, 24);
     metal.add(new THREE.CylinderGeometry(r, 0.45, 3.4, 24), 0xb7bcc0, x, 5.3, z);
     metal.add(new THREE.CylinderGeometry(0.6, r, 1.4, 24), 0xc3c8cb, x, h - 0.7, z);
-    for (const y of [9.4, 11.8, 14.2]) metal.pole(0xb7bcc0, x, y, z, r + 0.05, 0.12, 24);
+    for (const y of [9.4, 11.8, 14.2].filter((q) => q < h - 1.6)) metal.pole(0xb7bcc0, x, y, z, r + 0.05, 0.12, 24);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       metal.box(0x5a6066, x + sx * r * 0.7, 0, z + sz * r * 0.7, 0.32, 7.6, 0.32);
       metal.bar(0x5a6066, [x + sx * r * 0.7, 0.6, z + sz * r * 0.7], [x - sx * r * 0.7, 5.4, z + sz * r * 0.7], 0.07, 5);
