@@ -130,7 +130,7 @@ function chauffeur(spec, seed, withTraffic, across = null) {
   const me = () => ({ ...car.pose(), length: spec.length, halfWidth: half });
   const from = !across ? START : across[0] === 3 && across[1] === 4 ? { x: 772.5, z: -310, yaw: Math.PI } : GATES[across[0]]; // this driver cannot turn round
   if (across) car.place(from.x, 0.05, from.z, from.yaw);
-  const spot = pickSpot(freeSpots(parked).filter((s) => s.kind === (across?.[1] === 4 ? 'stall' : 'pump')), from, mulberry32(seed), across ? across[1] : 0);
+  const spot = pickSpot(freeSpots(parked).filter((s) => s.kind === 'pump'), from, mulberry32(seed), across ? across[1] : 0);
   traffic.start(from);
   // the middle line of the route, moved into the right-hand lane
   const route = findRoute(from, spot);

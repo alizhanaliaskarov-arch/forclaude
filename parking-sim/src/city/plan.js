@@ -245,7 +245,7 @@ export const BLOCK = {
   V5: { x0: -77, z0: -495, x1: -35, z1: -442, kind: 'garden', rural: true, notches: [bay('n', -56, 3)] },
   V6: { x0: -25, z0: -547, x1: 62, z1: -446, kind: 'farm', rural: true, notches: [yard('w', -542, -508, 23.4, 'stalls')] },
   V7: { x0: -25, z0: -620, x1: 28, z1: -576, kind: 'cottages', rural: true, notches: [] },
-  V8: { x0: -330, z0: -620, x1: -275, z1: -500, kind: 'cottages', rural: true, notches: [bay('e', -560, 4)] },
+  V8: { x0: -330, z0: -620, x1: -275, z1: -500, kind: 'cottages', rural: true, notches: [yard('e', -570, -514, 30, 'fuel')] },
 };
 Object.entries(BLOCK).forEach(([id, b]) => Object.assign(b, { id, town: b.sea ? 1 : b.high ? 2 : b.works ? 3 : b.rural ? 4 : 0 }));
 export const blocksOf = (town) => Object.values(BLOCK).filter((b) => b.town === town);
@@ -460,10 +460,16 @@ export const FUEL4 = { ...moved4(FUEL), pumps: FUEL.pumps.map(moved4), shop: mov
 FUEL4.pumps.forEach((p) => {
   for (const s of [-1, 1]) SPOTS.push({ x: p.x + s * 2.15, z: p.z, yaw: s > 0 ? SOUTH : NORTH, w: 2.6, l: 6, block: 'R2', side: 'e', kind: 'pump', pump: p });
 });
-export const STATIONS = { W2: FUEL, A2: FUEL2, M3: FUEL3, R2: FUEL4 };
+const [VX, VZ] = [BLOCK.V8.x1 - BLOCK.W2.x1, -612];
+const moved5 = (p) => ({ ...p, x: p.x + VX, z: p.z + VZ });
+export const FUEL5 = { ...moved5(FUEL), pumps: FUEL.pumps.map(moved5), shop: moved5(FUEL.shop), wash: moved5(FUEL.wash) };
+FUEL5.pumps.forEach((p) => {
+  for (const s of [-1, 1]) SPOTS.push({ x: p.x + s * 2.15, z: p.z, yaw: s > 0 ? SOUTH : NORTH, w: 2.6, l: 6, block: 'V8', side: 'e', kind: 'pump', pump: p });
+});
+export const STATIONS = { W2: FUEL, A2: FUEL2, M3: FUEL3, R2: FUEL4, V8: FUEL5 };
 /** In front of the workshop next to the pumps: cars that stop here are repaired. */
 export const SERVICE = { x: -181.6, z: 94.3, yaw: WEST, w: 3, l: 6, block: 'W2', side: 'e', kind: 'service', town: 0 };
-export const SERVICES = [SERVICE, { ...moved(SERVICE), block: 'A2', town: 1 }, { ...moved3(SERVICE), block: 'M3', town: 2 }, { ...moved4(SERVICE), block: 'R2', town: 3 }];
+export const SERVICES = [SERVICE, { ...moved(SERVICE), block: 'A2', town: 1 }, { ...moved3(SERVICE), block: 'M3', town: 2 }, { ...moved4(SERVICE), block: 'R2', town: 3 }, { ...moved5(SERVICE), block: 'V8', town: 4 }];
 for (const s of SPOTS) s.town = BLOCK[s.block].town;
 /** The nearest of several places. */
 export const nearestOf = (list, { x, z }) => list.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
@@ -820,7 +826,7 @@ export const DRIVES = []; // gravel in the gardens: [x0, z0, x1, z1]
   for (let i = 0; i < 10; i++) if (i !== 3) lot('V3', 's', -254 + i * 23, 52);
   for (const at of [-254, -230, -153, -127]) lot('V4', 'n', at, 50);
   for (const at of [-608.6, -587.4]) lot('V7', 'w', at, 50);
-  for (const at of [-608, -586, -535, -512]) lot('V8', 'e', at, 52);
+  for (const at of [-608, -586]) lot('V8', 'e', at, 52);
   // the shop and the club behind their car park
   add({ kind: 'store', x: -160, z: -545.5, w: 18, d: 10, floors: 1.5, side: 's', block: 'V2' });
   add({ kind: 'club', x: -126, z: -547, w: 26, d: 13, floors: 2.2, side: 's', block: 'V2' });
@@ -832,6 +838,7 @@ export const DRIVES = []; // gravel in the gardens: [x0, z0, x1, z1]
   // birches between the gardens and along the streets
   const free = (x, z, m) => !BUILDINGS.some(({ rect: r, block }) => B[block].rural && x > r[0] - m && x < r[2] + m && z > r[1] - m && z < r[3] + m)
     && !DRIVES.some((r) => x > r[0] - 1.4 && x < r[2] + 1.4 && z > r[1] - 1.4 && z < r[3] + 1.4)
+    && ![FUEL5.shop, FUEL5.wash].some((k) => Math.abs(k.x - x) < k.w / 2 + m + 1 && Math.abs(k.z - z) < k.d / 2 + m + 1)
     && !SPOTS.some((s) => s.town === 4 && Math.hypot(s.x - x, s.z - z) < 6);
   for (const b of Object.values(BLOCK).filter((q) => q.rural)) {
     const holes = b.notches.map((q) => notchRect(b, q));

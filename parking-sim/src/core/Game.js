@@ -241,6 +241,7 @@ export class Game {
     this.obstacles = new Obstacles(this.physics);
     this.marker = new Marker();
     this.debris = new Debris();
+    this.atWork = 0; // seconds in front of a workshop
     this.trails = new TyreTrails(this.quality.trails, onGrass);
     this.city = new CityDrive(this.physics, others.scene, this.parked.shapes, this.quality);
     this.course = new Course(this.physics);

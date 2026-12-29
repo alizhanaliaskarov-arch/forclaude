@@ -25,13 +25,13 @@ const ALL = { x0: PIECES[4].x0, z0: PIECES[4].z0, x1: FAR, z1: PIECES[2].z1 };
 export const VIEWS = [...TOWNS.map((t) => t.name), 'Вся карта'];
 const C = { land: '#2b3a2c', block: '#50555a', lawn: '#3f5a3c', street: '#9ea2a5', house: '#c9c3b4', water: '#4f8fae', path: '#8a8f86', sand: '#b7a47b', hill: '#3a4c36', yard: '#83878b', wheat: '#a8935a', sunflowers: '#b39a35', potatoes: '#5a5a38', stubble: '#8f8250', route: '#ffc928', me: '#ffffff' };
 const FONT = '"Sofia Sans Condensed", "Arial Narrow", Arial, sans-serif';
-const { W2: FUEL, A2: FUEL2, M3: FUEL3, R2: FUEL4 } = STATIONS;
+const { W2: FUEL, A2: FUEL2, M3: FUEL3, R2: FUEL4, V8: FUEL5 } = STATIONS;
 const PLACES = [
   [['Супермаркет', SHOP.x, SHOP.front - SHOP.depth / 2], ['Заправка', FUEL.x - 30, FUEL.z - 12], ['Автосервис', FUEL.x - 62, FUEL.z + 26], ['Автомойка', WASHES[0].x, WASHES[0].z + 13], ['Паркинг', 271, 98], ['Офисы', 225, 60], ['Парк', 60, 335], ['Торговый центр', 225, 385]],
   [['Автомойка', WASHES[1].x - 4, WASHES[1].z + 12], ['Заправка', FUEL2.x - 22, FUEL2.z - 12], ['Автосервис', FUEL2.x - 40, FUEL2.z + 26], ['Гостиница «Маяк»', 1725, -92], ['Гостиница «Прибой»', 1725, 192], ['Парк', 1725, 60], ['Маяк', 1862, 28], ['Море', 1862, 200]],
   [['Башня «Игла»', 835, 445], ['Заправка', FUEL3.x - 22, FUEL3.z - 12], ['Автосервис', FUEL3.x - 40, FUEL3.z + 26], ['Автосалон', SALON.x, SALON.z + 6], ['Паркинг', 925, 340], ['«Меридиан»', 980, 290], ['Парк', 733, 420], ['Магазины', 835, 540], ['Башни «Север»', 692, 284]],
   [['Электростанция', 835, -462], ['Нефтебаза', 700, -462], ['Контейнеры', 962, -474], ['Склады', 690, -312], ['Завод «Маяк»', 835, -326], ['Бетонный завод', 938, -300], ['Заправка', FUEL4.x - 14, FUEL4.z - 12], ['Автосервис', FUEL4.x - 40, FUEL4.z + 26]],
-  [['Магазин и клуб', -141, -527], ['Ферма', 32, -494], ['Мельница', MILL.x + 18, MILL.z + 14], ['Пруд', VILLAGE_POND.x, VILLAGE_POND.z + 28]],
+  [['Магазин и клуб', -141, -527], ['Заправка', FUEL5.x - 40, FUEL5.z - 8], ['Автосервис', FUEL5.x - 46, FUEL5.z + 26], ['Ферма', 32, -494], ['Мельница', MILL.x + 18, MILL.z + 14], ['Пруд', VILLAGE_POND.x, VILLAGE_POND.z + 28]],
   [],
 ];
 
@@ -125,7 +125,7 @@ function paint({ x0: left, z0: top, x1: right, z1: low, fine }, k0) {
     box('#6f8fb5', x0, z0, x1, z1);
     sign(g, (x0 + x1) / 2, (z0 + z1) / 2, 7);
   }
-  for (const k2 of [FUEL.shop, FUEL.wash, FUEL2.shop, FUEL2.wash, FUEL3.shop, FUEL3.wash, FUEL4.shop, FUEL4.wash]) box(C.house, k2.x - k2.w / 2, k2.z - k2.d / 2, k2.x + k2.w / 2, k2.z + k2.d / 2);
+  for (const k2 of [FUEL.shop, FUEL.wash, FUEL2.shop, FUEL2.wash, FUEL3.shop, FUEL3.wash, FUEL4.shop, FUEL4.wash, FUEL5.shop, FUEL5.wash]) box(C.house, k2.x - k2.w / 2, k2.z - k2.d / 2, k2.x + k2.w / 2, k2.z + k2.d / 2);
   return c;
 }
 

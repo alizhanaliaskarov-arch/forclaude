@@ -257,8 +257,8 @@ export function markings(p, town) {
       for (let k = -l / 2 + 0.5; k < l / 2; k += 2) p.bar('white', x + (alongX ? k : 0), z + (alongX ? 0 : k), alongX ? 1 : 0.1, alongX ? 0.1 : 1);
     }
   }
-  if (town < 0 || TOWNS[town].rural) return;
-  const FUEL = STATIONS[['W2', 'A2', 'M3', 'R2'][town]];
+  if (town < 0) return;
+  const FUEL = STATIONS[['W2', 'A2', 'M3', 'R2', 'V8'][town]];
   for (const q of FUEL.pumps) {
     for (const s of [-1, 1]) for (const k of [-1.25, 1.25]) p.bar('yellow', q.x + s * 2.15 + k, q.z, 0.1, 5.6);
   }
