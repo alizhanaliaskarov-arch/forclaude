@@ -4,11 +4,11 @@ import { Drivetrain } from './Drivetrain.js';
 import { Suspension } from './Suspension.js';
 import { Tyres, smooth } from './Tyres.js';
 import { rotate } from './rotate.js';
+import { slideById } from './slides.js';
 
 export { rotate };
 
 const G = 9.81;
-const CASTOR = 0.75; // of a slide that the front wheels follow by themselves
 const CRAWL = 5; // m/s with an empty tank
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -59,7 +59,7 @@ export class VehiclePhysics {
     this.power = 1; // less than 1 with a damaged engine
     this.grip = 1; // less than 1 on a wet road
     this.pull = 0; // steering that is bent by this angle
-    this.stable = false; // stability control: does not let the car slide
+    this.help = slideById('normal'); // in a slide, see slides.js
     this.dry = false; // no petrol: the last drops are enough to crawl
     this.reset();
   }
@@ -202,8 +202,8 @@ export class VehiclePhysics {
     this.drift = drift;
     const slide = Math.sign(drift) * Math.max(0, Math.abs(drift) - 0.1) * smooth(this.speed, 3, 7);
     // the wheels of a sliding car turn into the slide by themselves, and there is the whole lock to catch it
-    const room = wanted * slide > 0 ? lock + Math.abs(slide) : lock * (1 - 0.65 * smooth(Math.abs(slide), 0.15, 0.6));
-    const goal = clamp(wanted * room + slide * CASTOR, -max, max) / max;
+    const room = wanted * slide > 0 ? lock + Math.abs(slide) : lock * (1 - this.help.inward * smooth(Math.abs(slide), 0.15, 0.6));
+    const goal = clamp(wanted * room + slide * this.help.castor, -max, max) / max;
     const rate = (slide ? 4.5 : Math.abs(goal) < Math.abs(this.steer) ? 3.4 : 2.1) * dt;
     this.steer += clamp(goal - this.steer, -rate, rate);
     // Ackermann: the inner wheel turns tighter than the outer one
@@ -220,8 +220,9 @@ export class VehiclePhysics {
   slack(gas, steer) {
     if (this.stable && !this.spec.free) return 0.08;
     const sliding = smooth(Math.abs(this.drift), 0.12, 0.3);
-    const enough = 1 - smooth(this.swing, 0.45, 0.72); // before the car turns round it gets less gas
-    return 0.12 + 1.1 * enough * smooth(gas, 0.45, 0.95) * Math.max(sliding, smooth(Math.abs(steer), 0.3, 0.7));
+    const { turn, spin, gas: pedal } = this.help;
+    const enough = turn ? 1 - smooth(this.swing, ...turn) : 1; // before the car turns round it gets less gas
+    return 0.12 + spin * enough * smooth(gas, ...pedal) * Math.max(sliding, smooth(Math.abs(steer), 0.3, 0.7));
   }
 
   /** Hands the forces of the springs and the tyres to the body. */
@@ -252,7 +253,7 @@ export class VehiclePhysics {
       const r = { x: p.x - com.x, y: p.y - com.y, z: p.z - com.z };
       return { f: dot(r, f), l: dot(r, left) };
     });
-    if (this.stable && !spec.free) this.steady(o.brake);
+    if (this.help.catch && !(this.stable && spec.free)) this.steady(o.brake);
     const jolts = tyres.solve(dt, { along: dot(v, f), side: dot(v, left), yaw: dot(spin, n), mass: spec.mass, inertia: spec.inertia.y }, {
       ...o, places, angle: this.angles, load: states.map((s) => s.load), soft: states.map((s) => s.soft), grip: this.grip,
     });
@@ -283,10 +284,19 @@ export class VehiclePhysics {
     tyres.listen(dt, states.map((s, i) => (s.touching ? spots[i] : null)), { brake: o.pedal, handbrake: o.handbrake });
   }
 
-  /** Stability control: brakes the front wheel on the outside when the tail steps out. */
+  /** Stability control: no slide at all. */
+  get stable() {
+    return this.help.id === 'off';
+  }
+
+  set stable(on) {
+    this.help = slideById(on ? 'off' : 'normal');
+  }
+
+  /** Brakes the front wheel on the outside when the tail steps out. */
   steady(brakes) {
     const { spec, drift } = this;
-    const much = smooth(Math.abs(drift), 0.06, 0.16);
+    const much = smooth(Math.abs(drift), ...this.help.catch);
     if (!much) return;
     brakes[drift > 0 ? 0 : 1] += much * spec.brakes.max * 0.4 * spec.wheelRadius; // drift > 0: the tail goes left, in a bend to the right
   }

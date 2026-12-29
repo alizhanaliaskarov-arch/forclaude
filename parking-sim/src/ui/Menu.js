@@ -9,7 +9,9 @@ import { TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
 import { VIEWS } from './CityMap.js';
 import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS, nameOn } from '../vehicle/styling.js';
 import { SETUP, STEPS, UPGRADES, presetsOf, rangeOf, sprint, stopping, tune } from '../vehicle/tuning.js';
+import { SLIDES, TAIL, slideById } from '../vehicle/slides.js';
 import { COMPOUNDS, compoundById } from '../vehicle/compounds.js';
+import { KINDS, DIGITS, LETTERS, REGIONS, codesOf, isPlate, kindOf, paintPreview, randomPlate, recast, regionOf, spaced } from '../vehicle/plates.js';
 import { manners } from '../vehicle/Suspension.js';
 
 const CRASH = {
@@ -107,7 +109,7 @@ export class Menu {
   /** @param progress Progress @param on {act: fn} called with the value after the colon in data-act */
   constructor(progress, on) {
     this.progress = progress;
-    this.tab = 'look'; // of the garage: 'look', 'style', 'springs' or 'tuning'
+    this.tab = 'look'; // of the garage: 'look', 'style', 'springs', 'tuning' or 'plate'
     this.root = document.getElementById('menu');
     this.root.addEventListener('click', (e) => {
       const el = e.target.closest('[data-act]');
@@ -116,6 +118,10 @@ export class Menu {
       const [act, value] = el.dataset.act.split(':');
       on.any();
       on[act]?.(value);
+    });
+    this.root.addEventListener('change', (e) => {
+      const act = e.target.dataset?.pick;
+      if (act) on[act]?.(e.target.value);
     });
     // the free part of the garage screen turns the car
     let held = null;
@@ -161,7 +167,30 @@ export class Menu {
   switches() {
     const s = this.progress.settings;
     const one = (key, text) => `<button type="button" class="switch" role="switch" aria-checked="${s[key]}" data-act="toggle:${key}"><i></i>${text}</button>`;
-    return `<details class="settings"><summary>Настройки</summary><div class="switches">${one('sound', 'Звук')}${one('manual', 'Механическая коробка')}${one('stable', 'Стабилизация: без заносов')}${one('sensors', 'Парктроник')}${one('head', 'Живая камера в салоне')}${one('dice', 'Кубики на зеркале')}${one('effects', 'Мягкие тени и свечение')}${one('fps', 'Счётчик кадров')}</div></details>`;
+    return `<details class="settings"><summary>Настройки</summary><div class="switches">${one('sound', 'Звук')}${one('manual', 'Механическая коробка')}${one('sensors', 'Парктроник')}${one('head', 'Живая камера в салоне')}${one('dice', 'Кубики на зеркале')}${one('effects', 'Мягкие тени и свечение')}${one('fps', 'Счётчик кадров')}</div></details>`;
+  }
+
+  /** How the car slides: the help for the driver, and how easily the tail of this car lets go. */
+  slides() {
+    const { slide, car, setup } = this.progress;
+    const spec = carById(car);
+    const n = setup[car].tail;
+    const step = (d, text, label) => `<button type="button" class="act small nudge" data-act="tail:${d}" ${Math.abs(n + d) > TAIL ? 'disabled' : ''} aria-label="${label}">${text}</button>`;
+    const value = !n ? 'обычно' : `${n > 0 ? 'легче' : 'труднее'}, ${n > 0 ? '+' : '−'}${Math.abs(n)}`;
+    const scale = slide === 'off' ? '' : `<ul class="tuning springs"><li><b>Корма срывается</b><span class="value" role="status">${value}</span>
+        <div class="scale">${step(-1, '−', 'Корма срывается труднее')}<span class="ticks" aria-hidden="true">${Array.from({ length: 2 * TAIL + 1 }, (_, i) => `<i class="${i - TAIL === n ? 'on' : i === TAIL ? 'zero' : ''}"></i>`).join('')}</span>${step(1, '+', 'Корма срывается легче')}</div></li></ul>
+        <p class="lead">${spec.name}. ${spec.drive === 'front' ? 'Привод передний: в занос пускает только ручник.' : spec.drive === 'all' ? 'Привод полный: чем больше плюсов, тем охотнее скользит под газом.' : 'Привод задний: больше плюсов — срывается раньше и сильнее.'}</p>`;
+    return `<div class="tints pairs">${SLIDES.map((s) => `<button type="button" class="tint" data-act="slide:${s.id}" aria-pressed="${s.id === slide}">${s.name}</button>`).join('')}</div>
+      <p class="lead" role="status">${slideById(slide).about}.</p>${scale}`;
+  }
+
+  /** Shows the new numbers without rebuilding the screen. */
+  refreshSlides() {
+    const box = this.root.querySelector('.slides');
+    if (!box) return;
+    const act = document.activeElement?.dataset?.act;
+    box.innerHTML = this.slides();
+    if (act) box.querySelector(`[data-act="${act}"]`)?.focus({ preventScroll: true });
   }
 
   /** Shows the new state of a switch without rebuilding the screen. */
@@ -227,17 +256,18 @@ export class Menu {
     const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
     const tab = (name, text) => `<button type="button" class="tab" data-act="tab:${name}" aria-pressed="${this.tab === name}">${text}</button>`;
     const spec = p.specOf(id);
-    const page = { springs: () => this.springs(car, spec), tuning: () => this.tuning(car), style: () => this.styling(id), look: () => this.wardrobe(id) };
+    const page = { springs: () => this.springs(car, spec), tuning: () => this.tuning(car), style: () => this.styling(id), look: () => this.wardrobe(id), plate: () => `<div class="plates">${this.plate(id)}</div>` };
     this.show('garage', `<div class="panel">
       <header>${button('home', 'Назад', 'small')}<h1>Гараж</h1><span class="total">${roubles(p.money)}</span></header>
       ${CARS.length > 1 ? `<div class="row">${CARS.map(stall).join('')}</div>` : ''}
       <h2>${car.name}</h2>
-      ${own ? `<div class="tabs">${tab('look', 'Вид')}${tab('style', 'Стайлинг')}${tab('springs', 'Подвеска')}${tab('tuning', 'Тюнинг')}</div>${page[this.tab]()}` : `<p class="lead">${car.about}</p>${this.offer(car.price, `buycar:${id}`, 'Купить')}`}
+      ${own ? `<div class="tabs">${tab('look', 'Вид')}${tab('style', 'Стайлинг')}${tab('springs', 'Ходовая')}${tab('tuning', 'Тюнинг')}${tab('plate', 'Номер')}</div>${page[this.tab]()}` : `<p class="lead">${car.about}</p>${this.offer(car.price, `buycar:${id}`, 'Купить')}`}
       ${own ? `<p class="lead story">${car.about}</p>` : ''}
       <dl class="facts">${fact('Длина', `${comma(car.length, 2)} м`)}${fact('Разворот', `${comma(turningCircle(car))} м`)}${fact('Мощность', `${power(spec)} л. с.`)}${fact('До 100 км/ч', `${comma(sprint(spec))} с`)}${fact('Масса', `${spec.mass} кг`)}${fact('Привод', DRIVE[car.drive])}</dl>
       ${car.credit ? `<p class="credit">${car.credit}</p>` : ''}
       <p class="notice" role="status" hidden></p></div><div class="openall"><span>Нажмите на дверь, капот или багажник</span><div>${button('rev', 'Завести', 'small')}${button('panels', this.ajar ? 'Закрыть всё' : 'Открыть всё', 'small')}</div></div>`);
     this.shownTab = this.tab;
+    this.paintPlate();
     this.root.querySelector('.panel').scrollTop = scroll;
     // on a phone the cars stand in one long row: keep the chosen one in view
     const row = this.root.querySelector('.row');
@@ -248,6 +278,84 @@ export class Menu {
       if (along !== null) row.scrollTo({ left: middle, behavior: 'smooth' });
     }
     if (focus) this.root.querySelector(`[data-act="${focus}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** The editor of the number plate: what is typed here goes onto the car with the button. */
+  plate(id) {
+    const now = this.progress.plates[id];
+    if (this.draft?.car !== id) this.draft = { car: id, number: now, slot: 2 };
+    const { number, slot } = this.draft;
+    const kind = kindOf(number);
+    const region = regionOf(number);
+    const good = isPlate(number);
+    const letter = kind.slots[slot - 2] === 'L';
+    const key = (act, value, on, label = value) => `<button type="button" class="key" data-act="${act}:${value}" aria-pressed="${on}" ${label === value ? '' : `aria-label="${label}"`}>${value}</button>`;
+    const box = (i) => `<button type="button" class="slot" data-act="slot:${i}" aria-pressed="${i === slot}" aria-label="${kind.slots[i - 2] === 'L' ? 'Буква' : 'Цифра'} ${number[i]}, изменить">${number[i]}</button>`;
+    let at = 2;
+    const boxes = kind.groups.map((n) => `<span>${Array.from({ length: n }, () => box(at++)).join('')}</span>`).join('');
+    return `<div class="mount"><canvas width="1040" height="220" role="img" aria-label="Номер ${spaced(number)}"></canvas></div>
+      <p class="lead" role="status">${!good ? 'Номера 000 не бывает, поставьте другие цифры.' : number === now ? 'Этот номер стоит на машине.' : `На машине сейчас ${spaced(now)}.`}</p>
+      <h3>Чья машина</h3><div class="tints pairs">${KINDS.map((k) => `<button type="button" class="tint" data-act="platekind:${k.id}" aria-pressed="${k === kind}">${k.name}<small>${k.sample}</small></button>`).join('')}</div>
+      <h3><label for="region">Регион</label></h3>
+      <select id="region" data-pick="region">${REGIONS.map((r) => `<option value="${r.id}" ${r === region ? 'selected' : ''}>${r.name}, ${codesOf(r)[0]}–${codesOf(r).at(-1)}</option>`).join('')}</select>
+      <div class="keys codes">${codesOf(region).map((c) => key('code', c, c === number.slice(0, 2), `Код ${c}`)).join('')}</div>
+      <h3>Буквы и цифры</h3><div class="slots">${boxes}</div>
+      <div class="keys ${letter ? 'letters' : 'digits'}">${[...(letter ? LETTERS : DIGITS)].map((c) => key('symbol', c, c === number[slot])).join('')}</div>
+      <div class="acts twin">${good && number !== now ? button('plateset', 'Установить номер', 'main') : `<button type="button" class="act main" aria-disabled="true">${good ? 'Номер установлен' : 'Установить номер'}</button>`}${button('platenew', 'Случайный')}${button('plateside', this.rear ? 'Показать спереди' : 'Показать сзади')}</div>`;
+  }
+
+  paintPlate() {
+    const canvas = this.root.querySelector('.mount canvas');
+    if (canvas) paintPreview(canvas, this.draft.number);
+  }
+
+  /** Something was changed in the editor. */
+  redraft(change) {
+    Object.assign(this.draft, change);
+    const box = this.root.querySelector('.plates');
+    if (!box) return;
+    const el = document.activeElement;
+    const find = !box.contains(el) ? null : el.dataset.act ? `[data-act="${el.dataset.act}"]` : el.id && `#${el.id}`;
+    box.innerHTML = this.plate(this.draft.car);
+    this.paintPlate();
+    if (find) box.querySelector(find)?.focus({ preventScroll: true });
+  }
+
+  /** Puts a letter or a digit where the cursor stands and goes on to the next place. */
+  symbol(c) {
+    const { number, slot } = this.draft;
+    const list = kindOf(number).slots[slot - 2] === 'L' ? LETTERS : DIGITS;
+    if (!list.includes(c)) return false;
+    this.redraft({ number: number.slice(0, slot) + c + number.slice(slot + 1), slot: Math.min(7, slot + 1) });
+    return true;
+  }
+
+  plateKind(id) {
+    this.redraft({ number: recast(this.draft.number, id), slot: 2 });
+  }
+
+  plateRegion(id) {
+    this.redraft({ number: codesOf(REGIONS.find((r) => r.id === id))[0] + this.draft.number.slice(2) });
+  }
+
+  plateCode(code) {
+    this.redraft({ number: code + this.draft.number.slice(2) });
+  }
+
+  plateRandom() {
+    const { number } = this.draft;
+    this.redraft({ number: randomPlate(Math.random, { kind: kindOf(number).id, code: number.slice(0, 2) }) });
+  }
+
+  /** The keyboard in the editor. @returns true when the key meant something here */
+  typed(e) {
+    if (this.screen !== 'garage' || !this.root.querySelector('.plates') || e.target.tagName === 'SELECT') return false;
+    const { slot } = this.draft;
+    const key = /^(?:Key|Digit|Numpad)([A-Z0-9])$/.exec(e.code);
+    if (key) return this.symbol(key[1]);
+    if (e.code === 'ArrowLeft' || e.code === 'Backspace') return this.redraft({ slot: Math.max(2, slot - 1) }), true;
+    if (e.code === 'ArrowRight') return this.redraft({ slot: Math.min(7, slot + 1) }), true;
+    return false;
   }
 
   /** Is something on the car in the garage open? */
@@ -308,10 +416,13 @@ export class Menu {
     };
     const same = (p) => SETUP.every((s) => p.set[s.id] === set[s.id]);
     return `<p class="free">Настройка бесплатная</p>
+      <h3>Подвеска</h3>
       <div class="tints pairs presets">${presetsOf(car.id).map((p) => `<button type="button" class="tint" data-act="preset:${p.id}" aria-pressed="${same(p)}">${p.name}</button>`).join('')}</div>
       <ul class="tuning springs">${SETUP.map(row).join('')}</ul>
       <p class="lead">В крутом повороте кузов кренится на ${comma(roll)}°, при резком торможении клюёт на ${comma(dive)}°.</p>
       <div class="acts">${button('sway', 'Качнуть машину')}</div>
+      <h3>Занос</h3>
+      <div class="slides">${this.slides()}</div>
       <h3>Шины</h3>
       <div class="tints pairs tyres">${COMPOUNDS.map((c) => `<button type="button" class="tint" data-act="tyres:${c.id}" aria-pressed="${c.id === set.tyres}">${c.name}</button>`).join('')}</div>
       <p class="lead" role="status">${compoundById(set.tyres).about}. ${DRIVES[car.drive]}</p>`;
@@ -459,7 +570,7 @@ export class Menu {
   /** @param city true while driving around the city @param health of the car, percent @param care see upkeep() */
   pause(level, city, health, care) {
     this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}${city ? this.upkeep(care) + this.condition(health, true) : ''}
-      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && care.low ? button('deliver', `${care.words.what ? `Привезти ${CAN} л бензина` : `Подзарядить на ${CAN} ${care.words.unit}`}: ${roubles(Math.min(this.progress.money, CAN * PETROL + DELIVERY))}`) : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${level?.kind || level?.sky ? '' : button('sky', `Погода: ${this.skyName()}`)}${button('home', 'Главное меню')}</div>${this.switches()}</div>`);
+      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && care.low ? button('deliver', `${care.words.what ? `Привезти ${CAN} л бензина` : `Подзарядить на ${CAN} ${care.words.unit}`}: ${roubles(Math.min(this.progress.money, CAN * PETROL + DELIVERY))}`) : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${level?.kind || level?.sky ? '' : button('sky', `Погода: ${this.skyName()}`)}${button('home', 'Главное меню')}</div><details class="settings"><summary>Настроить занос</summary><div class="slides">${this.slides()}</div></details>${this.switches()}</div>`);
     this.screen = 'pause';
   }
 }

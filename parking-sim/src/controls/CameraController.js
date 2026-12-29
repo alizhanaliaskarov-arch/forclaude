@@ -146,10 +146,10 @@ export class CameraController {
     show.pitch = THREE.MathUtils.clamp(show.pitch + dy * 0.004, 0.06, 0.9);
   }
 
-  /** The garage: turns the car so that what was just put on can be seen. */
-  face(yaw, pitch = 0.24) {
+  /** The garage: turns the car so that what was just put on can be seen. @param stay seconds before it begins to turn again */
+  face(yaw, pitch = 0.24, stay = 4) {
     const { show } = this;
-    if (show?.around) Object.assign(show, { idle: -4, goal: { yaw: yaw + Math.round((show.yaw - yaw) / (2 * Math.PI)) * 2 * Math.PI, pitch } });
+    if (show?.around) Object.assign(show, { idle: -stay, goal: { yaw: yaw + Math.round((show.yaw - yaw) / (2 * Math.PI)) * 2 * Math.PI, pitch } });
   }
 
   /** Shifts the picture into the part of the screen that an open panel leaves free. */

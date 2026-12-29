@@ -4,7 +4,7 @@ import { humpAt } from './ground.js';
 import * as THREE from 'three';
 import { deckAt } from './highway.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { LOOK, PAINTS, PLATES, TYPES, WHOLE, beams, makeMaterial, pack, plateAtlas, plateCell } from '../world/ParkedCars.js';
+import { COMPANY, LOOK, PAINTS, PLATES, TYPES, WHOLE, beams, makeMaterial, pack, plateAtlas, plateCell } from '../world/ParkedCars.js';
 import { mulberry32 } from '../world/random.js';
 import { glowTexture } from '../world/ambience.js';
 import { contactShadowTexture } from '../vehicle/materials.js';
@@ -157,7 +157,7 @@ export class TrafficCars {
     this.group.name = 'traffic';
     this.group.visible = false;
     this.reach = detail === 'high' ? [22, 80] : [12, 42];
-    const atlas = plateAtlas(mulberry32(505));
+    const atlas = plateAtlas(mulberry32(505), detail === 'high' ? 2048 : 1024);
     const fine = makeMaterial(atlas, detail === 'high', true);
     const coarse = makeMaterial(atlas, false, true);
     this.materials = [fine, coarse];
@@ -252,7 +252,7 @@ export class TrafficCars {
     const { rnd } = this;
     const list = car.bus ? BUS_PAINTS : PAINTS;
     car.color = new THREE.Color(car.paint ?? list[Math.floor(rnd() * list.length)]);
-    car.cell = plateCell(Math.floor(rnd() * PLATES));
+    car.cell = plateCell(Math.floor(rnd() * (car.bus ? COMPANY : PLATES)));
     car.steer = 0;
     car.nod = 0;
   }

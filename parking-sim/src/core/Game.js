@@ -43,6 +43,7 @@ import { Contest } from '../race/Contest.js';
 import { Course } from '../race/Course.js';
 import { Rivals } from '../race/Rivals.js';
 import { fallen } from '../race/cones.js';
+import { slideById } from '../vehicle/slides.js';
 import { RIVAL_NAMES, eventById, inRain, layoutOf, medalOf, score, setup, stageOf } from '../race/events.js';
 import { standingsOf } from '../ui/races.js';
 import { Hud } from '../ui/Hud.js';
@@ -150,6 +151,24 @@ export class Game {
       },
       preset: (v) => this.adjust(presetsOf(this.progress.car).find((x) => x.id === v).set),
       tyres: (v) => this.adjust({ tyres: v }),
+      region: (id) => this.menu.plateRegion(id),
+      code: (v) => this.menu.plateCode(v),
+      slot: (v) => this.menu.redraft({ slot: Number(v) }),
+      symbol: (v) => this.menu.symbol(v),
+      platekind: (id) => this.menu.plateKind(id),
+      platenew: () => this.menu.plateRandom(),
+      plateside: () => this.showPlate(!this.menu.rear),
+      plateset: () => this.fitPlate(),
+      slide: (v) => {
+        this.progress.setSlide(v);
+        this.applySlide();
+        this.menu.refreshSlides();
+      },
+      tail: (v) => {
+        this.progress.loosen(this.progress.car, Number(v));
+        this.applySlide();
+        this.menu.refreshSlides();
+      },
       sway: () => this.sway(),
       spoiler: (v) => this.style('spoiler', SPOILERS, v),
       wrap: (v) => this.style('wrap', WRAPS, v),
@@ -494,9 +513,28 @@ export class Game {
     this.refreshGarage();
   }
 
+  /** Turns the car in the garage to its number plate. */
+  showPlate(rear) {
+    this.menu.rear = rear;
+    this.cameraController.face(this.car.sim.pose().yaw + (rear ? Math.PI + 0.28 : 0.28), 0.1, 90);
+    this.menu.redraft({});
+  }
+
+  /** The plate from the editor goes onto the car. */
+  fitPlate() {
+    const { car } = this.progress;
+    if (!this.progress.setPlate(car, this.menu.draft.number)) return;
+    if (this.car.spec.id === car) this.car.model.plates.set(this.progress.plates[car]);
+    this.sound.repaired();
+    this.menu.redraft({});
+  }
+
   showTab(name) {
+    const came = name === 'plate' && this.menu.tab !== name;
     this.menu.tab = name;
+    if (came) this.menu.draft = null; // what was typed and not fitted is forgotten
     this.refreshGarage();
+    if (came) this.showPlate(false);
   }
 
   applyLook(model, names) {
@@ -505,6 +543,7 @@ export class Game {
     model.setRims(look.rim, look.rimColor);
     model.setTint(look.tint);
     model.setStyle(look);
+    model.plates.set(this.progress.plates[model.id]);
   }
 
   /** Swaps the car on the site for another one. Resolves to false when it could not be loaded. */
@@ -914,6 +953,7 @@ export class Game {
 
   menuKey(e) {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.menu.typed(e)) return e.preventDefault();
     if (e.code === 'Escape') {
       if (this.menu.open === 'sky') this.leaveSky();
       else if (this.menu.open === 'plan' || this.menu.open === 'events') this.menu.home();
@@ -933,7 +973,6 @@ export class Game {
     if (key === 'sound') this.sound.setOn(on);
     if (key === 'head' || key === 'dice') this.applyCabin();
     if (key === 'effects') this.post.effects = on;
-    if (key === 'stable') this.applyGearbox();
     if (key === 'fps') document.body.classList.toggle('show-fps', on);
     if (key === 'manual') {
       this.applyGearbox();
@@ -942,13 +981,19 @@ export class Game {
     this.menu.refreshSwitch(key);
   }
 
-  /** As chosen in the settings: the gearbox (automatic, or gears by hand) and the stability control. */
+  /** As chosen in the settings: the gearbox (automatic, or gears by hand) and the help in a slide. */
   applyGearbox() {
-    const { manual, stable } = this.progress.settings;
+    const { manual } = this.progress.settings;
     this.car.sim.manual = manual;
-    this.car.sim.stable = stable;
+    this.applySlide();
     this.input.lever = this.car.sim.reverse; // the selector D / R shows what is in
     document.body.classList.toggle('manual', manual);
+  }
+
+  applySlide() {
+    const { sim, spec } = this.car;
+    sim.help = slideById(this.progress.slide);
+    sim.tyres.tail(this.progress.setup[spec.id].tail);
   }
 
   /** What moves in the cabin, as chosen in the settings. */

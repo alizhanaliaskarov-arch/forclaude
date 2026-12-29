@@ -4,6 +4,7 @@
 // and cornering share the same rubber, so gas in a bend takes the tail away, and lifting brings it back.
 // The wheels turn for themselves between the engine, the brakes and the road.
 import { compoundById } from './compounds.js';
+import { tailGrip, tailSplit } from './slides.js';
 
 const PARTS = 16; // rubber is stiff: it is worked out in finer steps than the body
 const G = 9.81;
@@ -41,7 +42,13 @@ export class Tyres {
     this.rest = [front, front, 1 - front, 1 - front].map((k) => (spec.mass * G * k) / 2);
     // engine torque: how much of it goes to each axle
     const split = spec.drive === 'rear' ? 0 : spec.drive === 'front' ? 1 : (spec.split ?? 0.4);
-    this.split = [split, 1 - split];
+    this.tail = (n) => {
+      this.aside = [1, 1, tailGrip(n), tailGrip(n)];
+      const front = spec.drive === 'all' ? split * tailSplit(n) : split;
+      this.split = [front, 1 - front];
+      this.loose = n;
+    };
+    this.tail(0); // how easily the tail lets go
     // engines and brakes are given as what they do to the car; they have to turn the wheels as well
     this.heavy = 1 + (4 * INERTIA + this.driven.length * GEARS) / (spec.mass * spec.wheelRadius ** 2);
     this.wheels = [0, 1, 2, 3].map(() => ({}));
@@ -119,7 +126,7 @@ export class Tyres {
           // rubber also dampens while it bends, until it slides
           const calm = (Math.max(0, 1 - s) * DAMPING * o.load[i]) / G / h;
           fx = -k * sx * ALONG - calm * 0.3 * (w.x - x0);
-          fy = -k * sy - calm * (w.y - y0);
+          fy = -k * sy * this.aside[i] - calm * (w.y - y0);
           const f = Math.hypot(fx / ALONG, fy);
           if (f > max) {
             fx *= max / f;

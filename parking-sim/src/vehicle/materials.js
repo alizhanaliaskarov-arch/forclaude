@@ -19,45 +19,6 @@ function canvasTexture(c, { srgb = true, repeat = false, anisotropy = 4 } = {}) 
 const made = new Map();
 const once = (key, make) => made.get(key) ?? made.set(key, make()).get(key);
 
-/** Draws one number plate into a 520 x 110 area. */
-export function drawPlate(g, x, y, w, h, text) {
-  const k = h / 112;
-  g.save();
-  g.translate(x, y);
-  g.scale(w / 512, k);
-  g.fillStyle = '#17181a';
-  g.fillRect(0, 0, 512, 112);
-  g.fillStyle = '#f4f4f0';
-  g.fillRect(5, 5, 502, 102);
-  g.strokeStyle = '#111';
-  g.lineWidth = 3;
-  g.strokeRect(11, 11, 490, 90);
-  g.fillStyle = '#1d4fb0';
-  g.fillRect(13, 13, 42, 86);
-  g.fillStyle = '#ffffff';
-  g.font = 'bold 22px Arial, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText('KV', 34, 80);
-  g.beginPath();
-  g.arc(34, 42, 11, 0, 7);
-  g.lineWidth = 3;
-  g.strokeStyle = '#ffd84a';
-  g.stroke();
-  g.fillStyle = '#111';
-  g.font = 'bold 82px "Arial Narrow", Arial, sans-serif';
-  g.fillText(text, 280, 61);
-  g.restore();
-}
-
-function plateTexture(text) {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 112;
-  drawPlate(c.getContext('2d'), 0, 0, 512, 112, text);
-  return canvasTexture(c);
-}
-
 function honeycombTexture() {
   const c = makeCanvas(128);
   const g = c.getContext('2d');
@@ -348,9 +309,9 @@ function plainMaterial() {
 
 /**
  * @param {number} paintColor
- * @param {{plate: string, detail: 'high'|'low', shows?: Record<string, THREE.Texture>, id?: string}} o
+ * @param {{detail: 'high'|'low', shows?: Record<string, THREE.Texture>, id?: string}} o
  */
-export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' }) {
+export function carMaterials(paintColor, { detail, shows = {}, id = '' }) {
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const phys = (o) => new THREE.MeshPhysicalMaterial(o);
   const high = detail === 'high';
@@ -372,7 +333,7 @@ export function carMaterials(paintColor, { plate, detail, shows = {}, id = '' })
     underbody: std({ color: 0x0d0d0e, roughness: 0.95 }),
     wheelwell: std({ color: 0x070707, roughness: 1 }),
     grille: std({ color: 0xffffff, roughness: 0.4, metalness: 0.35, map: once('honeycomb', honeycombTexture) }),
-    plate: std({ color: 0xffffff, roughness: 0.45, map: once('plate' + plate, () => plateTexture(plate)) }),
+    plate: std({ color: 0xffffff, roughness: 0.38, metalness: 0.05 }), // painted by PlateMount
     headlight: phys({ color: 0x9fb0c0, metalness: 0.9, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, emissive: 0xdfeaff, emissiveIntensity: 0.12, map: null }),
     lens: phys({ color: 0x9fb0c0, metalness: 0.9, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, emissive: 0xdfeaff, emissiveIntensity: 0 }),
     lamp_glass: phys({ color: 0xdfe8ef, roughness: 0.02, transparent: true, opacity: 0.14, envMapIntensity: 2.2, depthWrite: false }),
@@ -478,13 +439,7 @@ export function dress(mesh, name, materials, extras = {}) {
   mesh.castShadow = CASTERS.has(name);
   mesh.receiveShadow = true;
   const geo = mesh.geometry;
-  if (name === 'plate') {
-    const f = extras.plate_f;
-    const r = extras.plate_r;
-    projectUV(geo, (x, y, z) =>
-      z > 0 ? [(x + 0.26) / 0.52, (y - f[0]) / (f[1] - f[0])] : [(0.26 - x) / 0.52, (y - r[0]) / (r[1] - r[0])],
-    );
-  } else if (name === 'grille') {
+  if (name === 'grille') {
     const k = extras.mesh ?? 7.5;
     projectUV(geo, (x, y) => [x * k, y * k]);
   } else if (['gauges', 'screen', 'climate'].includes(name)) {

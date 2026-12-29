@@ -64,6 +64,7 @@
         scene.add(parked.group);
       } else {
         const car = await CarModel.load(new GLTFLoader(), `./../models/${query.get('car') || 'bmw'}.glb`, { paint: Number(query.get('paint') || 0x0b4fc0), rim: query.get('rim') || 'm4', rimColor: Number(query.get('rimColor') || 0xc9cdd2), tint: TINTS[0] });
+        car.plates.set(query.get('plate') || '01A123BC');
         window.__car = car;
         if (query.has('inside')) { // from the driver's seat; ?inside=turn in degrees, + = left
           const a = (Number(query.get('inside')) * Math.PI) / 180;

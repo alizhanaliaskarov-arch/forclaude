@@ -11,6 +11,7 @@ import { Rivals } from '../src/race/Rivals.js';
 import { Pilot } from '../src/race/Pilot.js';
 import { boardsOf, boardSolids } from '../src/race/boards.js';
 import { WET_GRIP } from '../src/world/atmosphere.js';
+import { FIRST_SLIDE, slideById } from '../src/vehicle/slides.js';
 import { inRain, LANES, layoutOf, setup } from '../src/race/events.js';
 import { chainOf } from '../src/race/track.js';
 import { along } from '../src/city/route.js';
@@ -78,6 +79,7 @@ export function race(site, event, o = {}) {
   const spec = setup(tune(carById(o.car || 'bmw'), { ...stock(), ...o.tuning }), event);
   const car = new VehiclePhysics(physics, spec, layout.start);
   car.grip = grip;
+  car.help = slideById(o.help || FIRST_SLIDE);
   const rivals = new Rivals(physics);
   if (!o.alone) rivals.start(event, layout, grip, spec);
   const contest = new Contest(event, layout, spec);

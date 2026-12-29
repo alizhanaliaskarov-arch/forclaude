@@ -2,6 +2,9 @@
 import { CARS, PAINTS, RIM_COLORS, TINTS, firstLook, rimsOf } from '../vehicle/specs.js';
 import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS } from '../vehicle/styling.js';
 import { COMPOUNDS } from '../vehicle/compounds.js';
+import { FIRST_SLIDE, SLIDES, TAIL } from '../vehicle/slides.js';
+import { isPlate, randomPlate } from '../vehicle/plates.js';
+import { mulberry32 } from '../world/random.js';
 import { FACTORY, SETUP, STEPS, UPGRADES, rangeOf, stock, tune } from '../vehicle/tuning.js';
 import { EVENTS, counts } from '../race/events.js';
 import { FIRST_SKY, TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
@@ -27,10 +30,12 @@ export class Progress {
     this.money = 0;
     this.owned = new Set(); // ids of what was bought
     this.tuning = Object.fromEntries(CARS.map((c) => [c.id, stock()]));
-    this.setup = Object.fromEntries(CARS.map((c) => [c.id, { ...FACTORY, tyres: COMPOUNDS[0].id }])); // of the springs, and the kind of tyres
+    this.setup = Object.fromEntries(CARS.map((c) => [c.id, { ...FACTORY, tyres: COMPOUNDS[0].id, tail: 0 }])); // of the springs, the kind of tyres, how easily the tail lets go
+    this.plates = Object.fromEntries(CARS.map((c, i) => [c.id, randomPlate(mulberry32(77 + i), { code: '01' })])); // id -> 01A123BC
+    this.slide = FIRST_SLIDE; // how much the car helps in a slide
     this.state = Object.fromEntries(CARS.map((c) => [c.id, { fuel: c.tank * 0.6, dirt: 0 }])); // litres, 0..1
     const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    this.settings = { sound: true, sensors: true, fps: false, manual: false, stable: false, head: !calm, dice: true, effects: true };
+    this.settings = { sound: true, sensors: true, fps: false, manual: false, head: !calm, dice: true, effects: true };
     this.sky = { ...FIRST_SKY }; // the hour and the weather
     try {
       const saved = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -38,6 +43,8 @@ export class Progress {
         if (n >= 1 && n <= count && r.stars >= 1 && r.stars <= 3 && r.time > 0) this.levels[n] = { stars: r.stars, time: r.time };
       }
       for (const k of Object.keys(this.settings)) if (typeof saved.settings?.[k] === 'boolean') this.settings[k] = saved.settings[k];
+      if (SLIDES.some((s) => s.id === saved.slide)) this.slide = saved.slide;
+      else if (saved.settings?.stable === true) this.slide = 'off'; // it was a switch once
       const { time, weather, vary } = saved.sky || {};
       if (TIMES.some((t) => t.id === time)) this.sky.time = time;
       if (WEATHERS.some((w) => w.id === weather)) this.sky.weather = weather;
@@ -62,8 +69,10 @@ export class Progress {
           const step = saved.tuning?.[id]?.[u.id];
           if (whole(step) && step <= STEPS) this.tuning[id][u.id] = step;
         }
+        if (isPlate(saved.plates?.[id])) this.plates[id] = saved.plates[id];
         const set = saved.setup?.[id] || { height: OLD_STANCE[saved.looks?.[id]?.stance] };
         if (COMPOUNDS.some((c) => c.id === set.tyres)) this.setup[id].tyres = set.tyres;
+        if (Number.isInteger(set.tail) && Math.abs(set.tail) <= TAIL) this.setup[id].tail = set.tail;
         for (const { id: key } of SETUP) {
           const [low, high] = rangeOf(id, key);
           if (Number.isInteger(set[key])) this.setup[id][key] = Math.min(high, Math.max(low, set[key]));
@@ -82,7 +91,7 @@ export class Progress {
 
   save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, events: this.events, trips: this.trips, settings: this.settings, sky: this.sky, car: this.car, looks: this.looks, money: this.money, owned: [...this.owned], tuning: this.tuning, setup: this.setup, state: this.state }));
+      localStorage.setItem(KEY, JSON.stringify({ levels: this.levels, events: this.events, trips: this.trips, settings: this.settings, slide: this.slide, sky: this.sky, car: this.car, looks: this.looks, plates: this.plates, money: this.money, owned: [...this.owned], tuning: this.tuning, setup: this.setup, state: this.state }));
     } catch {
       // see above
     }
@@ -203,6 +212,26 @@ export class Progress {
     this.setup[id] = now;
     this.save();
     return true;
+  }
+
+  /** @param step 1 the tail of this car lets go more easily, -1 it holds longer */
+  loosen(id, step) {
+    this.setup[id].tail = Math.min(TAIL, Math.max(-TAIL, this.setup[id].tail + step));
+    this.save();
+  }
+
+  /** @param number as in 01A123BC @returns false when there is no such plate */
+  setPlate(id, number) {
+    if (!isPlate(number)) return false;
+    this.plates[id] = number;
+    this.save();
+    return true;
+  }
+
+  /** @param id from SLIDES */
+  setSlide(id) {
+    this.slide = id;
+    this.save();
   }
 
   choose(id) {

@@ -7,6 +7,7 @@ import { WET_GRIP } from '../src/world/atmosphere.js';
 import { COMPOUNDS } from '../src/vehicle/compounds.js';
 import { CARS } from '../src/vehicle/specs.js';
 import { gripCurve } from '../src/vehicle/Tyres.js';
+import { slideById } from '../src/vehicle/slides.js';
 import { tune } from '../src/vehicle/tuning.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 
@@ -19,11 +20,12 @@ const check = (name, ok, info = '') => {
 const deg = 180 / Math.PI;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-function drive(spec, { wet = false, stable = false } = {}) {
+function drive(spec, { wet = false, help = 'normal', tail = 0 } = {}) {
   const world = new PhysicsWorld(RAPIER, [{ type: 'box', x: 0, z: 0, w: 4000, d: 8000, h: 1, y: -1 }]);
   const car = new VehiclePhysics(world, spec, { x: 0, z: 0, yaw: 0 });
   car.grip = wet ? WET_GRIP : 1;
-  car.stable = stable;
+  car.help = slideById(help);
+  car.tyres.tail(tail);
   /** Degrees between where the nose points and where the car goes, + = it goes to the left of its nose. */
   const angle = () => {
     const v = car.body.linvel();
@@ -168,12 +170,39 @@ for (const spec of CARS.filter((s) => !only.length || only.includes(s.id))) {
     say('it ends when one lets go, without tipping over', r.out < 3.5 && r.tilt < 9, info);
   }
   { // stability control
-    const { run, angle, to, done } = drive(spec, { stable: true });
+    const { run, angle, to, done } = drive(spec, { help: 'off' });
     to(12);
     let most = 0;
     run(4, { steer: 0.7, throttle: 1 }, () => void (most = Math.max(most, Math.abs(angle()))));
     say('with stability control the gas starts no slide', most < 12, `${most.toFixed(0)} deg`);
     done();
+  }
+  { // the settings of the slide, with somebody who only floors the gas and holds the wheel
+    const clumsy = (o) => {
+      const { car, run, angle, to, done } = drive(spec, o);
+      to(14);
+      let [most, sum, n] = [0, 0, 0];
+      const look = (t) => {
+        const a = Math.abs(angle());
+        most = Math.max(most, a);
+        if (t > 1.5) [sum, n] = [sum + a, n + 1];
+      };
+      run(0.6, { steer: 0.8, handbrake: true }, look);
+      run(5, { steer: 0.6, throttle: 1 }, look);
+      let calm = 0;
+      const out = run(5, {}, () => {
+        calm = Math.abs(angle()) < 4 && Math.abs(car.body.angvel().y) < 0.12 ? calm + STEP : 0;
+        return calm < 0.3;
+      });
+      done();
+      return { most, mean: sum / n, out };
+    };
+    const [tight, usual, loose] = [-3, 0, 3].map((tail) => clumsy({ help: 'easy', tail }));
+    const info = [tight, usual, loose].map((r) => `${r.mean.toFixed(0)} (${r.most.toFixed(0)}) deg`).join(', ');
+    say('the easy slide never turns the car round and ends at once', [tight, usual, loose].every((r) => r.most < 42 && r.out < 3.5), info);
+    if (spec.drive === 'rear') say('and it is held by the gas alone', usual.mean > 18 && loose.mean > 18, info);
+    say('a loose tail slides more than a tight one', loose.mean >= tight.mean, info);
+    if (spec.drive === 'rear') say('without help the same driver turns round', clumsy({ help: 'real' }).most > 90);
   }
   { // tyres
     const g = Object.fromEntries(COMPOUNDS.map(({ id }) => [id, [corner(tune(spec, {}, { tyres: id })), corner(tune(spec, {}, { tyres: id }), { wet: true })]]));

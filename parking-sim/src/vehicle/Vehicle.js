@@ -26,14 +26,15 @@ export class Vehicle {
 
   /** The same car with other numbers, back at its spawn. */
   retune(spec) {
-    const { spawn, grip, dry, manual, stable } = this.sim;
+    const { spawn, grip, dry, manual, help, tyres } = this.sim;
     this.sim.dispose();
     this.spec = this.damage.spec = spec;
     this.sim = new VehiclePhysics(this.physics, spec, spawn);
     this.sim.grip = grip;
     this.sim.dry = dry;
     this.sim.manual = manual;
-    this.sim.stable = stable;
+    this.sim.help = help;
+    this.sim.tyres.tail(tyres.loose);
     this.sim.power = this.damage.power;
     this.sim.pull = this.damage.pull;
     this.sync(1);

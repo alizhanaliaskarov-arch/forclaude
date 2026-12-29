@@ -10,6 +10,7 @@ import { Mirrors } from './Mirrors.js';
 import { Wipers } from './Wipers.js';
 import { Bodywork, wearable } from './bodywork.js';
 import { Panels } from './Panels.js';
+import { PlateMount } from './PlateMount.js';
 import { Dice } from './Dice.js';
 import { spoilersFor } from './Spoilers.js';
 import { Stickers } from './Stickers.js';
@@ -17,7 +18,6 @@ import { mirrorsSurroundings } from '../world/Surroundings.js';
 import { coat, shadowCoat, soilUniforms } from './coat.js';
 import { carMaterials, contactShadowTexture, dress, projectUV } from './materials.js';
 
-const PLATE_TEXT = 'P 707 RK';
 const MODEL_RADIUS = 0.335; // the wheels are modelled for this size
 const RIM_RADIUS = 0.242; // and the shared rims for a tyre with a hole of this size
 const WHITE = new THREE.Color(1, 1, 1);
@@ -35,11 +35,12 @@ export class CarModel {
   }
 
   constructor(id, scene, wheelSet, look, detail) {
+    this.id = id;
     this.root = new THREE.Group();
     this.root.name = 'car';
     this.cabin = cabinOf(id);
     this.instruments = new Instruments(this.cabin);
-    this.materials = carMaterials(look.paint, { plate: PLATE_TEXT, detail, id, shows: this.instruments.textures });
+    this.materials = carMaterials(look.paint, { detail, id, shows: this.instruments.textures });
     const M = this.materials;
     wearable(M);
 
@@ -116,6 +117,7 @@ export class CarModel {
     this.ownWing = part('m_wing');
     this.wipers = new Wipers(part('trim'), part('glass'), M.trim, this.panels.uniforms, ud.wipers);
     M.glass.userData.uniforms = this.wipers.uniforms;
+    this.plates = new PlateMount(part('plate'), M.plate, detail, ud, id);
     this.bodywork = new Bodywork(body);
     this.wipers.drops.geometry = part('glass').geometry; // that has just been cut finer
     this.headlights = new Headlights(this.root, part('headlight').geometry, part('taillight').geometry, detail === 'high' ? 1024 : 0);
@@ -345,6 +347,7 @@ export class CarModel {
     this.wipers.dropColor.value.setScalar(a.time === 'night' ? 0.1 : a.time === 'sunset' ? 0.4 : 0.85);
     const murk = a.time === 'day' ? 0.35 : a.time === 'sunset' ? 0.6 : 1;
     this.headlights.set(a.dark, on, a.dark ? murk : 0.15);
+    this.plates.light(on, a.dark);
     this.materials.headlight.emissiveIntensity = on ? 2.2 : 0.12;
     this.materials.lens.emissiveIntensity = on ? 2.2 : 0;
     this.materials.drl.emissiveIntensity = on ? 2.6 : 1.8;
@@ -421,6 +424,7 @@ export class CarModel {
     if (this.well) own.add(this.well.geometry);
     own.forEach((g) => g.dispose());
     for (const m of new Set([...Object.values(this.materials), ...Object.values(this.rimMaterials), this.shadow.material, this.liningMaterial, this.shadowMaterial])) m.dispose();
+    this.plates.dispose();
     this.instruments.dispose();
     this.rearCamera.dispose();
     this.mirrors.dispose();

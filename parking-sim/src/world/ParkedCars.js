@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { share } from './ambience.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { contactShadowTexture, drawPlate } from '../vehicle/materials.js';
+import { contactShadowTexture } from '../vehicle/materials.js';
+import { drawPlate, randomPlate } from '../vehicle/plates.js';
 import { mirrorsSurroundings } from './Surroundings.js';
 import { mulberry32 } from './random.js';
 
@@ -40,18 +41,18 @@ const ROWS = 32;
 export const PLATES = GRID * ROWS - 1;
 export const plateCell = (i) => [i % GRID, ROWS - 1 - Math.floor(i / GRID)];
 
-export function plateAtlas(rnd) {
+export const COMPANY = GRID * 4; // the first ones belong to organisations
+
+/** @param size of the picture in pixels */
+export function plateAtlas(rnd, size = 1024) {
   const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 1024;
+  c.width = c.height = size;
   const g = c.getContext('2d');
+  const [w, h] = [size / GRID, size / ROWS];
   g.fillStyle = '#fff';
-  g.fillRect(0, 0, 1024, 1024);
-  const letters = 'ABEKMHOPCTX';
-  const L = () => letters[Math.floor(rnd() * letters.length)];
-  for (let i = 0; i < GRID * ROWS - 1; i++) {
-    const text = `${L()} ${String(100 + Math.floor(rnd() * 900))} ${L()}${L()}`;
-    drawPlate(g, (i % GRID) * 128, Math.floor(i / GRID) * 32, 128, 32, text);
+  g.fillRect(0, 0, size, size);
+  for (let i = 0; i < PLATES; i++) {
+    drawPlate(g, (i % GRID) * w, Math.floor(i / GRID) * h, w, h, randomPlate(rnd, { kind: i < COMPANY ? 'company' : 'private' }));
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -215,7 +216,7 @@ export class ParkedCars {
     this.group.name = 'parked-cars';
     this.reach = detail === 'high' ? [20, 75] : [13, 40]; // metres up to which the fine and the middle model are used
     this.shapes = carShapes(gltf);
-    const atlas = plateAtlas(mulberry32(404));
+    const atlas = plateAtlas(mulberry32(404), detail === 'high' ? 2048 : 1024);
     const fine = makeMaterial(atlas, detail === 'high');
     const coarse = makeMaterial(atlas, false);
     this.materials = [fine, coarse];

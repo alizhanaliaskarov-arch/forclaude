@@ -127,10 +127,13 @@ forged.setup = { bmw: { height: 99, springs: 'x' }, mercedes: undefined };
 forged.looks.mercedes = { stance: 'low' };
 store['parking-sim'] = JSON.stringify(forged);
 const f = new Progress(60);
-{ // the kind of tyres
+{ // the kind of tyres and the slide
   const t = new Progress(60);
   t.adjust('bmw', { tyres: 'rain' });
+  for (let i = 0; i < 5; i++) t.loosen('bmw', 1);
+  t.setSlide('real');
   const back = new Progress(60);
+  check('so are the settings of the slide', back.slide === 'real' && back.setup.bmw.tail === 3 && back.setup.audi.tail === 0);
   check('the tyres are kept and reach the car, a preset of the springs leaves them on', back.setup.bmw.tyres === 'rain' && back.specOf('bmw').tyres === 'rain' && (back.adjust('bmw', presetsOf('bmw')[1].set), back.setup.bmw.tyres === 'rain') && f.setup.mercedes.tyres === 'road');
 }
 check('a car lowered before the workshop had springs stays low, nonsense is put right', f.setup.mercedes.height === -4 && f.setup.bmw.height === 3 && f.setup.bmw.springs === 0);

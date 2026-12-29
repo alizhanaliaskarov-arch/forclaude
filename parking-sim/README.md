@@ -146,8 +146,13 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   out of one budget, holds best shortly before it slides and less when it does. Every wheel turns with its own speed, driven through
   the differentials of front, rear or all-wheel drive, so too much gas, the brake or the handbrake can break it loose. Where the load
   goes the grip goes. Nothing helps from outside: a slide is held with the gas and the steering, and the castor turns the front wheels
-  the way the car goes. Traction control lets the tail out only so far, ABS keeps the wheels turning, stability control («Стабилизация»
-  in the settings, off at first) prevents slides. Five kinds of tyres (`compounds.js`) are chosen in the garage for each car.
+  the way the car goes. Traction control lets the tail out only so far, ABS keeps the wheels turning, stability control prevents slides. Five kinds of tyres (`compounds.js`) are chosen in the garage for each car.
+  How much of this help there is, the player says («Занос» in the garage tab «Ходовая» and on the pause screen, `slides.js`): no slides at all,
+  easy (the default: the castor and the gas catch the car by themselves), normal or none. «Корма срывается» moves the grip of each car's tail by up to three steps.
+- **Number plates** (`plates.js`, `PlateMount.js`). The one-row plates of Uzbekistan, 520 x 110 mm: a private car has `01 A 123 BC`, an organisation
+  `01 123 ABC`; the two are never mixed, the letter I and the digits 000 are refused. The symbols are strokes drawn in code, pressed out with a
+  normal map; the sheet and its black holder are real geometry that follows dents, throws a shadow and is lit by a lamp at the back. The garage tab
+  «Номер» edits them with a live picture, every car keeps its own. Parked cars, traffic and buses (an organisation) wear random ones.
 - **Tuning.** Engine, brakes, suspension with tyres, and weight, three steps each, free and reversible. It changes the numbers of the physics;
   the figures in the garage are computed from the same numbers. Saves from before keep stars, medals and money and open with the BMW.
 - **Damage.** Place, direction and force of a crash come from the physics. All parts of the body follow one smooth field, so
@@ -242,6 +247,7 @@ tests/upkeep.test.mjs         petrol, dirt, the wash, saves, and doors beside a 
 tests/sound.test.mjs          pitch, loudness and seams of all engine loops
 tests/signals.test.mjs        turn signals spring back after a turn; every car has its amber lamps
 tests/road.test.mjs           the springs of every car over speed bumps, asphalt and lawns
+tests/plates.test.mjs         the formats of the number plates, their saving, and that no panel hides one on any car
 tests/handling.test.mjs       every car: calm driving, a swerve, hard braking, pulling away, a held slide and the way out, kinds of tyres
 tests/tyres.test.mjs          which wheels slide when (marks and smoke), burnout, the horn in the traffic
 tests/cabin.test.mjs          the driver's head and the dice under the mirror: right direction, never outside the cabin
