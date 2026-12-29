@@ -516,8 +516,39 @@ export const R8 = car({
   drag: 0.47,
 });
 
+export const MUSTANG = car({
+  id: 'mustang',
+  tank: 76, // litres
+  range: 8, // kilometres with a full tank, scaled to a small town
+  flap: [4.3, 0.82], // fuel door on the right: metres behind the front bumper, height
+  name: 'Ford Mustang Mach 1',
+  about: 'Классика 1969 года. Большой V8 под капотом, 340 сил и задний привод. Кузов заметно кренится, а зад легко уходит в занос, поэтому газ нажимайте плавно.',
+  credit: credit('Ford Mustang Mach 1', 'ford-mustang-mach-1-fd8d342bb5ad45a999c5908fa0311b58', 'BaldGuyMartin', 'BaldGuyMartin'),
+  price: 0,
+  zeroToHundred: 6.2,
+  mass: 1560,
+  comHeight: 0.52,
+  comForward: 0.12,
+  wheelbase: 2.735,
+  axles: 0.052,
+  trackHalf: 0.78,
+  wheelRadius: 0.333,
+  length: 4.76,
+  outline: [[2.353, 0.26], [2.261, 0.742], [2.225, 0.822], [2.142, 0.958], [-0.905, 0.979], [-1.67, 0.966], [-2.274, 0.921], [-2.365, 0.889]],
+  levels: [0.23, 0.32, 0.72, 0.9],
+  roof: { y: 1.1, z: -0.3, half: [0.52, 0.17, 0.68] },
+  glass: [0.65, 0.29, -0.78, -1.66],
+  springs: { hz: [1.45, 1.55], bump: 0.34, rebound: 0.56, bar: [0.9, 0.35], up: 0.08, down: 0.09, centre: [0.06, 0.16], anti: 0.28, unsprung: [44, 62], tyre: 220000 },
+  grip: { front: 0.98, rear: 1.0, handbrakeRear: 0.55 },
+  steer: { max: 34 * deg, wheelTurns: 1.5, lateralLimit: 9.2 },
+  brakes: { max: 15200, handbrake: 7200 },
+  engine: { idle: 750, redline: 5800, torque: [[750, 380], [1600, 500], [2600, 565], [3400, 590], [4200, 555], [5200, 459], [5800, 360], [6000, 250]], braking: 60, shake: 1.6 },
+  gearbox: { ratios: [2.78, 1.93, 1.36, 1], reverse: 2.78, final: 3.0, shiftTime: 0.28, share: [0.66, 0.92] },
+  drag: 0.74,
+});
+
 // the garage: the first one is where everybody starts. A new car goes in here
-export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE, AUDI, GT86, CLS, ETRON, GHOST, PHANTOM, INNOVA, R8];
+export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE, AUDI, GT86, CLS, ETRON, GHOST, PHANTOM, INNOVA, R8, MUSTANG];
 // what the others drive in the races: only numbers, they look like the cars in the car park
 const RIVALS = [SEDAN, HATCH, SUV];
 export const carById = (id) => [...CARS, ...RIVALS].find((c) => c.id === id);
@@ -557,6 +588,7 @@ export const RIMS = [
   ['disc', 'Заводские', 'phantom'],
   ['zenix', 'Заводские', 'innova'],
   ['six', 'Заводские', 'r8'],
+  ['magnum', 'Заводские', 'mustang'],
   ['twin', 'Двойные спицы'],
   ['star', 'Пять лучей'],
   ['steel', 'Штампованные'],
@@ -595,6 +627,7 @@ const FIRST_LOOK = {
   phantom: { paint: 'black', rim: 'disc', rimColor: 'silver' },
   innova: { paint: 'cherry', rim: 'zenix', rimColor: 'silver' },
   r8: { paint: 'yellow', rim: 'six', rimColor: 'graphite' },
+  mustang: { paint: 'blue', rim: 'magnum', rimColor: 'silver' },
 };
 export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 

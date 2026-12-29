@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mulberry32, makeCanvas, normalFromHeight } from '../world/textures.js';
 import BMW_PICTURES from './bmwPictures.js';
 import MERCEDES_PICTURES from './mercedesPictures.js';
+import MUSTANG_PICTURES from './mustangPictures.js';
 import { cabinOf } from './cabins.js';
 
 function canvasTexture(c, { srgb = true, repeat = false, anisotropy = 4 } = {}) {
@@ -317,7 +318,7 @@ export function boxUV(geo, metres) {
   });
 }
 
-const PICTURES = { ...BMW_PICTURES, ...MERCEDES_PICTURES };
+const PICTURES = { ...BMW_PICTURES, ...MERCEDES_PICTURES, ...MUSTANG_PICTURES };
 const picture = (name, repeat = false, srgb = true) =>
   once('picture-' + name, () => {
     const t = new THREE.TextureLoader().load(PICTURES[name]);
@@ -446,6 +447,17 @@ OWN.r8 = (kit) => ({
 OWN.landcruiser = ({ std, phys, high, C, soft }) => ({
   m_saddle: std({ color: C.seat, roughness: 0.56, ...soft }),
   m_walnut: (high ? phys : std)({ color: C.decorColor, map: once('decor' + C.decor, () => decorTexture(C.decor)), roughness: high ? 0.28 : 0.15, metalness: DECOR[C.decor].metalness, ...(high ? { clearcoat: 1, clearcoatRoughness: 0.05 } : {}) }),
+});
+
+/** Black stripes lie on the paint of the bonnet and the tail, whatever colour that has. */
+OWN.mustang = (kit) => ({
+  ...OWN.landcruiser(kit),
+  // bulbs behind red glass, no diodes
+  taillight: kit.phys({ color: 0x960b0e, roughness: 0.15, clearcoat: 1, emissive: 0xff1a14, emissiveIntensity: 0.55 }),
+  brake_light: kit.phys({ color: 0x8c0a0d, roughness: 0.15, clearcoat: 1, emissive: 0xff1a10, emissiveIntensity: 0 }),
+  m_wing: kit.std({ color: 0x0b0c0e, roughness: 0.45, metalness: 0.1 }),
+  m_louvre: kit.std({ color: 0x0b0c0e, roughness: 0.5, metalness: 0.1 }),
+  m_decal: kit.std({ color: 0x08090a, alphaMap: picture('stripes', false, false), transparent: true, depthWrite: false, roughness: 0.55, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
 });
 
 /** Prepares one exported mesh for its material: uvs and shadow flags. */

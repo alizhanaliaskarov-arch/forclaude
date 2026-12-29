@@ -104,5 +104,15 @@ cabin of its own: the one it has here comes from "Audi A5 Sportback S Line - 202
 narrower, its doors longer. Live instruments, screen, wipers and number plates added, some parts left out. See `tools/r8/convert.mjs`.
 Audi and R8 are trademarks of their owner; there is no connection to the company.
 
+## Ford Mustang Mach 1
+
+This work is based on "Ford Mustang Mach 1"
+(https://sketchfab.com/3d-models/ford-mustang-mach-1-fd8d342bb5ad45a999c5908fa0311b58)
+by BaldGuyMartin (https://sketchfab.com/BaldGuyMartin), licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+Changes: the open door was replaced by the other one mirrored, the wheels set straight, the mesh thinned out and sorted by
+surface, the boot tub taken off the lid. Live instruments, screen, wipers, number plates and an engine added.
+See `tools/mustang/convert.mjs`. The pictures in `src/vehicle/mustangPictures.js` come from the same model.
+Ford and Mustang are trademarks of their owner; there is no connection to the company.
+
 The parked cars, the traffic and the rivals in the races are lighter versions of the BMW, the Mercedes and the Land Cruiser, made by `tools/traffic/make.mjs`.
 The same licences and credits apply to them.

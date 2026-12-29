@@ -112,6 +112,7 @@ export class CarModel {
     };
     this.spoilers = {};
     this.addSpoilers(body, id);
+    this.ownWing = part('m_wing');
     this.wipers = new Wipers(part('trim'), part('glass'), M.trim, this.panels.uniforms, ud.wipers);
     M.glass.userData.uniforms = this.wipers.uniforms;
     this.bodywork = new Bodywork(body);
@@ -171,7 +172,7 @@ export class CarModel {
     this.lining = [];
     const panels = [];
     // (sheet metal with an inner layer of its own needs none: it would shine through the thin outer one)
-    if (id !== 'etron') body.traverse((m) => m.isMesh && (m.material === M.paint || m.material === M.trim) && panels.push(m));
+    if (id !== 'etron' && id !== 'mustang') body.traverse((m) => m.isMesh && (m.material === M.paint || m.material === M.trim) && panels.push(m));
     for (const m of panels) {
       const inside = new THREE.Mesh(m.geometry, lining);
       inside.visible = false;
@@ -199,6 +200,7 @@ export class CarModel {
   /** Spoiler, stickers and words on the glass. */
   setStyle(look) {
     for (const [name, meshes] of Object.entries(this.spoilers)) for (const m of meshes) m.visible = name === look.spoiler;
+    if (this.ownWing) this.ownWing.visible = look.spoiler === 'none'; // the factory's own gives way
     this.stickers.set(look);
   }
 

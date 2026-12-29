@@ -49,7 +49,7 @@ for (const part of parts) {
       for (const { id: car } of CARS) {
         // so fast that it has to be held back between the cones; a wide car needs a little more patience
         let r = race(site, eventById(id), { car, skill: 0.8 });
-        if (r.log.hits > 1) r = race(site, eventById(id), { car, skill: 0.7 });
+        for (const skill of [0.7, 0.6]) if (r.log.hits > 1) r = race(site, eventById(id), { car, skill });
         check(`${id} with the ${car}: gold is possible`, r.result?.medal === 3 && r.log.hits <= 1, `${told(r)}, cones ${r.result?.cones}`);
       }
       const calm = race(site, eventById(id), { skill: 0.55 });

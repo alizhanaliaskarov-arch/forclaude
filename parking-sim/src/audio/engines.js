@@ -43,6 +43,8 @@ export const ENGINES = {
   innova: { ...FOUR, length: [7], ring: 0.36, body: [[98, 3, 0.8], [236, 3.5, 0.6], [700, 4, 0.15]], cut: 1050, uneven: 0.04, tick: 0.03, breath: 0.32, whine: 0.8, loud: 0.8 },
   // ten cylinders that never miss a breath: high and hard
   r8: { ...FOUR, at: even(10), pipe: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1], length: [4.4, 4.9], ring: 0.6, body: [[140, 3, 0.9], [372, 4, 0.95], [1120, 4, 0.6]], cut: 3600, uneven: 0.05, tick: 0.04, breath: 0.5, pops: 1, loud: 1.25 },
+  // seven litres and little to hush them: slow heavy beats that stumble when idling
+  mustang: { ...V8, length: [7.6, 9.4], ring: 0.6, body: [[62, 3, 1.25], [146, 3.5, 0.95], [390, 4, 0.5]], cut: 2100, uneven: 0.14, tick: 0.07, breath: 0.42, pops: 0.8, loud: 1.3 },
   sedan: FOUR,
   hatch: { ...FOUR, length: [5.3], body: [[136, 3, 0.9], [310, 4, 0.6], [740, 5, 0.28]], cut: 1700 },
   suv: { ...FOUR, at: even(6), pipe: [0, 1, 0, 1, 0, 1], length: [7, 7.9], body: [[104, 3, 1], [236, 4, 0.6], [560, 5, 0.25]], cut: 1500, uneven: 0.06 },

@@ -22,7 +22,7 @@ for (const [id, fit] of Object.entries(FITTING)) {
   const spec = carById(id);
   const meshes = [];
   const body = (await loadModel(id)).getObjectByName('body');
-  body.traverse((o) => o.isMesh && meshes.push(o));
+  body.traverse((o) => o.isMesh && !['m_wing', 'm_louvre'].includes(o.material.name) && meshes.push(o)); // a wing of its own gives way
   const down = (x, z) => {
     ray.set(new THREE.Vector3(x, 3, z), new THREE.Vector3(0, -1, 0));
     return ray.intersectObjects(meshes, false)[0];

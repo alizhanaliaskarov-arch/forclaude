@@ -39,6 +39,7 @@ export const PLAIN_STYLE = { spoiler: 'none', wrap: 'plain', wrapColor: 'white',
 // heights: centimetres by which it can be set lower and higher
 // front: windscreen, height of its top edge at x = 0 and 0.55, of its foot, and its length along z
 // side: the clear part of the doors between sill or moulding and handles: from, to; and where a low stripe goes
+// own: it comes with a spoiler, which gives way to any other
 // rear: rear window, height of its top, of its foot at x = 0 and 0.55, and its length along z
 export const FITTING = {
   bmw: { brand: 'BMW', number: '82', side: [0.42, 0.78, 0.36], heights: [-7, 3], seat: { z: -2.18, y: [1.028, 1.024, 1.016, 1.011, 0.999] }, front: [1.236, 1.225, 0.994, 0.47], rear: [1.271, 1.093, 1.09, 0.555] },
@@ -53,6 +54,7 @@ export const FITTING = {
   phantom: { brand: 'Phantom', number: '1', side: [0.46, 0.84, 0.36], heights: [-5, 4], seat: { z: -2.55, y: [1.1, 1.092, 1.071, 1.057, 1.043] }, front: [1.549, 1.516, 1.148, 0.66], rear: [1.493, 1.193, 1.177, 0.54] },
   innova: { brand: 'Zenix', number: '7', side: [0.46, 0.92, 0.36], heights: [-4, 4], seat: { z: -1.97, y: [1.656, 1.651, 1.644, 1.647, 1.568] }, front: [1.62, 1.611, 1.201, 0.69], rear: [1.443, 1.252, 1.2, 0.14] },
   r8: { brand: 'Audi', number: '10', side: [0.36, 0.58, 0.32], heights: [-3, 3], seat: { z: -1.93, y: [0.901, 0.897, 0.883, 0.875, 0.858] }, front: [1.16, 1.126, 0.828, 0.71], rear: [1.174, 0.943, 0.937, 0.92] },
+  mustang: { brand: 'Mustang', number: '69', own: true, side: [0.44, 0.74, 0.4], heights: [-5, 4], seat: { z: -2.1, y: [0.946, 0.946, 0.946, 0.946, 0.946] }, front: [1.227, 1.223, 0.934, 0.36], rear: [1.255, 1.017, 1.018, 0.87] },
 };
 /** What to call it on this car. */
-export const nameOn = (id, item) => (item.id === 'own' ? FITTING[id].brand : item.id === 'sport' ? `Надпись «${FITTING[id].brand}»` : item.name);
+export const nameOn = (id, item) => (item.id === 'none' && FITTING[id].own ? 'Заводской' : item.id === 'own' ? FITTING[id].brand : item.id === 'sport' ? `Надпись «${FITTING[id].brand}»` : item.name);
