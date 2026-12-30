@@ -7,6 +7,7 @@ import { share, shared } from '../world/ambience.js';
 import { finish, fractalNoise, grassTextures, makeCanvas, noiseTexture } from '../world/textures.js';
 import { layOut } from './layout.js';
 import { EDGE, buildFields, buildHills } from './countryside.js';
+import { HILL_GROUND, hillSoil, hillSolids } from './hill.js';
 import { RIVER } from './map.js';
 import { Streets, ribbon } from './Streets.js';
 import { Town } from './Town.js';
@@ -98,6 +99,7 @@ export class Metro {
     };
     this.lawns().forEach((g, i) => lay(g, `lawn-${i}`));
     lay(mergeGeometries(streets.banks), 'banks');
+    lay(hillSoil(), 'hill');
 
     this.group.add(buildHills(), buildFields(this.lots.fields));
 
@@ -124,7 +126,7 @@ export class Metro {
       this.group.add(wall);
     }
     this.group.add(this.water());
-    this.solids = [...streets.solids, ...quaySolids(), ...lotSolids(this.lots), ...this.town.solids];
+    this.solids = [...streets.solids, ...quaySolids(), ...lotSolids(this.lots), ...hillSolids(), ...this.town.solids];
     for (const [x, z, w, d] of [[-EDGE.x, 0, 2, 2 * END], [EDGE.x, 0, 2, 2 * END], [0, -EDGE.z, 2 * END, 2], [0, EDGE.z, 2 * END, 2]]) this.solids.push({ type: 'box', x, z, w, d, h: 30 });
   }
 
@@ -204,7 +206,9 @@ export class Metro {
   update(eye, look, time) {
     this.town.update(eye, look, time);
     for (const { object, box, reach } of this.distant) object.visible = box.distanceToPoint(eye) < reach;
-    shared.uTunnel.value = 0;
+    const near = Math.hypot(eye.x - HILL_GROUND.x, eye.z - HILL_GROUND.z) < 600;
+    shared.uTunnel.value = near ? 1.25 : 0;
+    this.town.tunnel.visible = near;
     // the ceilings of the nearest car park keep the daylight out
     const gap = ({ x, z }) => Math.hypot(eye.x - x, eye.z - z);
     const deck = this.lots.decks.reduce((a, b) => (gap(b) < gap(a) ? b : a));

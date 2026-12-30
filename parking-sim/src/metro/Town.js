@@ -14,6 +14,7 @@ import { streetUV } from '../world/groundMaps.js';
 import { Props } from '../world/Props.js';
 import { mulberry32 } from '../world/random.js';
 import { barkTextures, foliageTexture } from '../world/textures.js';
+import { furnishHill } from './hill.js';
 import { Herd } from './Herd.js';
 import { WALK_Y, from } from './lots.js';
 import { metroLight } from './network.js';
@@ -46,6 +47,7 @@ export class Town {
     this.trees(slow);
     this.services(anisotropy);
     this.signals(anisotropy);
+    this.throughHill();
     this.group.add(this.herd.build());
     this.red = new Glare(this.beacons, [1, 0.1, 0.06]);
     this.group.add(this.red.points);
@@ -335,6 +337,19 @@ export class Town {
   }
 
   /** The light of all lamps, painted once. */
+  /** The tunnel in the north. */
+  throughHill() {
+    const [stone, steel] = [new Batch(), new Batch()];
+    const { lampGeometry, covered } = furnishHill(stone, steel, this.boards);
+    this.covered.push(...covered);
+    this.tunnel = new THREE.Group();
+    const { matte, metal } = this.prefabs.materials;
+    const lamps = new THREE.Mesh(mergeGeometries(lampGeometry), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.9, 2.3), fog: false }));
+    this.tunnel.add(stone.mesh(matte, 'tunnel'), steel.mesh(metal, 'tunnel-rails'), this.boards.mesh(), lamps);
+    this.boards.parts = [];
+    this.group.add(this.tunnel);
+  }
+
   lampLight() {
     return (this.light ||= worldLight(this.lights, this.covered, LIGHT, this.quality.name === 'high' ? 2048 : 1536));
   }

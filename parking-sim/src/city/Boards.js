@@ -5,7 +5,7 @@ import { share } from '../world/ambience.js';
 
 const BLUE = '#1b57b5';
 const FONT = '"Arial Narrow", Arial, sans-serif';
-const [W, HI] = [1024, 768];
+const [W, HI] = [1024, 896];
 /** name: [x, y, w, h, background, text colour, text, size] in pixels of the picture */
 const CELLS = {
   parking: [0, 0, 640, 128, BLUE, '#ffffff', 'ПАРКИНГ', 108],
@@ -21,6 +21,7 @@ const CELLS = {
   cars: [512, 512, 512, 128, '#14181d', '#f3f0e8', 'Смена автомобиля', 58],
   market: [0, 640, 512, 128, BLUE, '#ffffff', 'АВТОРЫНОК', 88],
   arena: [512, 640, 512, 128, '#1f6fb0', '#ffffff', 'СТАДИОН', 96],
+  tunnel: [0, 768, 512, 128, '#1f7a46', '#ffffff', 'Тоннель «Горный», 220 м', 46],
 };
 /** Colour of a floor, for the walls and columns. */
 export const TONES = [0x2f6fb0, 0xc2571b, 0x2f7d4a, 0x8a3a76, 0xa3322a];

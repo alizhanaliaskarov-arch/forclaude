@@ -2,6 +2,7 @@
 import { mulberry32 } from '../world/random.js';
 import { PAINTS } from '../world/ParkedCars.js';
 import { HUMP, waves } from '../city/ground.js';
+import { inTunnel, lowRoof } from './hill.js';
 import { AIRFIELD, DISTRICTS, HUB, ROADS } from './map.js';
 import { Taken, from, zoneAt } from './lots.js';
 import { buildLanes, metroLight } from './network.js';
@@ -55,6 +56,7 @@ export class MetroSite {
   // ---------------------------------------------------------------- the ground
   onGrass(x, z) {
     if (x > AIRFIELD.x0 && x < AIRFIELD.x1 && z > AIRFIELD.z0 && z < AIRFIELD.z1) return false;
+    if (inTunnel(x, z)) return false;
     if (this.lots.room.at(x, z) < 0.3) return hypot(x - HUB.x, z - HUB.z) < HUB.r - 5;
     return !this.hard.hits({ x, z, yaw: 0, w: 0.02, d: 0.02 });
   }
@@ -110,12 +112,12 @@ export class MetroSite {
     return this.lots.decks.some((k) => k.roofed(x, z, y));
   }
 
-  tunnel() {
-    return 0;
+  tunnel(x, z, y) {
+    return inTunnel(x, z, y);
   }
 
-  lowRoof() {
-    return 0;
+  lowRoof(x, z) {
+    return lowRoof(x, z);
   }
 
   // ---------------------------------------------------------------- places

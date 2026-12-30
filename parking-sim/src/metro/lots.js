@@ -2,6 +2,7 @@
 // pockets, trees, lamps and fences. The picture, the collision world, the trips and the map all read this list.
 import { mulberry32 } from '../world/random.js';
 import { Deck } from '../city/decks.js';
+import { HILL, HILL_GROUND, hillAt } from './hill.js';
 import { legPoint } from './shape.js';
 import { AIRFIELD, HUB, RIVER, ROADS } from './map.js';
 import { COTTAGES, FLATS, HOUSES, HUTS, OFFICES, OLD_FLATS, ROWS, SHEDS, STOCK, TOWERS } from './stock.js';
@@ -122,6 +123,8 @@ export function layLots({ nodes, edges }) {
   const out = { room, houses: [], pads: [], aprons: [], spots: [], trees: [], lamps: [], fences: [], signs: [], signals: [], humps: [], yards: [], stations: [], washes: [], decks: [], salons: [], sale: [], things: [], missing: [] };
   const { houses, pads, spots, trees, lamps, fences } = out;
   for (const r of ROADS) Object.assign(r, { pockets: { 1: [], [-1]: [] }, gaps: { 1: [], [-1]: [] } });
+
+  taken.add(HILL_GROUND);
 
   /** Is the ground free under a rectangle? @param back metres to the pavements */
   const free = (r, back = 1, m = 1) => {
@@ -557,7 +560,7 @@ export function layLots({ nodes, edges }) {
     const limit = { motorway: ['speed90', 900], country: ['speed60', 700] }[r.kind];
     if (limit) for (let s = 120; s < r.path.length - 60; s += limit[1]) for (const k of [1, -1]) {
       const p = r.path.at(s, k * (r.edge + 1));
-      if (room.at(p.x, p.z) > 0.2 && !r.path.y(s)) signs.push({ name: limit[0], x: p.x, z: p.z, y: -0.06, yaw: p.yaw + (k > 0 ? Math.PI : 0) });
+      if (room.at(p.x, p.z) > 0.2 && !r.path.y(s) && !overlap({ ...p, w: 1, d: 1 }, HILL_GROUND)) signs.push({ name: limit[0], x: p.x, z: p.z, y: -0.06, yaw: p.yaw + (k > 0 ? Math.PI : 0) });
     }
   }
   for (const h of out.humps) for (const k of [1, -1]) {
@@ -617,6 +620,17 @@ export function layLots({ nodes, edges }) {
       plant(7 + Math.floor(rnd() * 9), p.x - 24, p.z - 24, p.x + 24, p.z + 24, 9, 4);
     }
   }
+  { // the wood on the hill
+    const { path } = ROADS.find((r) => r.id === 'k1');
+    for (let i = 0; i < 260; i++) {
+      const [s, q] = [HILL.s0 + 8 + rnd() * (HILL.s1 - HILL.s0 - 16), (rnd() * 2 - 1) * (HILL.wide - 8)];
+      const inside = s > HILL.t0 + 4 && s < HILL.t1 - 4;
+      if (!inside && Math.abs(q) < 23) continue;
+      const p = path.at(s, q);
+      wild(p.x, p.z);
+      trees.at(-1).y = hillAt(s, q) - 0.3;
+    }
+  }
   // woods outside the ring: clusters
   for (let i = 0; i < 210; i++) {
     const a = rnd() * Math.PI * 2;
@@ -659,7 +673,7 @@ export function lotSolids(l) {
   for (const h of l.houses) out.push(h.round ? { type: 'pole', x: h.x, z: h.z, r: h.w * 0.46, h: Math.min(h.h, 30), wall: true } : put(h, { w: h.w, d: h.d, h: h.h, wall: true }));
   for (const p of l.pads) out.push({ type: 'box', x: p.x, z: p.z, w: p.w, d: p.d, h: 1, y: -1, rot: p.yaw });
   for (const p of l.aprons) out.push({ type: 'box', x: p.x, z: p.z, w: p.w, d: p.d, h: 1, y: WALK_Y - 1, rot: p.yaw });
-  for (const t of l.trees) out.push({ type: 'pole', x: t.x, z: t.z, r: 0.17 * (0.75 + t.crown * 0.22), h: t.h });
+  for (const t of l.trees) if (t.y < 1) out.push({ type: 'pole', x: t.x, z: t.z, r: 0.17 * (0.75 + t.crown * 0.22), h: t.h });
   for (const t of l.lamps) out.push({ type: 'pole', x: t.x, z: t.z, r: 0.14, h: 6, y: t.y });
   for (const f of l.fences) out.push(put(f, { w: 0.16, d: f.d, h: 1.5 }));
   for (const t of l.things) for (const s of SOLID[t.kind] || []) out.push(put(t, s));
