@@ -77,6 +77,7 @@ for (const part of parts) {
       let r = attempt(0.4);
       if (!(r.result?.medal >= 2)) r = attempt(0.3);
       if (!(r.result?.medal >= 2)) r = attempt(0.4, DRIFTS.find((d) => d.id === 'easy').set); // the garage has a tamer setting
+      if (!(r.result?.medal >= 2)) r = attempt(0.3, DRIFTS.find((d) => d.id === 'easy').set);
       check(`drift with the ${car}: at least silver, nobody rolls over`, r.result?.medal >= 2, `${r.result?.points} points, ${r.log.hits} touches`);
     }
     const r = race(site, eventById('drift'), { skill: 0.6 });

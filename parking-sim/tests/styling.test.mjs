@@ -133,10 +133,11 @@ const f = new Progress(60);
   for (let i = 0; i < 5; i++) t.loosen('bmw', 1);
   t.setMode('bmw', 'drift');
   t.driftLike('gt86', 'deep');
+  t.driftLike('supra', 'easy');
   for (let i = 0; i < 4; i++) t.drift('gt86', 'hand', -1);
   const back = new Progress(60);
   check('so are the tail and the mode, for each car by itself', back.setup.bmw.mode === 'drift' && back.setup.audi.mode === 'normal' && back.setup.bmw.tail === 3 && back.setup.audi.tail === 0);
-  check('and what is set for DRIFT, within its limits', back.setup.gt86.lock === 2 && back.setup.gt86.hand === -2 && back.setup.gt86.tail === 2 && back.setup.bmw.lock === 0);
+  check('and what is set for DRIFT, within its limits', back.setup.gt86.lock === 2 && back.setup.gt86.hand === -2 && back.setup.gt86.swing === 0 && back.setup.supra.swing === -2 && back.setup.gt86.tail === 2 && back.setup.bmw.lock === 0);
   check('the tyres are kept and reach the car, a preset of the springs leaves them on', back.setup.bmw.tyres === 'rain' && back.specOf('bmw').tyres === 'rain' && (back.adjust('bmw', presetsOf('bmw')[1].set), back.setup.bmw.tyres === 'rain') && f.setup.mercedes.tyres === 'road');
 }
 check('a car lowered before the workshop had springs stays low, nonsense is put right', f.setup.mercedes.height === -4 && f.setup.bmw.height === 3 && f.setup.bmw.springs === 0);

@@ -19,7 +19,7 @@ export const MODES = [
     spring: [1, 1], damp: [1, 1], slip: 0.12, spin: 0.06, cut: [0.1, 0.25], lock: 0.1, rear: 1, side: [0.96, 1.15], peak: [1, 1], after: null, share: 1, calm: [0.05, 0.13] },
   { id: 'drift', name: 'DRIFT', about: 'Корма скользит легко, руль и угол целиком на вас',
     steer: { wide: Infinity, lock: [0.68, 0], limit: 1, rate: [5, 6], beyond: 5, turn: 100 }, gas: 0.8, quick: 2.5, box: { hold: 0.55, time: 0.6, drag: 0.8 },
-    spring: [1.1, 0.9], damp: [1.1, 1], slip: 0.2, spin: 1.8, cut: null, lock: 0.1, rear: 0.76, side: [1, 1], peak: [1.3, 1], after: 0.96, share: 0.1, calm: null },
+    spring: [1.1, 0.9], damp: [1.1, 1], slip: 0.2, spin: 1.8, cut: null, lock: 0.1, rear: 0.76, side: [1, 1], peak: [1.8, 0.7], after: 0.96, share: 0.1, calm: null },
   { id: 'sport', name: 'SPORT', about: 'Острый газ, передачи держатся дольше, руль быстрее',
     steer: { wide: 0.26, limit: 1.08, rate: [2.9, 4.4], beyond: 1.1 }, gas: 0.9, quick: 2, box: { hold: 0.35, time: 0.75, drag: 1.2 },
     spring: [1.25, 1.25], damp: [1.12, 1.12], slip: 0.12, spin: 0.5, cut: [0.3, 0.5], lock: 0.1, rear: 1, side: [1, 1.06], peak: [1, 1], after: null, share: 0.85, calm: [0.2, 0.45] },
@@ -36,13 +36,14 @@ export const DRIFT = [
   { id: 'lock', name: 'Выворот колёс', ends: ['меньше', 'больше'] },
   { id: 'hand', name: 'Руль', ends: ['плавнее', 'острее'] },
   { id: 'gas', name: 'Газ', ends: ['мягче', 'резче'] },
+  { id: 'swing', name: 'Кузов вращается', ends: ['спокойнее', 'живее'] },
 ];
 export const DRIFTS = [
-  { id: 'easy', name: 'Проще', set: { lock: 1, hand: 0, gas: -1, tail: -1 } },
-  { id: 'usual', name: 'Обычно', set: { lock: 0, hand: 0, gas: 0, tail: 0 } },
-  { id: 'deep', name: 'Боком', set: { lock: 2, hand: 1, gas: 1, tail: 2 } },
+  { id: 'easy', name: 'Проще', set: { lock: 1, hand: 0, gas: -1, swing: -2, tail: -1 } },
+  { id: 'usual', name: 'Обычно', set: { lock: 0, hand: 0, gas: 0, swing: 0, tail: 0 } },
+  { id: 'deep', name: 'Боком', set: { lock: 2, hand: 1, gas: 1, swing: 0, tail: 2 } },
 ];
-/** The mode as this driver wants it. @param set the setup of a car: {mode, lock, hand, gas, tail} */
+/** The mode as this driver wants it. @param set the setup of a car: {mode, lock, hand, gas, swing, tail} */
 export function modeOf(set) {
   const mode = modeById(set.mode);
   if (mode.id !== 'drift') return mode;
@@ -53,6 +54,7 @@ export function modeOf(set) {
     steer: { ...steer, lock: [steer.lock[0], steer.lock[1] + set.lock * 0.09], rate: steer.rate.map((r) => r * quick), beyond: steer.beyond * quick, turn: steer.turn - set.hand * 15 },
     gas: mode.gas + set.gas * 0.2,
     quick: mode.quick * 1.4 ** set.gas,
+    heft: 1.25 ** -set.swing, // of the car against turning round: more of it gives the driver more time
     rear: mode.rear - 0.025 * set.tail, // here a loose tail also grips less under the gas
   };
 }

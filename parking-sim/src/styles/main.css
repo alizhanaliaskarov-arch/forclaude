@@ -414,6 +414,13 @@ body:not(.race-mode) .race-only { display: none; }
 .lights.n4 i { background: #35d07f; box-shadow: 0 0 22px rgba(53, 208, 127, 0.7); }
 .slide { position: absolute; top: calc(74px + var(--safe-t)); left: 50%; transform: translateX(-50%); display: flex; align-items: baseline; gap: 10px; font: 800 46px/1 var(--sign-font); color: var(--accent); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); font-variant-numeric: tabular-nums; }
 .slide span { min-width: 2ch; font-size: 24px; color: #fff; }
+.counter { position: absolute; top: calc(132px + var(--safe-t)); left: 50%; width: 244px; height: 26px; margin-left: -122px; border-radius: 13px; background: var(--panel); }
+.counter::before { content: ''; position: absolute; left: 50%; top: 9px; width: 2px; height: 8px; margin-left: -1px; background: rgba(255, 255, 255, 0.5); }
+.counter i { position: absolute; left: 50%; box-sizing: border-box; }
+.counter .way { top: 3px; width: 38px; height: 20px; margin-left: -19px; border: 3px solid #fff; border-radius: 10px; }
+.counter .now { top: 6px; width: 8px; height: 14px; margin-left: -4px; border-radius: 4px; background: var(--accent); }
+.counter.caught .way { border-color: #58d27c; }
+.counter.lost .way { border-color: #ff5a47; }
 
 .radar {
   position: absolute;
@@ -757,6 +764,7 @@ body:not(.race-mode) .race-only { display: none; }
   .garage .panel { width: 100%; height: 60%; padding-left: calc(20px + var(--safe-l)); padding-right: calc(20px + var(--safe-r)); }
   .compass { top: calc(66px + var(--safe-t)); }
   .status { top: calc(122px + var(--safe-t)); width: max-content; }
+  .counter { top: calc(194px + var(--safe-t)); }
   .slide { top: calc(246px + var(--safe-t)); }
   .lights { top: calc(246px + var(--safe-t)); padding: 9px; }
   .lights i { width: 40px; height: 40px; }
@@ -794,7 +802,8 @@ body:not(.race-mode) .race-only { display: none; }
   .race span { font-size: 16px; }
   .race { top: calc(62px + var(--safe-t)); }
   .lights { top: calc(118px + var(--safe-t)); padding: 9px; }
-  .slide { top: calc(104px + var(--safe-t)); font-size: 38px; }
+  .counter { top: calc(130px + var(--safe-t)); }
+  .slide { top: calc(94px + var(--safe-t)); font-size: 34px; }
   .lights i { width: 40px; height: 40px; }
   .terms { margin-top: 6px; }
   .terms ol { gap: 2px; }

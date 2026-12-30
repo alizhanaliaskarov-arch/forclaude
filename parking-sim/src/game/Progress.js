@@ -30,11 +30,11 @@ export class Progress {
     this.money = 0;
     this.owned = new Set(); // ids of what was bought
     this.tuning = Object.fromEntries(CARS.map((c) => [c.id, stock()]));
-    this.setup = Object.fromEntries(CARS.map((c) => [c.id, { ...FACTORY, tyres: COMPOUNDS[0].id, tail: 0, mode: FIRST_MODE, lock: 0, hand: 0, gas: 0 }])); // of the springs, the kind of tyres, how easily the tail lets go, the mode of driving and what is set for DRIFT
+    this.setup = Object.fromEntries(CARS.map((c) => [c.id, { ...FACTORY, tyres: COMPOUNDS[0].id, tail: 0, mode: FIRST_MODE, lock: 0, hand: 0, gas: 0, swing: 0 }])); // of the springs, the kind of tyres, how easily the tail lets go, the mode of driving and what is set for DRIFT
     this.plates = Object.fromEntries(CARS.map((c, i) => [c.id, randomPlate(mulberry32(77 + i), { code: '01' })])); // id -> 01A123BC
     this.state = Object.fromEntries(CARS.map((c) => [c.id, { fuel: c.tank * 0.6, dirt: 0 }])); // litres, 0..1
     const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    this.settings = { sound: true, sensors: true, fps: false, manual: false, head: !calm, dice: true, effects: true };
+    this.settings = { sound: true, sensors: true, fps: false, manual: false, head: !calm, dice: true, effects: true, counter: true };
     this.sky = { ...FIRST_SKY }; // the hour and the weather
     try {
       const saved = JSON.parse(localStorage.getItem(KEY)) || {};

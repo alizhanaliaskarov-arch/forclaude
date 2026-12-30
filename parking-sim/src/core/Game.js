@@ -1296,6 +1296,7 @@ export class Game {
     this.car.model.mirrors.update(this.renderer, this.scene, this.car);
     this.post.render(this.renderer, this.scene, this.camera);
     this.hud.update(dt, this.car, this.input.lever, this.sensors, session);
+    this.hud.showCounter(sim, this.progress.settings.counter && !!session && !this.paused);
     if (session && !this.paused) {
       const cam = this.cameraController;
       this.camera.getWorldDirection(this._look);

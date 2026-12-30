@@ -64,6 +64,8 @@ export class Hud {
     this.fuelEl = $('fuelFill');
     this.doorsEl = $('btnDoors');
     this.slideEl = $('slide');
+    this.counterEl = $('counter');
+    [this.wayEl, this.nowEl] = this.counterEl.children;
     this.acc = 0;
     this.frames = 0;
     this.shown = {};
@@ -198,6 +200,24 @@ export class Hud {
     else if (prop === 'class') el.className = value;
     else if (prop === 'hidden') el.hidden = value;
     else el.style[prop] = value;
+  }
+
+  /**
+   * In a slide: where the car goes (the way) and where the front wheels point (now). One on the other, the slide
+   * comes to rest. It only shows, the wheels are turned by the driver.
+   */
+  showCounter(sim, on) {
+    const { drift = 0, speed, mode, spec } = sim;
+    const much = Math.abs(drift);
+    const slides = on && mode.id === 'drift' && speed > 3 && much > (this.counterEl.hidden ? 0.12 : 0.06);
+    this.set('counter', this.counterEl, 'hidden', !slides);
+    if (!slides) return;
+    const lock = Math.max(spec.steer.max, mode.steer.lock[0]) + mode.steer.lock[1];
+    const at = (angle) => `translateX(${(Math.max(-1, Math.min(1, -angle / lock)) * 100).toFixed(0)}px)`;
+    const now = sim.steer * spec.steer.max;
+    this.set('way', this.wayEl, 'transform', at(drift));
+    this.set('now', this.nowEl, 'transform', at(now));
+    this.set('caught', this.counterEl, 'class', `counter${much > lock ? ' lost' : Math.abs(now - drift) < 0.12 ? ' caught' : ''}`);
   }
 
   update(dt, car, lever, sensors, session) {

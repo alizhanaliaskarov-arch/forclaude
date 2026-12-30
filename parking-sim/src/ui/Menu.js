@@ -167,7 +167,7 @@ export class Menu {
   switches() {
     const s = this.progress.settings;
     const one = (key, text) => `<button type="button" class="switch" role="switch" aria-checked="${s[key]}" data-act="toggle:${key}"><i></i>${text}</button>`;
-    return `<details class="settings"><summary>Настройки</summary><div class="switches">${one('sound', 'Звук')}${one('manual', 'Механическая коробка')}${one('sensors', 'Парктроник')}${one('head', 'Живая камера в салоне')}${one('dice', 'Кубики на зеркале')}${one('effects', 'Мягкие тени и свечение')}${one('fps', 'Счётчик кадров')}</div></details>`;
+    return `<details class="settings"><summary>Настройки</summary><div class="switches">${one('sound', 'Звук')}${one('manual', 'Механическая коробка')}${one('sensors', 'Парктроник')}${one('counter', 'Подсказка руля в DRIFT')}${one('head', 'Живая камера в салоне')}${one('dice', 'Кубики на зеркале')}${one('effects', 'Мягкие тени и свечение')}${one('fps', 'Счётчик кадров')}</div></details>`;
   }
 
   /** The mode of driving, and how easily the tail of this car lets go. */

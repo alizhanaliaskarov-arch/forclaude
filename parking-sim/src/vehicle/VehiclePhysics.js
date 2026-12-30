@@ -21,12 +21,7 @@ export class VehiclePhysics {
     const { world } = physics;
 
     const body = R.RigidBodyDesc.dynamic()
-      .setAdditionalMassProperties(
-        spec.mass,
-        { x: 0, y: spec.comHeight, z: spec.axles + spec.comForward },
-        spec.inertia,
-        { x: 0, y: 0, z: 0, w: 1 },
-      )
+      .setAdditionalMassProperties(...this.weight())
       .setCcdEnabled(true)
       .setCanSleep(false);
     this.body = world.createRigidBody(body);
@@ -63,6 +58,12 @@ export class VehiclePhysics {
     this.mode = modeById('normal');
     this.dry = false; // no petrol: the last drops are enough to crawl
     this.reset();
+  }
+
+  /** The mass, its centre and the moments of inertia; `heft` of the mode is against turning round. */
+  weight(heft = 1) {
+    const { mass, comHeight, axles, comForward, inertia } = this.spec;
+    return [mass, { x: 0, y: comHeight, z: axles + comForward }, { ...inertia, y: inertia.y * heft }, { x: 0, y: 0, z: 0, w: 1 }];
   }
 
   /** Takes the car out of the world. */
@@ -255,7 +256,7 @@ export class VehiclePhysics {
       return { f: dot(r, f), l: dot(r, left) };
     });
     if (this.stable) this.steady(o.brake);
-    const jolts = tyres.solve(dt, { along: dot(v, f), side: dot(v, left), yaw: dot(spin, n), mass: spec.mass, inertia: spec.inertia.y }, {
+    const jolts = tyres.solve(dt, { along: dot(v, f), side: dot(v, left), yaw: dot(spin, n), mass: spec.mass, inertia: spec.inertia.y * (this.mode.heft || 1) }, {
       ...o, places, angle: this.angles, load: states.map((s) => s.load), soft: states.map((s) => s.soft), grip: this.grip,
     });
 
@@ -291,6 +292,7 @@ export class VehiclePhysics {
   }
 
   set mode(mode) {
+    if ((mode.heft || 1) !== (this.now?.heft || 1)) this.body.setAdditionalMassProperties(...this.weight(mode.heft), true);
     this.now = mode;
     this.drivetrain.mode = mode;
     this.tyres.setMode(mode);
