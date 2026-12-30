@@ -68,7 +68,8 @@ export function randomPlate(rnd, { kind = 'private', code } = {}) {
 // ---------------------------------------------------------------- the picture
 
 export const PLATE = { width: 520, height: 110, corner: 7 }; // millimetres
-const FIELD = { divider: 106.2, right: 464.8, blue: 513.4 }; // where the fields of the plate begin and end
+const DIVIDER = 106.2; // behind the code of the region
+const FLAG = { x: 467.5, y: 19, w: 38, h: 24.4 };
 // The middles of the symbols, in millimetres from the left edge, as on the plates that are issued.
 const CODE = [41.2, 78.7];
 const PLACES = { private: [143, 209, 260.5, 312, 379, 434], company: [138, 188.5, 239, 318.3, 376.2, 434.1] };
@@ -188,7 +189,7 @@ function print(g, number, ink, paper) {
   g.lineWidth = 3;
   box(g, 5.1, 5.1, PLATE.width - 10.2, PLATE.height - 10.2, 3);
   g.stroke();
-  g.fillRect(FIELD.divider - 1.35, 5, 2.7, PLATE.height - 10);
+  g.fillRect(DIVIDER - 1.35, 5, 2.7, PLATE.height - 10);
   for (const i of [0, 1]) symbol(g, number[i], CODE[i], (PLATE.height - TALL * SMALL) / 2, SMALL, paper);
   PLACES[kindOf(number).id].forEach((x, i) => symbol(g, number[i + 2], x, (PLATE.height - TALL) / 2, 1, paper));
 }
@@ -200,15 +201,9 @@ export function drawPlate(g, x, y, w, h, number) {
   g.scale(w / PLATE.width, h / PLATE.height);
   g.fillStyle = '#f5f6f4';
   g.fillRect(0, 0, PLATE.width, PLATE.height);
-  g.fillStyle = '#1746a8';
-  g.fillRect(FIELD.right, 6, FIELD.blue - FIELD.right, PLATE.height - 12);
-  const [fw, fh] = [38, 24.4];
-  const middle = (FIELD.right + FIELD.blue) / 2;
-  g.fillStyle = '#fff';
-  g.fillRect(middle - fw / 2 - 1, 18, fw + 2, fh + 2);
-  flag(g, middle - fw / 2, 19, fw, fh);
-  g.strokeStyle = '#fff';
-  for (const [i, c] of ['U', 'Z'].entries()) symbol(g, c, middle - 10.6 + i * 21.2, 62, 0.36, null, UZ[c], 11.5);
+  flag(g, FLAG.x, FLAG.y, FLAG.w, FLAG.h);
+  g.strokeStyle = '#1254ad';
+  for (const [i, c] of ['U', 'Z'].entries()) symbol(g, c, FLAG.x + FLAG.w / 2 + (i ? 10.9 : -10.9), 66.6, 0.34, null, UZ[c], 13);
   print(g, number, '#101113', '#f5f6f4');
   g.restore();
 }
