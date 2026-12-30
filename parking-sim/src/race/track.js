@@ -10,6 +10,8 @@ export const FINE = 1.5; // and in the finished line
 const LEAD = 30;
 const RUNOFF = 25;
 const BLOCKS = [...blocksOf(0), SITE];
+const VILLAGE = blocksOf(4);
+const blocksAt = (route) => (route?.chain ? VILLAGE : BLOCKS);
 
 /** Signed distance to a rectangle with rounded corners: [metres, outward normal x, z]. */
 function rounded(x, z, { x0, z0, x1, z1 }, r) {
@@ -24,8 +26,13 @@ function rounded(x, z, { x0, z0, x1, z1 }, r) {
   return dx > dz ? [dx - r, sx, 0] : [dz - r, 0, sz];
 }
 
-/** Metres from a point on the road to the nearest kerb; negative on the pavement. */
-export function toKerb(x, z) {
+/** Metres from a point on the road to the nearest kerb, or to the grass in the country; negative beyond it. */
+export function toKerb(x, z, route) {
+  if (route?.chain) {
+    // at a corner the asphalt is wider than the road: there only the kerbs count
+    const wide = route.corners.some(([a, b]) => Math.abs(a - x) < BOX && Math.abs(b - z) < BOX);
+    return Math.min(wide ? Infinity : HALF - nearest(route.road, x, z).d, ...VILLAGE.map((b) => rounded(x, z, b, R)[0]));
+  }
   let d = -rounded(x, z, OUTSIDE, R + HALF * 2)[0];
   for (const b of BLOCKS) d = Math.min(d, rounded(x, z, b, R)[0]);
   return d;
@@ -34,16 +41,19 @@ const OUTSIDE = { x0: TOWN.x0 - HALF, x1: TOWN.x1 + HALF, z0: TOWN.z0 - HALF, z1
 
 /** Nearest point of a chain of straight pieces. */
 function nearest(points, x, z) {
-  let best = null;
+  let [least, px, pz] = [Infinity, 0, 0];
   for (let i = 1; i < points.length; i++) {
-    const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
-    const l2 = (bx - ax) ** 2 + (bz - az) ** 2;
-    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2));
-    const [px, pz] = [ax + (bx - ax) * t, az + (bz - az) * t];
-    const d = Math.hypot(x - px, z - pz);
-    if (!best || d < best.d) best = { d, x: px, z: pz };
+    const a = points[i - 1];
+    const b = points[i];
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+    const qx = a[0] + dx * t;
+    const qz = a[1] + dz * t;
+    const d = (x - qx) * (x - qx) + (z - qz) * (z - qz);
+    if (d < least) [least, px, pz] = [d, qx, qz];
   }
-  return best;
+  return { d: Math.sqrt(least), x: px, z: pz };
 }
 
 /** Points every `step` metres along a chain; the last one is left out when it is closed. */
@@ -63,8 +73,8 @@ function sample(points, step, closed) {
 }
 
 /** Bends the middle line into the one with the gentlest curves that stays between the kerbs. */
-function relax(chain, closed) {
-  const pts = sample(chain, COARSE, closed);
+function relax(chain, closed, blocks, coarse = COARSE, edge = EDGE) {
+  const pts = sample(chain, coarse, closed);
   const n = pts.length;
   const at = (i) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
   // only points near a corner need the exact shape of the kerb
@@ -82,11 +92,11 @@ function relax(chain, closed) {
         p[1] = q.z + ((p[1] - q.z) * WIDE) / q.d;
       }
       if (corners.some(([x, z]) => Math.abs(x - p[0]) < 24 && Math.abs(z - p[1]) < 24)) {
-        for (const b2 of BLOCKS) {
+        for (const b2 of blocks) {
           const [s, nx, nz] = rounded(p[0], p[1], b2, R);
-          if (s >= EDGE || s < -9) continue;
-          p[0] += nx * (EDGE - s);
-          p[1] += nz * (EDGE - s);
+          if (s >= edge || s < -9) continue;
+          p[0] += nx * (edge - s);
+          p[1] += nz * (edge - s);
         }
       }
     }
@@ -193,7 +203,8 @@ export function lineOf(route) {
       chain[0] = [chain[0][0] - a[0] * LEAD, chain[0][1] - a[1] * LEAD];
       chain[chain.length - 1] = [chain.at(-1)[0] + b[0] * RUNOFF, chain.at(-1)[1] + b[1] * RUNOFF];
     }
-    const line = new Line(smooth(relax(chain, closed), closed), closed);
+    // the corners of the village follow each other closely: they need more points and more room
+    const line = new Line(smooth(relax(chain, closed, blocksAt(route), ...(route.chain ? [COARSE * 0.6, EDGE + 0.8] : [])), closed), closed);
     line.from = closed ? 0 : LEAD; // where the start and the finish are on it
     line.to = line.length - (closed ? 0 : RUNOFF);
     // how far one can move to either side of the line, for passing
@@ -201,7 +212,7 @@ export function lineOf(route) {
       const [[x, z], yaw] = [line.points[i], line.yaw[i]];
       for (let d = 0.5; d < 7; d += 0.5) {
         const [px, pz] = [x + Math.cos(yaw) * sign * d, z - Math.sin(yaw) * sign * d];
-        if (toKerb(px, pz) < EDGE - 0.15 || nearest(chain, px, pz).d > WIDE + 0.2) return d - 0.5;
+        if (toKerb(px, pz, route) < EDGE - 0.15 || nearest(chain, px, pz).d > WIDE + 0.2) return d - 0.5;
       }
       return 6.5;
     };
@@ -213,7 +224,7 @@ export function lineOf(route) {
 }
 
 /** The middle of the streets that are driven through, as a chain of points. */
-export const chainOf = (route) => [route.start, ...route.corners, route.finish || route.start];
+export const chainOf = (route) => route.chain?.map((p) => [...p]) || [route.start, ...route.corners, route.finish || route.start];
 
 const unit = (a, b) => {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -257,8 +268,9 @@ export function fenceAcross({ node, leg }) {
 /** Corners of the course: {x, z, from, to, right}: unit vectors of the ways in and out. */
 export function turnsOf(route) {
   const chain = chainOf(route);
-  return route.corners.map((c, i) => {
-    const [from, to] = [unit(chain[i], c), unit(c, chain[i + 2])];
+  return route.corners.map((c) => {
+    const i = chain.findIndex((p, k) => k && p[0] === c[0] && p[1] === c[1]);
+    const [from, to] = [unit(chain[i - 1], c), unit(c, chain[i + 1])];
     return { x: c[0], z: c[1], from, to, right: from[0] * to[1] - from[1] * to[0] > 0 };
   });
 }

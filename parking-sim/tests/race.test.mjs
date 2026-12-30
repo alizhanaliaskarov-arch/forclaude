@@ -7,7 +7,7 @@ import { CARS } from '../src/vehicle/specs.js';
 const parts = process.argv.slice(2);
 if (!parts.length) {
   // the longest first, four at a time
-  const jobs = ['ring', 'night', 'knockout', 'cup1', 'cup2', 'quarters', 'across', 'storm', 'cup0', 'duel', 'clock', 'straight', 'rush', 'drift', 'easydrift', 'park', 'trials', 'rules', 'wet', 'wetpark'];
+  const jobs = ['ring', 'night', 'country', 'knockout', 'cup1', 'cup2', 'quarters', 'across', 'storm', 'cup0', 'duel', 'clock', 'straight', 'rush', 'drift', 'easydrift', 'park', 'trials', 'rules', 'wet', 'wetpark'];
   let bad = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (jobs.length) {
@@ -112,8 +112,8 @@ for (const part of parts) {
     for (const event of EVENTS.flatMap((e) => (e.stages ? e.stages.map((s, i) => ({ ...stageOf(e, i), id: `cup${i}` })) : e.route ? [e] : []))) {
       const { line, start, gates, grid } = layoutOf(event);
       let least = Infinity;
-      for (let s = line.from; s <= line.to; s += 1) least = Math.min(least, toKerb(line.at(s).x, line.at(s).z));
-      check(`${event.id}: the line stays on the street`, least > 1.1 && toKerb(start.x, start.z) > 1.2, `${least.toFixed(1)} m to the kerb, ${gates.length} gates`);
+      for (let s = line.from; s <= line.to; s += 1) least = Math.min(least, toKerb(line.at(s).x, line.at(s).z, event.route));
+      check(`${event.id}: the line stays on the street`, least > 1.1 && toKerb(start.x, start.z, event.route) > 1.2, `${least.toFixed(1)} m to the kerb, ${gates.length} gates`);
       check(`${event.id}: the grid is not crowded`, grid.every((a, i) => grid.every((b, k) => i === k || Math.hypot(a.x - b.x, a.z - b.z) > (event.side ? 4 : 5))));
     }
     const event = eventById('snake');

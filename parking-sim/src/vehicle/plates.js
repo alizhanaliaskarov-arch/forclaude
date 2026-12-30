@@ -68,67 +68,83 @@ export function randomPlate(rnd, { kind = 'private', code } = {}) {
 // ---------------------------------------------------------------- the picture
 
 export const PLATE = { width: 520, height: 110, corner: 7 }; // millimetres
-const FIELD = { left: 9, divider: 92, right: 463, blue: 512 }; // where the fields of the plate begin and end
-const GLYPH = { width: 44, height: 75 };
+const FIELD = { divider: 106.2, right: 464.8, blue: 513.4 }; // where the fields of the plate begin and end
+// The middles of the symbols, in millimetres from the left edge, as on the plates that are issued.
+const CODE = [41.2, 78.7];
+const PLACES = { private: [143, 209, 260.5, 312, 379, 434], company: [138, 188.5, 239, 318.3, 376.2, 434.1] };
+const TALL = 75;
+const SMALL = 56 / TALL; // the code of the region
+const THICK = 9.5; // of the lying lines; the upright ones are heavier by
+const HEAVY = 12 / 9.5;
 
-// Every symbol is one stroke of the same thickness, drawn in a box of 44 x 75.
-const ROUND = 'M17.5 5.5H26.5A12 12 0 0 1 38.5 17.5V57.5A12 12 0 0 1 26.5 69.5H17.5A12 12 0 0 1 5.5 57.5V17.5A12 12 0 0 1 17.5 5.5Z';
+// The heavy type of plates, hard to tamper with: every symbol is a line drawn in a box 75 high,
+// 44.5 wide for a digit and 47.5 for a letter.
 const STROKES = {
-  0: ROUND,
-  1: 'M9 22L25.5 7V75',
-  2: 'M5.5 23V17.5A12 12 0 0 1 17.5 5.5H26.5A12 12 0 0 1 38.5 17.5V24Q38.5 30 34 35L7.5 69.5H42',
-  3: 'M5.5 21V17.5A12 12 0 0 1 17.5 5.5H25.5A12 12 0 0 1 37.5 17.5V24A12 12 0 0 1 25.5 36H16M25.5 36A13 13 0 0 1 38.5 49V57.5A12 12 0 0 1 26.5 69.5H17.5A12 12 0 0 1 5.5 57.5V53',
-  4: 'M25 0L7.5 51H44M31 30V75',
-  5: 'M40 5.5H8.5V35.5H25.5A13 13 0 0 1 38.5 48.5V56.5A13 13 0 0 1 25.5 69.5H17.5A12 12 0 0 1 5.5 57.5V54',
-  6: 'M37.5 20V17.5A12 12 0 0 0 25.5 5.5H17.5A12 12 0 0 0 5.5 17.5V57.5A12 12 0 0 0 17.5 69.5H26.5A12 12 0 0 0 38.5 57.5V45A12 12 0 0 0 26.5 33H17.5A12 12 0 0 0 5.5 45',
-  7: 'M3 5.5H36.5L16 75',
-  8: 'M18.5 5.5H25.5A11 11 0 0 1 36.5 16.5V24A11 11 0 0 1 25.5 35H18.5A11 11 0 0 1 7.5 24V16.5A11 11 0 0 1 18.5 5.5ZM17.5 35H26.5A12 12 0 0 1 38.5 47V57.5A12 12 0 0 1 26.5 69.5H17.5A12 12 0 0 1 5.5 57.5V47A12 12 0 0 1 17.5 35Z',
-  9: 'M6.5 55V57.5A12 12 0 0 0 18.5 69.5H26.5A12 12 0 0 0 38.5 57.5V17.5A12 12 0 0 0 26.5 5.5H17.5A12 12 0 0 0 5.5 17.5V30A12 12 0 0 0 17.5 42H26.5A12 12 0 0 0 38.5 30',
-  A: 'M5.2 75L18 5.5H26L38.8 75M9.5 52H34.5',
-  B: 'M6.5 5.5H24A12 12 0 0 1 36 17.5V23.5A12 12 0 0 1 24 35.5H6.5ZM6.5 35.5H25.5A13 13 0 0 1 38.5 48.5V56.5A13 13 0 0 1 25.5 69.5H6.5Z',
-  C: 'M38.5 23V17.5A12 12 0 0 0 26.5 5.5H17.5A12 12 0 0 0 5.5 17.5V57.5A12 12 0 0 0 17.5 69.5H26.5A12 12 0 0 0 38.5 57.5V52',
-  D: 'M6.5 5.5H23.5A15 15 0 0 1 38.5 20.5V54.5A15 15 0 0 1 23.5 69.5H6.5Z',
-  E: 'M41 5.5H6.5V69.5H41M6.5 36.5H36',
-  F: 'M41 5.5H6.5V75M6.5 37H35',
-  G: 'M38.5 21V17.5A12 12 0 0 0 26.5 5.5H17.5A12 12 0 0 0 5.5 17.5V57.5A12 12 0 0 0 17.5 69.5H26.5A12 12 0 0 0 38.5 57.5V41H22',
-  H: 'M6.5 0V75M37.5 0V75M6.5 37H37.5',
-  J: 'M37.5 0V57.5A12 12 0 0 1 25.5 69.5H18A12 12 0 0 1 6 57.5V51',
-  K: 'M6.5 0V75M39 0L10 43M18 32L40 75',
-  L: 'M6.5 0V69.5H41',
-  M: 'M5.8 75V0M38.2 75V0M7 3L22 40L37 3',
-  N: 'M6 75V0M38 75V0M8 3L36 72',
-  O: 'M22 5.5A16.5 16.5 0 0 1 38.5 22V53A16.5 16.5 0 0 1 5.5 53V22A16.5 16.5 0 0 1 22 5.5Z',
-  P: 'M6.5 75V5.5H25.5A13 13 0 0 1 38.5 18.5V28A13 13 0 0 1 25.5 41H6.5',
-  Q: 'M22 5.5A16.5 16.5 0 0 1 38.5 22V53A16.5 16.5 0 0 1 5.5 53V22A16.5 16.5 0 0 1 22 5.5ZM24 52L42 75',
-  R: 'M6.5 75V5.5H25.5A13 13 0 0 1 38.5 18.5V27A13 13 0 0 1 25.5 40H6.5M22 40L38.5 75',
-  S: 'M37.5 21V17.5A12 12 0 0 0 25.5 5.5H18.5A12 12 0 0 0 6.5 17.5V22Q6.5 30 14 33L30.5 40.5Q38.5 44 38.5 52V57.5A12 12 0 0 1 26.5 69.5H17.5A12 12 0 0 1 5.5 57.5V53',
-  T: 'M2 5.5H42M22 5.5V75',
-  U: 'M6 0V54.5A15 15 0 0 0 21 69.5H23A15 15 0 0 0 38 54.5V0',
-  V: 'M5 0L18.5 70H25.5L39 0',
-  W: 'M4.4 0L11 70H14L22 24L30 70H33L39.6 0',
-  X: 'M5.5 0L38.5 75M38.5 0L5.5 75',
-  Y: 'M5 0L22 40L39 0M22 38V75',
-  Z: 'M3 5.5H37L7 69.5H41',
+  0: 'M15 4.75H29.5A9 9 0 0 1 38.5 13.75V61.25A9 9 0 0 1 29.5 70.25H15A9 9 0 0 1 6 61.25V13.75A9 9 0 0 1 15 4.75Z',
+  1: 'M0 20.2H7Q10 20.2 12 18L26.5 3V70M0 70.25H44.5',
+  2: 'M9 21.5V17A12.5 12.25 0 0 1 21.5 4.75H26A12.5 12.25 0 0 1 38.5 17C38.5 41 6.3 49 6.3 66V70.25H44.5',
+  3: 'M3 4.75H37.5L20.5 30V35.7H26A12.5 12.5 0 0 1 38.5 48.2V57.75A12.5 12.5 0 0 1 26 70.25H18.5A12.5 12.5 0 0 1 6 57.75V52.5',
+  4: 'M31 -2L6.6 46V55.75H44.5M33 35V75',
+  5: 'M44.5 4.75H6V34.25H13Q16 30.2 23 30.2C34 30.2 38.5 38 38.5 50C38.5 62 32 70.25 21 70.25C11 70.25 6 64.5 6 55.5',
+  6: 'M29.5 -2C16 17 6 34 6 50A16.25 20.25 0 0 0 38.5 50C38.5 38 33 31.6 24 31.6Q13.5 31.6 9 39',
+  7: 'M6 21V4.75H38V12L18.5 50Q15.5 56 15.5 62V75',
+  8: 'M22.25 4.75C32 4.75 35.5 9 35.5 18.5C35.5 28 31 32.9 22.25 32.9C13.5 32.9 9 28 9 18.5C9 9 13 4.75 22.25 4.75ZM22.25 32.9C33 32.9 38.5 39 38.5 50.5C38.5 64 33 70.25 22.25 70.25C11.5 70.25 6 64 6 50.5C6 39 11.5 32.9 22.25 32.9Z',
+  9: 'M15 77C28.5 58 38.5 41 38.5 25A16.25 20.25 0 0 0 6 25C6 37 11.5 43.4 20.5 43.4Q31 43.4 35.5 36',
+  A: 'M5.8 75L19.6 4.75H27.9L41.7 75M11 55H36.5',
+  B: 'M6 4.75H25C34 4.75 38 9.5 38 18C38 28 33 35.5 25 35.5H6ZM6 35.5H27C36.5 35.5 41.5 42 41.5 52.5C41.5 64 36 70.25 26 70.25H6Z',
+  C: 'M38.5 22.5V4.75H17A11 11 0 0 0 6 15.75V52C6 64 12 70.25 23.75 70.25C35.5 70.25 41.5 63.5 41.5 49',
+  D: 'M0 4.75H30A11.5 11.5 0 0 1 41.5 16.25V56.25A14 14 0 0 1 27.5 70.25H0M11 4.75V70.25',
+  E: 'M47.5 4.75H6V70.25H47.5M6 31.25H35.5',
+  F: 'M47.5 4.75H17A11 11 0 0 0 6 15.75V75M6 42.5H35.5',
+  G: 'M38.5 17.5V15A10.25 10.25 0 0 0 28.3 4.75H17A11 11 0 0 0 6 15.75V58C6 66.5 12 70.25 20 70.25C29 70.25 36 66 41.5 59M41.5 75V39.25H21',
+  H: 'M6 0V75M41.5 0V75M6 34H41.5',
+  J: 'M16 4.75H41.5V56.25A14 14 0 0 1 27.5 70.25H18A12 12 0 0 1 6 58.25V49',
+  K: 'M6 0V75M43 -2L14 39M19 32L43 77',
+  L: 'M6 0V70.25H41.5V51.5',
+  M: 'M5.5 75V0M42 75V0M8 -1L23.75 41L39.5 -1',
+  N: 'M5.5 75V0M42 75V0M8.5 0L39 75',
+  O: 'M23.75 4.75C36 4.75 41.5 18 41.5 41C41.5 61.5 36 70.25 23.75 70.25C11.5 70.25 6 61.5 6 41C6 18 11.5 4.75 23.75 4.75Z',
+  P: 'M0 4.75H27A14.5 14.5 0 0 1 41.5 19.25V26C41.5 38 36 44.25 26 44.25H10M10 4.75V75',
+  Q: 'M23.75 4.75C36 4.75 41.5 10 41.5 18V44C41.5 59 36 70.25 23.75 70.25C12 70.25 6 62 6 50V18C6 10 12 4.75 23.75 4.75ZM22 49.5H27L46 77',
+  R: 'M6 75V4.75H27A11.5 11.5 0 0 1 38.5 16.25V24.5C38.5 31.5 34 35.5 22 35.5H6M22 35.5L42.5 77',
+  S: 'M38.5 18C38.5 9 33 4.75 23.75 4.75C14.5 4.75 9 9 9 18C9 40 41.5 36 41.5 56C41.5 66 35 70.25 24 70.25C12 70.25 6 65 6 54',
+  T: 'M0 5.5H47.5M23.75 5V75',
+  U: 'M6 0V54C6 65 11 70.25 20 70.25C29 70.25 36 65 41.5 57M41.5 0V75',
+  V: 'M5.8 0L19.6 70.25H27.9L41.7 0',
+  W: 'M5 0L11.5 71H14L23.75 28L33.5 71H36L42.5 0',
+  X: 'M6 -1L41.5 76M41.5 -1L6 76',
+  Y: 'M5.5 -1L23.75 41L42 -1M23.75 40V75',
+  Z: 'M1 4.75H38.5L8 70.25H47.5',
 };
-const THICK = { M: 9.4, N: 9.6, W: 8.4, X: 10 };
+const UZ = { U: 'M6 0V52C6 64 12 70.25 23.75 70.25C35.5 70.25 41.5 64 41.5 52V0', Z: STROKES.Z }; // plain and bold beside the flag
+const THIN = { M: 8, N: 8.4, W: 8.2, X: 9, K: 9 };
+const wide = (s) => (s >= '0' && s <= '9' ? 44.5 : 47.5);
 
-function symbol(g, s, x, y, scale, paper) {
+/** One symbol, `x` is its middle and `y` its upper edge. */
+function symbol(g, s, x, y, scale, paper, shape = STROKES[s], pen = THIN[s] ?? THICK) {
   g.save();
-  g.translate(x, y);
+  g.translate(x - (wide(s) / 2) * scale, y);
   g.scale(scale, scale);
-  g.lineWidth = THICK[s] ?? 10.6;
-  g.lineJoin = 'miter';
-  g.miterLimit = 3;
   // the ends are cut off level with the line
   g.beginPath();
-  g.rect(-2, 0, GLYPH.width + 4, GLYPH.height);
+  g.rect(-1, 0, wide(s) + 2, TALL);
   g.clip();
-  g.stroke(new Path2D(STROKES[s]));
+  // the pen is broader than it is high
+  const narrowed = (d) => {
+    const p = new Path2D();
+    p.addPath(new Path2D(d), new DOMMatrix([1 / HEAVY, 0, 0, 1, 0, 0]));
+    return p;
+  };
+  g.scale(HEAVY, 1);
+  g.lineWidth = pen;
+  g.lineJoin = 'miter';
+  g.miterLimit = 3;
+  g.stroke(narrowed(shape));
   if (s === '0') {
     // the slot that tells a nought from an O
     g.strokeStyle = paper;
-    g.lineWidth = 4.4;
-    g.stroke(new Path2D('M24 21L42 -1'));
+    g.lineWidth = 5;
+    g.stroke(narrowed('M30 21.5L47 8'));
   }
   g.restore();
 }
@@ -169,25 +185,12 @@ function box(g, x, y, w, h, r) {
 /** The black symbols and lines that are pressed out of the metal. */
 function print(g, number, ink, paper) {
   g.strokeStyle = g.fillStyle = ink;
-  g.lineWidth = 3.4;
-  box(g, 3.7, 3.7, PLATE.width - 7.4, PLATE.height - 7.4, 6);
+  g.lineWidth = 3;
+  box(g, 5.1, 5.1, PLATE.width - 10.2, PLATE.height - 10.2, 3);
   g.stroke();
-  g.fillRect(FIELD.divider - 1.6, 4, 3.2, PLATE.height - 8);
-  // the code is smaller than the rest and stands on the same middle line
-  const small = 0.76;
-  const wide = GLYPH.width * small;
-  const gap = 5;
-  const from = (FIELD.left + FIELD.divider - 2 - wide * 2 - gap) / 2;
-  for (let i = 0; i < 2; i++) symbol(g, number[i], from + i * (wide + gap), (PLATE.height - GLYPH.height * small) / 2, small, paper);
-  const { groups } = kindOf(number);
-  const [near, far] = [8, 24]; // between two symbols, between two groups
-  const total = 6 * GLYPH.width + (6 - groups.length) * near + (groups.length - 1) * far;
-  let x = (FIELD.divider + FIELD.right - total) / 2;
-  let at = 2;
-  for (const n of groups) {
-    for (let i = 0; i < n; i++, x += GLYPH.width + near) symbol(g, number[at++], x, (PLATE.height - GLYPH.height) / 2, 1, paper);
-    x += far - near;
-  }
+  g.fillRect(FIELD.divider - 1.35, 5, 2.7, PLATE.height - 10);
+  for (const i of [0, 1]) symbol(g, number[i], CODE[i], (PLATE.height - TALL * SMALL) / 2, SMALL, paper);
+  PLACES[kindOf(number).id].forEach((x, i) => symbol(g, number[i + 2], x, (PLATE.height - TALL) / 2, 1, paper));
 }
 
 /** Draws a plate into the area x, y, w, h. */
@@ -198,16 +201,14 @@ export function drawPlate(g, x, y, w, h, number) {
   g.fillStyle = '#f5f6f4';
   g.fillRect(0, 0, PLATE.width, PLATE.height);
   g.fillStyle = '#1746a8';
-  g.fillRect(FIELD.right, 5, FIELD.blue - FIELD.right, PLATE.height - 10);
+  g.fillRect(FIELD.right, 6, FIELD.blue - FIELD.right, PLATE.height - 12);
   const [fw, fh] = [38, 24.4];
   const middle = (FIELD.right + FIELD.blue) / 2;
   g.fillStyle = '#fff';
-  g.fillRect(middle - fw / 2 - 1, 25, fw + 2, fh + 2);
-  flag(g, middle - fw / 2, 26, fw, fh);
-  g.save();
+  g.fillRect(middle - fw / 2 - 1, 18, fw + 2, fh + 2);
+  flag(g, middle - fw / 2, 19, fw, fh);
   g.strokeStyle = '#fff';
-  for (const [i, s] of ['U', 'Z'].entries()) symbol(g, s, middle - 16.5 + i * 17.6, 59, 0.35, '#1746a8');
-  g.restore();
+  for (const [i, c] of ['U', 'Z'].entries()) symbol(g, c, middle - 10.6 + i * 21.2, 62, 0.36, null, UZ[c], 11.5);
   print(g, number, '#101113', '#f5f6f4');
   g.restore();
 }

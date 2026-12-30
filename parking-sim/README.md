@@ -92,8 +92,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - Crashes dent the car where it was hit. In the city the damage stays: a hard frontal crash weakens the engine, a hit at a
   front wheel makes the car pull to one side. The workshop next to the filling station repairs it: drive there and stop, or
   call the tow truck from the pause screen. Tasks always start with a whole car.
-- «Испытания и гонки»: seventeen contests on closed streets. Four trials against the clock (slalom, stop box, reversing, figure of eight),
-  a drift for points, six races against three to five rivals (one in the rain, one at night), and a drive through open traffic.
+- «Испытания и гонки»: eighteen contests on closed streets. Four trials against the clock (slalom, stop box, reversing, figure of eight),
+  a drift for points, seven races against three to five rivals (one in the rain, one at night, one through the country and the village), and a drive through open traffic.
   With rules of their own: a quarter mile and a duel against one rival, a knockout where the last of every lap is out, gates that add
   seconds to a clock. The rivals of the first three are matched to the player's car. A cup adds up the points of three races. Gold, silver and bronze pay a prize once,
   a better medal pays the difference. A cone costs 2 s, a touched car 5 s. Afterwards the car is repaired for free.
@@ -150,7 +150,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   How much of this help there is, the player says («Занос» in the garage tab «Ходовая» and on the pause screen, `slides.js`): no slides at all,
   easy (the default: the castor and the gas catch the car by themselves), normal or none. «Корма срывается» moves the grip of each car's tail by up to three steps.
 - **Number plates** (`plates.js`, `PlateMount.js`). The one-row plates of Uzbekistan, 520 x 110 mm: a private car has `01 A 123 BC`, an organisation
-  `01 123 ABC`; the two are never mixed, the letter I and the digits 000 are refused. The symbols are strokes drawn in code, pressed out with a
+  `01 123 ABC`; the two are never mixed, the letter I and the digits 000 are refused. The symbols, their sizes and places follow the plates
+  that are issued (heavy type, code 56 mm, the rest 75 mm high); they are strokes drawn in code, pressed out with a
   normal map; the sheet and its black holder are real geometry that follows dents, throws a shadow and is lit by a lamp at the back. The garage tab
   «Номер» edits them with a live picture, every car keeps its own. Parked cars, traffic and buses (an organisation) wear random ones.
 - **Tuning.** Engine, brakes, suspension with tyres, and weight, three steps each, free and reversible. It changes the numbers of the physics;
@@ -202,7 +203,7 @@ src/world/regions.js          the parts of the world that share the lamp map and
 src/city/                     network (lanes, lights), Traffic (who drives how), TrafficBodies (physics), TrafficCars (looks),
                               CityDrive (trips and faults), places, route, TownGround, Buildings, TownProps,
                               CarWash (building and gantry), Hose (from the pump to the car)
-src/race/events.js            the seventeen contests: courses, medals, prizes, rivals. Add one here
+src/race/events.js            the eighteen contests: courses, medals, prizes, rivals. Add one here
 src/race/                     track (racing line), Pilot (drives along it), Rivals, Contest (rules), Course, boards, cones
 src/audio/Sound.js            starter, turbine, tyres, wind, sensors, crash, other cars; all synthesised
 src/audio/engines.js          works out loops of every engine, cylinder by cylinder; EngineVoice.js plays and blends them

@@ -1,6 +1,7 @@
 // The contests: what they are called, where they are held, what has to be done, what the medals take.
 // Plain data and the positions that follow from it; no rendering here.
 import { WET_TIME } from '../world/atmosphere.js';
+import { FIELD_ROAD, FOREST_ROAD } from '../city/highway.js';
 import { chainOf, closings, fenceAcross, lineOf, lineThrough, turnsOf } from './track.js';
 
 const EAST = Math.PI / 2;
@@ -48,6 +49,20 @@ const STRAIGHT = { id: 'straight', start: [-270, -180], corners: [], finish: [13
 const ZIGZAG = { id: 'zigzag', start: [300, -110], corners: [[300, -10], [150, -10], [150, 161], [300, 161], [300, 300], [0, 300], [0, 430], [-150, 430], [-150, 300], [-300, 300]], finish: [-300, 200] };
 const NIGHT = { id: 'night', start: [-300, 60], corners: [[-300, 161], [-150, 161], [-150, 300], [0, 300], [0, 430], [300, 430], [300, 161], [150, 161], [150, -180]], finish: [-60, -180] };
 const RUSH = { id: 'rush', start: [-60, -180], corners: [[-150, -180], [-150, 161], [150, 161], [150, 430], [-150, 430], [-150, 300]], finish: [-35, 300] };
+
+/** A stretch of a road that winds, as points of a chain. */
+const stretch = (road, from, to) => {
+  const n = Math.round(Math.abs(to - from) / 14);
+  return Array.from({ length: n + 1 }, (_, i) => road.at(from + ((to - from) * i) / n)).map(({ x, z }) => [x, z]);
+};
+/** Out of the city through the fields, three corners in the village, and through the wood to the works. */
+const COUNTRY = (() => {
+  const corners = [[-90, -500], [-30, -500], [-30, -560]];
+  const chain = [...stretch(FIELD_ROAD, FIELD_ROAD.length - 42, 0).slice(0, -1), ...corners, ...stretch(FOREST_ROAD, 0, FOREST_ROAD.length - 60).slice(1)];
+  // the road goes on in front of the start and behind the finish
+  const road = [...stretch(FIELD_ROAD, FIELD_ROAD.length, FIELD_ROAD.length - 42).slice(0, -1), ...chain, ...stretch(FOREST_ROAD, FOREST_ROAD.length - 60, FOREST_ROAD.length).slice(1)];
+  return { id: 'country', chain, road, corners, start: chain[0], finish: chain.at(-1) };
+})();
 
 /**
  * kind: 'trial' against the clock, 'drift' for points, 'race' against others, 'rush' through the traffic.
@@ -140,6 +155,11 @@ export const EVENTS = [
     rivals: [['bmw', 0.84, { engine: 1, chassis: 1 }], ['landcruiser', 0.88, { engine: 2, chassis: 1 }], ['mercedes', 0.9, { engine: 2, chassis: 2 }], ['bmw', 0.9, { engine: 3, chassis: 2 }], ['mercedes', 0.92, { engine: 3, chassis: 3, brakes: 2 }]],
   },
   {
+    id: 'country', kind: 'race', title: 'По загороду', where: 'Из Громова через Сосновку к промзоне', prize: 16000, route: COUNTRY, laps: 1, sky: { time: 'sunset', weather: 'clear' },
+    tip: 'Поля, три поворота в деревне и быстрая лесная дорога. Отбойников нет: улетите на траву — потеряете скорость.',
+    rivals: [['bmw', 0.88, { engine: 2, chassis: 2 }], ['mercedes', 0.85, { engine: 2, chassis: 1 }], ['bmw', 0.81, { engine: 1, chassis: 1 }], ['landcruiser', 0.78, { engine: 1, chassis: 1 }]], // the quickest in front: there is little room for a queue
+  },
+  {
     id: 'cup', kind: 'cup', title: 'Кубок города', where: 'Три гонки подряд', prize: 20000,
     tip: 'За места дают 5, 3, 2 и 1 очко. У кого после трёх этапов больше, тот забирает кубок.',
     stages: [
@@ -169,6 +189,7 @@ const direction = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
 
 /** Gates across the streets of a route, about every 70 m and never on a junction; the last is the finish. */
 function gatesOf(route) {
+  if (route.chain) return countryGates(route);
   const chain = chainOf(route);
   const gates = [];
   for (let i = 1; i < chain.length; i++) {
@@ -193,6 +214,25 @@ function gatesOf(route) {
   gates.push({ x: b[0], z: b[1], yaw: direction(a, b), w: 11, finish: true });
   // two gates too close to each other are one
   return gates.filter((g, i) => g.finish || Math.hypot(gates[i + 1].x - g.x, gates[i + 1].z - g.z) > 18);
+}
+
+/** The same along a winding road, away from the corners. */
+function countryGates({ chain, corners }) {
+  const gates = [];
+  let since = 0;
+  for (let i = 1; i < chain.length; i++) {
+    const [a, b] = [chain[i - 1], chain[i]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const [x, z] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    since += l;
+    const last = i === chain.length - 1;
+    if (last) gates.push({ x: b[0], z: b[1], yaw: direction(a, b), w: 11, finish: true });
+    else if (since > 78 && chain.length - i > 4 && corners.every((c) => Math.hypot(c[0] - x, c[1] - z) > 22)) {
+      gates.push({ x, z, yaw: direction(a, b), w: 12 });
+      since = 0;
+    }
+  }
+  return gates;
 }
 
 export const LANES = 2.3; // metres from the middle, for a start side by side
