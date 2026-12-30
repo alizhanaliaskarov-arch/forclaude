@@ -6,6 +6,7 @@ import { Paving } from '../world/Paving.js';
 import { share, shared } from '../world/ambience.js';
 import { finish, fractalNoise, grassTextures, makeCanvas, noiseTexture } from '../world/textures.js';
 import { layOut } from './layout.js';
+import { EDGE, buildFields, buildHills } from './countryside.js';
 import { RIVER } from './map.js';
 import { Streets, ribbon } from './Streets.js';
 import { Town } from './Town.js';
@@ -69,7 +70,8 @@ export class Metro {
     this.group.add(this.town.group);
     paving.build(this.group);
     this.distant = [];
-    for (const { kind, mesh } of paving.zones) this.fade(mesh, { asphalt: 2600, slabs: 1100, kerbs: 420 }[kind] ?? 420);
+    for (const { kind, mesh } of paving.zones) this.fade(mesh, { asphalt: 2600, slabs: 1100, kerbs: 420 }[kind] * (quality.name === 'high' ? 1 : 0.6) || 420);
+    if (quality.name !== 'high') for (const { kind, mesh } of paving.zones) if (kind === 'kerbs') mesh.castShadow = false;
 
     const grass = grassTextures(quality.textureSize, anisotropy);
     for (const t of [grass.map, grass.normalMap]) t.repeat.setScalar(2.5);
@@ -97,20 +99,33 @@ export class Metro {
     this.lawns().forEach((g, i) => lay(g, `lawn-${i}`));
     lay(mergeGeometries(streets.banks), 'banks');
 
+    this.group.add(buildHills(), buildFields(this.lots.fields));
+
     const rubber = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     rubber.onBeforeCompile = share;
     const bumps = bumpsMesh(this.lots.humps, rubber);
+    bumps.castShadow = false;
     bumps.receiveShadow = true;
     this.group.add(bumps);
 
     const concrete = new THREE.MeshStandardMaterial({ map: concreteTexture(quality.textureSize / 2, anisotropy), roughness: 0.92, side: THREE.DoubleSide });
     concrete.onBeforeCompile = share;
-    const wall = new THREE.Mesh(mergeGeometries([...streets.concrete, ...this.quays()]), concrete);
-    wall.name = 'concrete';
-    wall.castShadow = wall.receiveShadow = true;
-    this.group.add(wall, this.water());
+    const squares = new Map(); // so that only what is near is drawn
+    for (const g of [...streets.concrete, ...this.quays()]) {
+      g.computeBoundingBox();
+      const { min, max } = g.boundingBox;
+      const key = `${Math.floor((min.x + max.x) / 1200)},${Math.floor((min.z + max.z) / 1200)}`;
+      (squares.get(key) || squares.set(key, []).get(key)).push(g);
+    }
+    for (const list of squares.values()) {
+      const wall = new THREE.Mesh(mergeGeometries(list), concrete);
+      wall.name = 'concrete';
+      wall.castShadow = wall.receiveShadow = true;
+      this.group.add(wall);
+    }
+    this.group.add(this.water());
     this.solids = [...streets.solids, ...quaySolids(), ...lotSolids(this.lots), ...this.town.solids];
-    for (const [x, z, w, d] of [[-END, 0, 2, 2 * END], [END, 0, 2, 2 * END], [0, -END + 300, 2 * END, 2], [0, END - 300, 2 * END, 2]]) this.solids.push({ type: 'box', x, z, w, d, h: 30 });
+    for (const [x, z, w, d] of [[-EDGE.x, 0, 2, 2 * END], [EDGE.x, 0, 2, 2 * END], [0, -EDGE.z, 2 * END, 2], [0, EDGE.z, 2 * END, 2]]) this.solids.push({ type: 'box', x, z, w, d, h: 30 });
   }
 
   /** Grass on both sides of the river, in broad strips. */

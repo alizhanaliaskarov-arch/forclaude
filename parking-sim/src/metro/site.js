@@ -46,8 +46,8 @@ export class MetroSite {
     this.lamps = graph.nodes.filter((n) => n.lights);
     // in front of the showroom next to the centre
     const s = this.salons[1];
-    this.home = { ...from(lots.salons[1], 27.6, -11), yaw: lots.salons[1].yaw + 2.45 };
-    this.start = { x: s.x, z: s.z, yaw: s.yaw };
+    this.home = { ...from(lots.salons[1], -4, 27), yaw: lots.salons[1].yaw + 0.45 };
+    this.start = { ...this.home, yaw: this.home.yaw + 1.5 }; // the nose towards the street
     this.cones = lots.slalom.map((c) => [c.x, c.z]);
     this.starts = [this.start, ...this.salons.map(({ x, z, yaw }) => ({ x, z, yaw }))];
   }
@@ -199,7 +199,7 @@ export class MetroSite {
       const g = out ? FIELD_GATE : this.gateOf(yard, pose.x, pose.z);
       lead = Object.assign([{ x: g.inside[0], z: g.inside[1] }, { x: g.x, z: g.z }], { road: g.road });
     }
-    return this.routes.find(pose, { ...spot, gate: field ? FIELD_GATE : spot.yard ? this.gateOf(spot.yard, spot.x, spot.z) : null }, lead);
+    return this.routes.find(pose, { ...spot, gate: field ? { ...FIELD_GATE, inside: [-40, 1617], via: [spot.x, 1617] } : /* past the row of parked cars */ spot.yard ? this.gateOf(spot.yard, spot.x, spot.z) : null }, lead);
   }
 
   // ---------------------------------------------------------------- red lights

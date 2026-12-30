@@ -53,7 +53,7 @@ function trip(spec, from, spot, count = 0, seed = 1) {
   const line = [];
   for (let d = 0; d < length; d += 1) line.push(along({ points }, d));
   // to the kerb, or to the gate of the yard: between parked cars this simple driver is lost
-  const last = line.length - 1 - (spot.kind === 'bay' ? 14 : spot.yard ? 14 + Math.hypot(points.at(-2)[0] - spot.x, points.at(-2)[1] - spot.z) : 5);
+  const last = line.length - 1 - (spot.kind === 'bay' || spot.name === 'Аэродром' ? 14 : spot.yard ? 14 + Math.hypot(points.at(-2)[0] - spot.x, points.at(-2)[1] - spot.z) : 5);
   let [d, hits, stuck, t, top, air] = [0, 0, 0, 0, 0, 0];
   const where = [];
   let was = false;
@@ -70,6 +70,7 @@ function trip(spec, from, spot, count = 0, seed = 1) {
       want = Math.min(want, Math.sqrt(2.6 / Math.max(0.004, turn) + 2 * 2.6 * Math.max(0, k - 3)));
     }
     if (Math.abs(err) > 0.35) want = Math.min(want, 4);
+    else if (Math.abs(err) > 0.1) want = Math.min(want, Math.max(5, p.speed)); // no more gas before the bend is over
     for (const h of site.lots.humps) if (Math.hypot(h.x - p.x, h.z - p.z) < 12) want = Math.min(want, 6);
     if (d > last - 25) want = Math.min(want, 5);
     for (const c of traffic.cars) {

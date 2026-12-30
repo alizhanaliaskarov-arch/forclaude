@@ -44,6 +44,7 @@ export function paintCity({ lots }, x, z, size, k) {
     g.fillRect(i * S, j * S, S + 0.5, S + 0.5);
   }
   const near = (o, m = 60) => o.x > x - m && o.x < x + size + m && o.z > z - m && o.z < z + size + m;
+  for (const f of lots.fields) if (near(f, 130)) plate(g, f, f.w, f.d, C[f.crop] || (f.crop === 'plough' ? '#5f5240' : '#48663c'));
   line(g, lineOf(RIVER).pts, 2 * RIVER.half, C.water);
   for (const p of lots.pads) if (near(p, 140) && p.kind !== 'drive') plate(g, p, p.w, p.d, C.yard);
   g.fillStyle = C.yard;

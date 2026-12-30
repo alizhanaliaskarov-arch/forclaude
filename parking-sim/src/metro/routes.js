@@ -139,7 +139,7 @@ export class Routes {
       }
     }
     const head = lead ? lead.map((p) => [p.x, p.z]) : [];
-    const tail = to.gate ? [[to.gate.x, to.gate.z], ...(to.gate.inside ? [to.gate.inside] : [])] : [];
+    const tail = to.gate ? [[to.gate.x, to.gate.z], ...(to.gate.inside ? [to.gate.inside] : []), ...(to.gate.via ? [to.gate.via] : [])] : [];
     return measure([...(lead ? [[from.x, from.z]] : []), ...head, ...points, ...tail, [to.x, to.z]]);
   }
 }

@@ -907,7 +907,7 @@ export class Game {
     this.varySky();
     this.freshSky();
     this.mode = 'free';
-    this.place(this.home);
+    this.place(this.site.start);
     this.hud.setMode(null);
     this.lighting.setShadowRadius(this.quality.name === 'high' ? 70 : 52);
     this.city.start(this.car.spec, this.car.sim.pose());

@@ -582,6 +582,41 @@ export function layLots({ nodes, edges }) {
   plant(620, -1290, 90, -430, 930, 4, 5, 'flats');
   plant(260, -430, -390, 430, 400, 5, 4);
   plant(120, 740, -470, 1300, 940, 5, 5);
+  // fields along the country roads
+  out.fields = [];
+  const KINDS = ['wheat', 'clover', 'sunflowers', 'plough'];
+  for (const id of ['k1', 'k2', 'k3', 'k4']) {
+    const { path, edge } = ROADS.find((r) => r.id === id);
+    for (const k of [-1, 1]) for (let s = 130; s < path.length - 130; s += 150) {
+      if (rnd() < 0.3) continue;
+      const [w, d] = [110 + rnd() * 70, 132]; // away from the road, along it
+      const p = path.at(s, k * (edge + 16 + w / 2));
+      const f = { x: p.x, z: p.z, yaw: p.yaw, w, d, crop: KINDS[Math.floor(rnd() * 4)] };
+      let clear = Math.abs(f.x) < 2010 && Math.abs(f.z) < 1810 && !taken.hits(f, 8);
+      for (let a = -w / 2; clear && a <= w / 2; a += w / 6) for (let b = -d / 2; b <= d / 2; b += d / 6) {
+        const q = from(f, a, b);
+        if (room.at(q.x, q.z) < 9) clear = false;
+      }
+      if (!clear) continue;
+      taken.add(f);
+      out.fields.push(f);
+    }
+    // poplars in a row on one side, stretch by stretch
+    for (let s = 70; s < path.length - 70; s += 13) {
+      const k = Math.sin(s / 190 + id.charCodeAt(1)) > 0 ? 1 : -1;
+      if (Math.sin(s / 77 + id.charCodeAt(1) * 3) < -0.35) continue;
+      const p = path.at(s, k * (edge + 6.5));
+      if (room.at(p.x, p.z) > 4.5 && !taken.hits({ x: p.x, z: p.z, yaw: 0, w: 1, d: 1 }, 2)) wild(p.x, p.z, rnd() < 0.8);
+    }
+  }
+  { // small woods on both sides of the ring road
+    const { path, edge } = ROADS.find((r) => r.id === 'ring');
+    for (let s = 0; s < path.length; s += 62) for (const k of [-1, 1]) {
+      if (rnd() < 0.35) continue;
+      const p = path.at(s, k * (edge + 34 + rnd() * 30));
+      plant(7 + Math.floor(rnd() * 9), p.x - 24, p.z - 24, p.x + 24, p.z + 24, 9, 4);
+    }
+  }
   // woods outside the ring: clusters
   for (let i = 0; i < 210; i++) {
     const a = rnd() * Math.PI * 2;

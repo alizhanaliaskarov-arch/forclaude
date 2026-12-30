@@ -28,6 +28,7 @@ and stage 33 (a third town with skyscrapers, a lake with a bridge, a hill with a
 and stage 34 (an interchange with a flyover and slip roads, the works north of the highway)
 and stage 35 (two multi-storey car parks to drive in, a showroom, a shopping centre, a second car wash)
 and stage 36 (the country: a village of wooden houses, fields, a windmill, a wood, two country roads)
+and stage 37 (a completely new city for free driving, 4 x 4 km; see docs/METRO.md)
 a twelfth car, an Audi R8 with the cabin of the Audi A5, a Ford Mustang Mach 1 of 1969, a
 Toyota Supra of 1994 and a Lamborghini Gallardo of 2010, both with the cabin of the Audi A5.
 Stage 37: a new model of tyres and slides (every wheel turns and slides by itself, five kinds of tyres, stability control).
@@ -41,7 +42,8 @@ npm run build    # production build into dist/
 npm run preview  # serve the build at http://localhost:4173
 npm test         # physics, rules, damage, tuning, traffic, the city, trials and races, and an autopilot that parks in every task; no browser needed
 npm run test:levels -- 7 12   # only these tasks
-npm run test:city   # only the traffic and the city
+npm run test:metro  # only the new city
+npm run test:city   # only the traffic and the first map
 npm run test:race   # only the trials and races
 npm run model    # rebuild the parked cars and the extra rims (needs Blender 4)
 npm run pack     # build plus a copy in preview/ for hosts that do not serve .glb files
@@ -87,8 +89,10 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   counts the trips without faults in a row.
 - «Сити» is the third town: glass towers up to 200 m, blocks of flats, shops, its own filling station and workshop. «Озёрное шоссе» with a bridge
   over a lake leads there from «Громов», «Горное шоссе» with a tunnel goes on to «Белая Бухта»: the three towns form a ring;
-- «Приморское шоссе» (1.1 km, two lanes each way, 90 km/h) leads to the second city, «Белая Бухта». The map shows either city or both;
-  «В другой город» picks an address there. The nearest filling station and workshop are used; the car wash is in the first city only.
+- The city is new: 4.1 x 3.7 km without loading screens, a centre with towers round a big roundabout, houses with gardens, blocks of
+  flats, shops, showrooms, a car market, works, a village, a motorway ring with four interchanges, and an airfield for drifting.
+  «В другой район» picks an address far away, «На аэродром, дрифт» leads to the airfield. The plan is in `docs/METRO.md`.
+  Tasks and races still take place on the first map (`docs/CITY.md`), which is built only when one of them starts.
 - Crashes dent the car where it was hit. In the city the damage stays: a hard frontal crash weakens the engine, a hit at a
   front wheel makes the car pull to one side. The workshop next to the filling station repairs it: drive there and stop, or
   call the tow truck from the pause screen. Tasks always start with a whole car.
@@ -127,7 +131,9 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   and steering wheel turn. Live gauges, a centre screen and three working mirrors. The original wheels or eight other designs.
 - **Parked cars, traffic and rivals.** The same three real cars, made lighter: `tools/traffic/make.mjs` looks at each model from 90 sides, keeps
   what can be seen, and thins it out to 19,000, 4,200 and 1,100 triangles. Rivals have milder engines than the player's cars. The buses are built in code.
-- **City.** 600 x 610 m around the supermarket: ten streets, 22 junctions (five with lights), shops, offices, family houses,
+- **New city.** 79 roads (67 km), 130 junctions, 7 bridges, about 2000 houses, 72 pumps, 9 workshops, 4 washes, 4 showrooms, 4 car
+  parks with floors, 3400 places to park. Everything follows from the roads and districts in `src/metro/map.js` and `lots.js`.
+- **First map.** 600 x 610 m around the supermarket: ten streets, 22 junctions (five with lights), shops, offices, family houses,
   a park with a pond, a shopping centre, a filling station, 250 places to park. All of it comes from `src/city/plan.js`.
 - **Traffic.** 42 cars and buses (26 on phones) that keep their distance, obey lights and right of way, signal, brake for the player,
   honk, give way when they are hit and then drive on.
@@ -197,7 +203,11 @@ src/game/levels.js            the tasks: place, start, cars, cones, gates, star 
 src/game/money.js             what tasks and trips pay, what repairs cost
 src/game/upkeep.js            what petrol and washing cost, how fast a car gets dirty; no rendering
 src/game/                     Session (rules), Progress (saved results, wallet, purchases), Marker (what glows), Obstacles (cones, barriers)
-src/city/plan.js              the city as plain numbers: streets, blocks, buildings, places to park, trees, lamps
+src/metro/map.js, graph.js, shape.js, network.js   the new city as numbers: roads, junctions, lanes
+src/metro/lots.js, layout.js  what stands where; site.js: what the game asks about the city; routes.js: the way from place to place
+src/metro/Metro.js, Streets, Town, Prefabs, things, Herd, countryside   its looks
+src/city/here.js              which map the player is on: site.js of the new city or oldSite.js
+src/city/plan.js              the first map as plain numbers: streets, blocks, buildings, places to park, trees, lamps
 src/city/highway.js           the three highways: curves, places along and across them, heights, the lake and the hill
 src/city/Interchange.js        the flyover, the slip roads, the road to the works
 src/city/decks.js              the multi-storey car parks as numbers: floors, ramps, places, the way from floor to floor
@@ -246,6 +256,7 @@ tests/suspension.test.mjs     every wheel for itself, squat, dive, lean, no trem
 tests/rules.test.mjs          what counts as parked and as a crash, stars, opening of tasks and cars, models against specs
 tests/traffic.test.mjs        ten minutes of traffic: no touch, no red light, no endless waiting
 tests/decks.test.mjs          every car drives up a car park to the roof, parks and comes down again
+tests/metro.test.mjs, metrodrive.test.mjs   the new city: plan, places, routes; an autopilot drives through it with real physics
 tests/city.test.mjs           free lanes and places, routes, drives through the traffic, accidents, trips
 tests/race.test.mjs           every contest is driven with several cars; rules, medals, prizes
 tests/styling.test.mjs        spoilers fit the bodywork, lowered cars drive, the garage keeps the styling

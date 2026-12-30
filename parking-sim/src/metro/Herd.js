@@ -2,6 +2,7 @@
 // decided again whenever the camera has moved a little. So a city of thousands of things stays small in memory.
 import * as THREE from 'three';
 
+const SHADOW = 200; // metres up to which a copy can throw its shadow into the picture
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class Herd {
@@ -43,6 +44,9 @@ export class Herd {
         mesh.castShadow = p.cast !== false;
         mesh.receiveShadow = p.receive !== false;
         mesh.matrixAutoUpdate = false;
+        // the near ones come first in the list, and only they are drawn into the shadow map
+        mesh.onBeforeShadow = () => { mesh.count = p.dark; };
+        mesh.onAfterShadow = () => { mesh.count = p.n; };
         if (tinted) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(k.list.length * 3).fill(1), 3);
         p.near = (p.from || 0) * (p.steady ? 1 : this.far);
         p.end = p.to * (p.steady ? 1 : this.far);
@@ -62,15 +66,16 @@ export class Herd {
     const high = Math.max(0, eye.y - 12);
     for (const { list, parts, xs, zs, reach } of this.kinds.values()) {
       if (!list.length) continue;
-      for (const p of parts) p.n = 0;
-      for (let i = 0; i < list.length; i++) {
+      for (const p of parts) p.n = p.dark = 0;
+      for (const near of [true, false]) for (let i = 0; i < list.length; i++) {
         const [dx, dz] = [xs[i] - eye.x, zs[i] - eye.z];
         const d = Math.sqrt(dx * dx + dz * dz + high * high);
-        if (d > reach) continue;
+        if (d > reach || d < SHADOW !== near) continue;
         if (d > 230 && flat > 0.5 && dx * look.x + dz * look.z < 0.3 * d * flat) continue; // behind the camera; what is near may still throw a shadow or be mirrored
         for (const p of parts) {
           if (d < p.near || d >= p.end || (p.aside && eye.y > p.aside && d < 30)) continue; // a roof steps aside for a camera above it
           const at = p.n++;
+          if (near) p.dark = p.n;
           p.mesh.instanceMatrix.array.set(list[i].m, at * 16);
           if (list[i].tint) list[i].tint.toArray(p.mesh.instanceColor.array, at * 3);
         }

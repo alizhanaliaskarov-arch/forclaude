@@ -371,6 +371,13 @@ export class Streets {
     const mid = (z0 + z1) / 2;
     for (let x = x0 + 60; x < x1 - 60; x += 40) bar(x, mid - 0.4, 24, 0.8);
     for (const k of [0, 1]) for (let i = 0; i < 12; i++) bar(k ? x1 - 34 : x0 + 8, mid - 34 + i * 6, 26, 2.4);
+    // rings to drift round, one of them an eight
+    const ring = (x, z, r) => this.add('white', ribbon([r + 0.22, r - 0.22].map((q) => Array.from({ length: 65 }, (_, i) => {
+      const a = (i / 64) * Math.PI * 2;
+      return [x + Math.sin(a) * q, PAINT_Y, z + Math.cos(a) * q];
+    })).reverse(), (a, b, c) => [a / 2.3, -c / 2.3]), x, z);
+    for (const r of [9, 24]) ring(x1 - 150, mid, r);
+    for (const k of [-1, 1]) for (const r of [8, 20]) ring(x0 + 330 + k * 30, mid - 38, r);
     for (const z of [z0 + 1, z1 - 1.6]) for (let x = x0; x < x1; x += 80) bar(x, z, 80, 0.6);
   }
 }
