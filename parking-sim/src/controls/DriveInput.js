@@ -4,7 +4,7 @@ const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hand', KeyH: 'horn',
 };
-const WHEEL_LOCK = 130; // degrees the on-screen wheel turns each way
+const WHEEL_LOCK = 130; // degrees the on-screen wheel turns each way, unless the mode says less
 
 /** How far an on-screen pedal is pressed: the lower edge is a light touch, the upper half is all of it. */
 function pressure(el, e) {
@@ -20,6 +20,7 @@ export class DriveInput {
     this.pedals = { gas: 0, brake: 0, hand: false };
     this.button = false; // the horn in the middle of the on-screen wheel
     this.wheel = 0; // -1..1, + = left
+    this.travel = WHEEL_LOCK;
     this.lever = false; // on-screen selector: true = reverse
     this.throttle = 0;
     this.brake = 0;
@@ -65,6 +66,11 @@ export class DriveInput {
     return this.button || this.held.has('horn');
   }
 
+  /** How far the on-screen wheel turns in this mode. */
+  setTravel(degrees = WHEEL_LOCK) {
+    this.travel = degrees;
+  }
+
   releaseAll() {
     this.button = false;
     this.held.clear();
@@ -107,7 +113,7 @@ export class DriveInput {
       return (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI;
     };
     const show = () => {
-      this.wheel = -turned / WHEEL_LOCK;
+      this.wheel = clamp(-turned / this.travel, -1, 1);
       rim.style.transform = `rotate(${turned}deg)`;
     };
     el.addEventListener('pointerdown', (e) => {
@@ -126,7 +132,7 @@ export class DriveInput {
       if (d > 180) d -= 360;
       if (d < -180) d += 360;
       last = a;
-      turned = clamp(turned + d, -WHEEL_LOCK, WHEEL_LOCK);
+      turned = clamp(turned + d, -this.travel, this.travel);
       show();
     });
     this.dropWheel = () => {

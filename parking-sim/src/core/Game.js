@@ -43,7 +43,7 @@ import { Contest } from '../race/Contest.js';
 import { Course } from '../race/Course.js';
 import { Rivals } from '../race/Rivals.js';
 import { fallen } from '../race/cones.js';
-import { MODES, modeById } from '../vehicle/modes.js';
+import { MODES, modeOf } from '../vehicle/modes.js';
 import { RIVAL_NAMES, eventById, inRain, layoutOf, medalOf, score, setup, stageOf } from '../race/events.js';
 import { standingsOf } from '../ui/races.js';
 import { Hud } from '../ui/Hud.js';
@@ -163,6 +163,17 @@ export class Game {
       mode: (v) => this.chooseMode(v),
       tail: (v) => {
         this.progress.loosen(this.progress.car, Number(v));
+        this.applyMode();
+        this.menu.refreshModes();
+      },
+      drift: (v) => {
+        const [key, step] = v.split('.');
+        this.progress.drift(this.progress.car, key, Number(step));
+        this.applyMode();
+        this.menu.refreshModes();
+      },
+      drifts: (v) => {
+        this.progress.driftLike(this.progress.car, v);
         this.applyMode();
         this.menu.refreshModes();
       },
@@ -993,9 +1004,10 @@ export class Game {
 
   applyMode() {
     const { sim, spec } = this.car;
-    const { mode, tail } = this.progress.setup[spec.id];
-    sim.mode = modeById(mode);
-    sim.tyres.tail(tail);
+    const set = this.progress.setup[spec.id];
+    sim.mode = modeOf(set);
+    sim.tyres.tail(set.tail);
+    this.input.setTravel(sim.mode.steer.turn);
     this.hud.showMode(sim.mode);
   }
 

@@ -4,7 +4,7 @@
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // steer: wide = angle, in radians, that the whole steering wheel gives even at speed (Infinity: the whole lock always,
-//   one to one); limit: of the bend that half the wheel gives; rate: how fast the rack moves; beyond: the same past the
+//   one to one); lock: [at least this much, and more], radians, for a car that is made to slide; turn: degrees of the on-screen wheel; limit: of the bend that half the wheel gives; rate: how fast the rack moves; beyond: the same past the
 //   angle at which the tyres hold best
 // gas: how much of the engine the first half of the pedal gives; quick: how fast a key presses the pedal
 // box: hold = the gears are kept as if the pedal were at least this far down, time = of a shift, drag = engine braking
@@ -18,8 +18,8 @@ export const MODES = [
     steer: { wide: 0.12, limit: 1, rate: [2.1, 3.4], beyond: 0.6 }, gas: 0.55, quick: 1, box: { hold: 0, time: 1, drag: 1 },
     spring: [1, 1], damp: [1, 1], slip: 0.12, spin: 0.06, cut: [0.1, 0.25], lock: 0.1, rear: 1, side: [0.96, 1.15], peak: [1, 1], after: null, share: 1, calm: [0.05, 0.13] },
   { id: 'drift', name: 'DRIFT', about: 'Корма скользит легко, руль и угол целиком на вас',
-    steer: { wide: Infinity, limit: 1, rate: [5, 6], beyond: 5 }, gas: 0.8, quick: 2.5, box: { hold: 0.55, time: 0.6, drag: 0.8 },
-    spring: [1.1, 0.9], damp: [1.1, 1], slip: 0.2, spin: 1.8, cut: null, lock: 0.1, rear: 0.8, side: [1, 1], peak: [1.3, 1], after: 0.96, share: 0.2, calm: null },
+    steer: { wide: Infinity, lock: [0.68, 0], limit: 1, rate: [5, 6], beyond: 5, turn: 100 }, gas: 0.8, quick: 2.5, box: { hold: 0.55, time: 0.6, drag: 0.8 },
+    spring: [1.1, 0.9], damp: [1.1, 1], slip: 0.2, spin: 1.8, cut: null, lock: 0.1, rear: 0.76, side: [1, 1], peak: [1.3, 1], after: 0.96, share: 0.1, calm: null },
   { id: 'sport', name: 'SPORT', about: 'Острый газ, передачи держатся дольше, руль быстрее',
     steer: { wide: 0.26, limit: 1.08, rate: [2.9, 4.4], beyond: 1.1 }, gas: 0.9, quick: 2, box: { hold: 0.35, time: 0.75, drag: 1.2 },
     spring: [1.25, 1.25], damp: [1.12, 1.12], slip: 0.12, spin: 0.5, cut: [0.3, 0.5], lock: 0.1, rear: 1, side: [1, 1.06], peak: [1, 1], after: null, share: 0.85, calm: [0.2, 0.45] },
@@ -29,6 +29,34 @@ export const MODES = [
 ];
 /** The rivals in a race: plain tyres. The brakes that catch their tail are `stable` in VehiclePhysics. */
 export const RIVAL = { ...MODES[0], side: [1, 1], calm: null };
+
+// What the driver sets for DRIFT, for each car: steps from -DEGREE to DEGREE.
+export const DEGREE = 2;
+export const DRIFT = [
+  { id: 'lock', name: 'Выворот колёс', ends: ['меньше', 'больше'] },
+  { id: 'hand', name: 'Руль', ends: ['плавнее', 'острее'] },
+  { id: 'gas', name: 'Газ', ends: ['мягче', 'резче'] },
+];
+export const DRIFTS = [
+  { id: 'easy', name: 'Проще', set: { lock: 1, hand: 0, gas: -1, tail: -1 } },
+  { id: 'usual', name: 'Обычно', set: { lock: 0, hand: 0, gas: 0, tail: 0 } },
+  { id: 'deep', name: 'Боком', set: { lock: 2, hand: 1, gas: 1, tail: 2 } },
+];
+/** The mode as this driver wants it. @param set the setup of a car: {mode, lock, hand, gas, tail} */
+export function modeOf(set) {
+  const mode = modeById(set.mode);
+  if (mode.id !== 'drift') return mode;
+  const { steer } = mode;
+  const quick = 1.3 ** set.hand;
+  return {
+    ...mode,
+    steer: { ...steer, lock: [steer.lock[0], steer.lock[1] + set.lock * 0.09], rate: steer.rate.map((r) => r * quick), beyond: steer.beyond * quick, turn: steer.turn - set.hand * 15 },
+    gas: mode.gas + set.gas * 0.2,
+    quick: mode.quick * 1.4 ** set.gas,
+    rear: mode.rear - 0.025 * set.tail, // here a loose tail also grips less under the gas
+  };
+}
+
 export const FIRST_MODE = 'normal';
 export const modeById = (id) => MODES.find((m) => m.id === id) || MODES[0];
 
@@ -45,7 +73,10 @@ function best(spec, speed, grip, mode) {
  */
 export function steering(spec, x, speed, grip, mode) {
   const { max } = spec.steer;
-  if (mode.steer.wide === Infinity) return { angle: x * max, best: max };
+  if (mode.steer.wide === Infinity) {
+    const lock = mode.steer.lock ? Math.max(max, mode.steer.lock[0]) + mode.steer.lock[1] : max;
+    return { angle: x * lock, best: lock };
+  }
   const b = best(spec, speed, grip, mode);
   const wide = clamp(mode.steer.wide, b, max);
   return { angle: x * b + (wide - b) * x ** 3, best: b }; // fine in the middle, all of it at the end

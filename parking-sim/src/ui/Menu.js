@@ -9,7 +9,7 @@ import { TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
 import { VIEWS } from './CityMap.js';
 import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS, nameOn } from '../vehicle/styling.js';
 import { SETUP, STEPS, UPGRADES, presetsOf, rangeOf, sprint, stopping, tune } from '../vehicle/tuning.js';
-import { MODES, TAIL, modeById } from '../vehicle/modes.js';
+import { DEGREE, DRIFT, DRIFTS, MODES, TAIL, modeById } from '../vehicle/modes.js';
 import { COMPOUNDS, compoundById } from '../vehicle/compounds.js';
 import { KINDS, DIGITS, LETTERS, REGIONS, codesOf, isPlate, kindOf, paintPreview, randomPlate, recast, regionOf, spaced } from '../vehicle/plates.js';
 import { manners } from '../vehicle/Suspension.js';
@@ -173,13 +173,20 @@ export class Menu {
   /** The mode of driving, and how easily the tail of this car lets go. */
   modes() {
     const { car, setup } = this.progress;
-    const { tail: n, mode } = setup[car];
-    const step = (d, text, label) => `<button type="button" class="act small nudge" data-act="tail:${d}" ${Math.abs(n + d) > TAIL ? 'disabled' : ''} aria-label="${label}">${text}</button>`;
-    const value = !n ? 'обычно' : `${n > 0 ? 'легче' : 'труднее'}, ${n > 0 ? '+' : '−'}${Math.abs(n)}`;
-    return `<div class="tints pairs modes">${MODES.map((m) => `<button type="button" class="tint" data-act="mode:${m.id}" aria-pressed="${m.id === mode}">${m.name}</button>`).join('')}</div>
-      <p class="lead" role="status">${modeById(mode).about}.</p>
-      <ul class="tuning springs"><li><b>Корма срывается</b><span class="value" role="status">${value}</span>
-        <div class="scale">${step(-1, '−', 'Корма срывается труднее')}<span class="ticks" aria-hidden="true">${Array.from({ length: 2 * TAIL + 1 }, (_, i) => `<i class="${i - TAIL === n ? 'on' : i === TAIL ? 'zero' : ''}"></i>`).join('')}</span>${step(1, '+', 'Корма срывается легче')}</div></li></ul>`;
+    const set = setup[car];
+    const row = (act, name, n, far, ends) => {
+      const step = (d) => `<button type="button" class="act small nudge" data-act="${act}${d}" ${Math.abs(n + d) > far ? 'disabled' : ''} aria-label="${name} ${ends[d < 0 ? 0 : 1]}">${d < 0 ? '−' : '+'}</button>`;
+      const value = !n ? 'обычно' : `${ends[n > 0 ? 1 : 0]}, ${n > 0 ? '+' : '−'}${Math.abs(n)}`;
+      return `<li><b>${name}</b><span class="value" role="status">${value}</span>
+        <div class="scale">${step(-1)}<span class="ticks" aria-hidden="true">${Array.from({ length: 2 * far + 1 }, (_, i) => `<i class="${i - far === n ? 'on' : i === far ? 'zero' : ''}"></i>`).join('')}</span>${step(1)}</div></li>`;
+    };
+    const tail = row('tail:', 'Корма срывается', set.tail, TAIL, ['труднее', 'легче']);
+    const same = (d) => Object.entries(d.set).every(([k, v]) => set[k] === v);
+    const drift = set.mode !== 'drift' ? '' : `<div class="tints presets drifts">${DRIFTS.map((d) => `<button type="button" class="tint" data-act="drifts:${d.id}" aria-pressed="${same(d)}">${d.name}</button>`).join('')}</div>`;
+    const rows = set.mode !== 'drift' ? '' : DRIFT.map((d) => row(`drift:${d.id}.`, d.name, set[d.id], DEGREE, d.ends)).join('');
+    return `<div class="tints pairs modes">${MODES.map((m) => `<button type="button" class="tint" data-act="mode:${m.id}" aria-pressed="${m.id === set.mode}">${m.name}</button>`).join('')}</div>
+      <p class="lead" role="status">${modeById(set.mode).about}.</p>${drift}
+      <ul class="tuning springs">${tail}${rows}</ul>`;
   }
 
   /** Shows the new numbers without rebuilding the screen. */

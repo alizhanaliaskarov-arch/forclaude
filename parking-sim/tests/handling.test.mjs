@@ -7,7 +7,7 @@ import { WET_GRIP } from '../src/world/atmosphere.js';
 import { COMPOUNDS } from '../src/vehicle/compounds.js';
 import { CARS, power as horses } from '../src/vehicle/specs.js';
 import { gripCurve } from '../src/vehicle/Tyres.js';
-import { MODES, modeById, wheelFor } from '../src/vehicle/modes.js';
+import { DRIFTS, MODES, modeById, modeOf, wheelFor } from '../src/vehicle/modes.js';
 import { tune } from '../src/vehicle/tuning.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 
@@ -25,7 +25,7 @@ function drive(spec, { wet = false, mode = 'normal', tail = 0 } = {}) {
   const world = new PhysicsWorld(RAPIER, [{ type: 'box', x: 0, z: 0, w: 4000, d: 8000, h: 1, y: -1 }]);
   const car = new VehiclePhysics(world, spec, { x: 0, z: 0, yaw: 0 });
   car.grip = wet ? WET_GRIP : 1;
-  car.mode = modeById(mode);
+  car.mode = typeof mode === 'string' ? modeById(mode) : mode;
   car.tyres.tail(tail);
   /** Degrees between where the nose points and where the car goes, + = it goes to the left of its nose. */
   const angle = () => {
@@ -75,7 +75,7 @@ function drift(spec, { mode = 'drift', target = 25, tail = 0 } = {}) {
   const seen = [];
   let hand = 0.7;
   let [slid, low, high, tilt, counter] = [0, 99, 0, 0, 0];
-  const { max } = spec.steer;
+  const max = Math.max(spec.steer.max, car.mode.steer.lock[0]) + car.mode.steer.lock[1];
   const hold = (goal, gas) => () => {
     seen.push([car.drift, car.body.angvel().y, car.speed]);
     const at = (n) => seen[Math.max(0, seen.length - 1 - n)];
@@ -84,8 +84,8 @@ function drift(spec, { mode = 'drift', target = 25, tail = 0 } = {}) {
     const v = Math.max(5, a[2]);
     // the wheels point where the nose goes; in a slide to the left the tail goes right: slide < 0
     const off = slide + goal / deg;
-    // out of it: calmly into the slide, no more
-    const want = !goal ? clamp(slide, -0.5, 0.5) * 0.7 : slide + (yaw * spec.wheelbase) / v + off * 0.6 - (yaw - 6 / v) * 0.25;
+    // out of it: the wheels point where the car goes
+    const want = !goal ? clamp(slide, -0.6, 0.6) * 0.95 : slide + (yaw * spec.wheelbase) / v + off * 0.6 - (yaw - 6 / v) * 0.25;
     hand += clamp(want / max - hand, -6 * STEP, 6 * STEP);
     hand = clamp(hand, -1, 1);
     return { steer: hand, throttle: clamp(gas + (goal ? off * 1.2 : 0), 0, 1) };
@@ -95,7 +95,7 @@ function drift(spec, { mode = 'drift', target = 25, tail = 0 } = {}) {
     if (a > 8) slid += STEP;
     if (t > 2.5) [low, high] = [Math.min(low, a), Math.max(high, a)];
     tilt = Math.max(tilt, lean());
-    counter = Math.max(counter, -car.steer);
+    counter = Math.max(counter, (-car.steer * spec.steer.max) / max);
   });
   const fast = car.speed * 3.6;
   let calm = 0;
@@ -201,7 +201,8 @@ for (const spec of CARS.filter((s) => !only.length || only.includes(s.id))) {
     let span = [a, b];
     run(3, { steer: 0.5, throttle: 0.8 }, () => void (span = [Math.min(span[0], car.steer), Math.max(span[1], car.steer)]));
     done();
-    say('DRIFT: the wheels stand exactly where the wheel is held', Math.abs(span[0] - 0.5) < 1e-6 && Math.abs(span[1] - 0.5) < 1e-6, span.map((x) => x.toFixed(3)).join('..'));
+    const half = Math.max(1, car.mode.steer.lock[0] / spec.steer.max) / 2;
+    say('DRIFT: the wheels stand exactly where the wheel is held', Math.abs(span[0] - half) < 1e-6 && Math.abs(span[1] - half) < 1e-6, span.map((x) => x.toFixed(3)).join('..'));
   }
   { // NORMAL: full gas in a bend
     const { run, angle, to, done } = drive(spec);
@@ -218,6 +219,10 @@ for (const spec of CARS.filter((s) => !only.length || only.includes(s.id))) {
     if (horses(spec) / spec.mass < 0.11) say('DRIFT: too weak to hold a slide with the gas', r.kick > 5, info);
     else say('DRIFT: hands and gas hold the slide', r.slid > 6 && r.low > 6 && r.high < 45, info);
     say('DRIFT: and take the car out of it', r.out < 4 && r.tilt < 10, info);
+    // the three ways it can be set in the garage
+    const ways = DRIFTS.map((d) => drift(spec, { mode: modeOf({ mode: 'drift', ...d.set }), tail: d.set.tail, target: 38 }));
+    const told = ways.map((w, i) => `${DRIFTS[i].id} ${w.low.toFixed(0)}..${w.high.toFixed(0)} deg at ${w.fast.toFixed(0)} km/h, out in ${w.out.toFixed(1)} s`).join(', ');
+    if (horses(spec) / spec.mass >= 0.11) say('DRIFT: each preset holds a slide and lets go of it, the last one slides deepest', ways.every((w) => w.slid > 6 && w.low > 10 && w.high < 50 && w.out < 4) && ways[2].low + ways[2].high > ways[0].low + ways[0].high, told);
     // who never turns the wheel back is turned round
     const { run, angle, to, done } = drive(spec, { mode: 'drift' });
     to(14);

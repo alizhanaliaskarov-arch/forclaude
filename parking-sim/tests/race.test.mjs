@@ -21,6 +21,7 @@ if (!parts.length) {
 
 const { loadSite } = await import('./site.mjs');
 const { ALL, race } = await import('./racing.mjs');
+const { DRIFTS } = await import('../src/vehicle/modes.js');
 const { Contest, COUNTDOWN } = await import('../src/race/Contest.js');
 const { toKerb } = await import('../src/race/track.js');
 const { Progress } = await import('../src/game/Progress.js');
@@ -58,8 +59,8 @@ for (const part of parts) {
   } else if (part === 'drift') {
     for (const { id: car } of CARS.filter((c) => !process.env.CARS || process.env.CARS.split(',').includes(c.id))) {
       // how deep a slide a car likes, people find out: two are tried
-      const attempt = (deep, was = 0) => race(site, eventById('drift'), {
-        car, skill: 0.7, soft: 0.45, mode: 'drift',
+      const attempt = (deep, set, was = 0) => race(site, eventById('drift'), {
+        car, skill: 0.7, soft: 0.45, mode: 'drift', set,
         steer: (input, contest, pose) => {
           if (contest.state !== 'drive') return input;
           const bend = contest.layout.line.at((contest.s || 0) + 4).bend;
@@ -75,6 +76,7 @@ for (const part of parts) {
       });
       let r = attempt(0.4);
       if (!(r.result?.medal >= 2)) r = attempt(0.3);
+      if (!(r.result?.medal >= 2)) r = attempt(0.4, DRIFTS.find((d) => d.id === 'easy').set); // the garage has a tamer setting
       check(`drift with the ${car}: at least silver, nobody rolls over`, r.result?.medal >= 2, `${r.result?.points} points, ${r.log.hits} touches`);
     }
     const r = race(site, eventById('drift'), { skill: 0.6 });

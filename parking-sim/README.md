@@ -151,7 +151,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - **Modes of driving** (`modes.js`): NORMAL, DRIFT, SPORT and RACE, kept for each car. Switched in the garage tab «Ходовая», on the pause
   screen, with the button under the speedometer or the key `B`, also at full speed. A mode changes the numbers of the real physics: gas
   pedal, gear changes, speed of the steering, springs and dampers, traction control, ABS, the grip of the rear tyres. In DRIFT the wheels
-  always follow the steering one to one; in the others the full lock gets smaller with the speed. «Корма срывается» moves the grip of
+  always follow the steering one to one; in the others the full lock gets smaller with the speed. DRIFT has settings of its own for each car
+  (`modeOf`): how far the wheels turn, how quick the steering and the on-screen wheel are, how sharp the gas is; three presets set them at once. «Корма срывается» moves the grip of
   each car's tail by up to three steps on top.
 - **Number plates** (`plates.js`, `PlateMount.js`). The one-row plates of Uzbekistan, 520 x 110 mm: a private car has `01 A 123 BC`, an organisation
   `01 123 ABC`; the two are never mixed, the letter I and the digits 000 are refused. The symbols, their sizes and places follow the plates

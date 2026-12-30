@@ -2,7 +2,7 @@
 import { CARS, PAINTS, RIM_COLORS, TINTS, firstLook, rimsOf } from '../vehicle/specs.js';
 import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS } from '../vehicle/styling.js';
 import { COMPOUNDS } from '../vehicle/compounds.js';
-import { FIRST_MODE, MODES, TAIL } from '../vehicle/modes.js';
+import { DEGREE, DRIFT, DRIFTS, FIRST_MODE, MODES, TAIL } from '../vehicle/modes.js';
 import { isPlate, randomPlate } from '../vehicle/plates.js';
 import { mulberry32 } from '../world/random.js';
 import { FACTORY, SETUP, STEPS, UPGRADES, rangeOf, stock, tune } from '../vehicle/tuning.js';
@@ -30,7 +30,7 @@ export class Progress {
     this.money = 0;
     this.owned = new Set(); // ids of what was bought
     this.tuning = Object.fromEntries(CARS.map((c) => [c.id, stock()]));
-    this.setup = Object.fromEntries(CARS.map((c) => [c.id, { ...FACTORY, tyres: COMPOUNDS[0].id, tail: 0, mode: FIRST_MODE }])); // of the springs, the kind of tyres, how easily the tail lets go, the mode of driving
+    this.setup = Object.fromEntries(CARS.map((c) => [c.id, { ...FACTORY, tyres: COMPOUNDS[0].id, tail: 0, mode: FIRST_MODE, lock: 0, hand: 0, gas: 0 }])); // of the springs, the kind of tyres, how easily the tail lets go, the mode of driving and what is set for DRIFT
     this.plates = Object.fromEntries(CARS.map((c, i) => [c.id, randomPlate(mulberry32(77 + i), { code: '01' })])); // id -> 01A123BC
     this.state = Object.fromEntries(CARS.map((c) => [c.id, { fuel: c.tank * 0.6, dirt: 0 }])); // litres, 0..1
     const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -71,6 +71,7 @@ export class Progress {
         if (COMPOUNDS.some((c) => c.id === set.tyres)) this.setup[id].tyres = set.tyres;
         if (MODES.some((m) => m.id === set.mode)) this.setup[id].mode = set.mode;
         if (Number.isInteger(set.tail) && Math.abs(set.tail) <= TAIL) this.setup[id].tail = set.tail;
+        for (const { id: key } of DRIFT) if (Number.isInteger(set[key]) && Math.abs(set[key]) <= DEGREE) this.setup[id][key] = set[key];
         for (const { id: key } of SETUP) {
           const [low, high] = rangeOf(id, key);
           if (Number.isInteger(set[key])) this.setup[id][key] = Math.min(high, Math.max(low, set[key]));
@@ -215,6 +216,18 @@ export class Progress {
   /** @param step 1 the tail of this car lets go more easily, -1 it holds longer */
   loosen(id, step) {
     this.setup[id].tail = Math.min(TAIL, Math.max(-TAIL, this.setup[id].tail + step));
+    this.save();
+  }
+
+  /** One step of a setting for DRIFT. @param key from DRIFT */
+  drift(id, key, step) {
+    this.setup[id][key] = Math.min(DEGREE, Math.max(-DEGREE, this.setup[id][key] + step));
+    this.save();
+  }
+
+  /** @param preset id from DRIFTS */
+  driftLike(id, preset) {
+    Object.assign(this.setup[id], DRIFTS.find((d) => d.id === preset).set);
     this.save();
   }
 
