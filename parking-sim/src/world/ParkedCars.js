@@ -209,6 +209,18 @@ export function dent(car, at, depth) {
   car.dent = [depth, Math.atan2(n[0], n[1]), local[0] * n[0] + local[1] * n[1], local[0] * n[1] - local[1] * n[0]];
 }
 
+const SHADE = 140; // metres up to which a parked car throws a shadow
+/** Only the copies that are drawn go to the graphics card. */
+function send(mesh, count, ...lists) {
+  mesh.count = count;
+  mesh.visible = count > 0;
+  if (count) for (const a of lists) {
+    a.clearUpdateRanges();
+    a.addUpdateRange(0, count * a.itemSize);
+    a.needsUpdate = true;
+  }
+}
+
 export class ParkedCars {
   /** @param capacity the most cars setCars() will ever be given */
   constructor(gltf, capacity, { detail = 'high' } = {}) {
@@ -248,25 +260,18 @@ export class ParkedCars {
     const q = new THREE.Quaternion();
     this.sets.forEach((set, type) => {
       set.list = cars.filter((c) => c.type === type);
-      set.list.forEach((c, i) => {
+      set.list.forEach((c) => {
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw);
         c.matrix = new THREE.Matrix4().compose(new THREE.Vector3(c.x, c.y || 0, c.z), q, new THREE.Vector3(1, 1, 1));
         c.color = new THREE.Color(c.paint);
         c.cell = plateCell(c.plate);
-        set.caster.setMatrixAt(i, c.matrix);
       });
-      set.caster.count = set.list.length;
-      set.caster.visible = set.list.length > 0;
-      set.caster.instanceMatrix.needsUpdate = true;
     });
-    cars.forEach((c, i) => {
+    cars.forEach((c) => {
       const { halfWidth, length } = this.shapes[c.type];
       flat.makeScale(halfWidth * 2 + 0.75, 1, length + 0.7).setPosition(0, 0.021, 0);
-      this.contact.setMatrixAt(i, flat.premultiply(c.matrix));
+      c.shade = flat.clone().premultiply(c.matrix);
     });
-    this.contact.count = cars.length;
-    this.contact.visible = cars.length > 0;
-    this.contact.instanceMatrix.needsUpdate = true;
     this.timer = 0;
     return carSolids(cars, this.shapes);
   }
@@ -300,11 +305,17 @@ export class ParkedCars {
 
   /** The closer a car is to the camera, the finer its model. */
   sort(eye) {
-    for (const { list, levels } of this.sets) {
+    let shades = 0;
+    for (const { list, levels, caster } of this.sets) {
       const n = [0, 0, 0];
+      let throws = 0;
       for (const c of list) {
         const d = Math.hypot(c.x - eye.x, c.z - eye.z, eye.y - (c.y || 0));
         if (d > 380) continue; // a few pixels at best
+        if (d < SHADE) {
+          caster.setMatrixAt(throws++, c.matrix);
+          this.contact.setMatrixAt(shades++, c.shade);
+        }
         const level = d < this.reach[0] ? 0 : d < this.reach[1] ? 1 : 2;
         const mesh = levels[level];
         const i = n[level]++;
@@ -314,11 +325,12 @@ export class ParkedCars {
         mesh.geometry.attributes.aDent.setXYZW(i, ...(c.dent || WHOLE));
       }
       for (const [k, m] of levels.entries()) {
-        m.count = n[k];
-        m.visible = m.count > 0;
-        m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.aCell.needsUpdate = m.geometry.attributes.aDent.needsUpdate = true;
+        const { aCell, aDent } = m.geometry.attributes;
+        send(m, n[k], m.instanceMatrix, m.instanceColor, aCell, aDent);
       }
+      send(caster, throws, caster.instanceMatrix);
     }
+    send(this.contact, shades, this.contact.instanceMatrix);
   }
 
   update(dt, eye) {

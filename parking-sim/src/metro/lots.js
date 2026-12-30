@@ -47,7 +47,7 @@ class Room {
 }
 
 /** Rectangles with any heading that must not touch. */
-class Taken {
+export class Taken {
   constructor(cell = 60) {
     this.cell = cell;
     this.grid = new Map();
@@ -119,7 +119,7 @@ export function layLots({ nodes, edges }) {
   const rnd = mulberry32(2027);
   const room = new Room();
   const taken = new Taken();
-  const out = { room, houses: [], pads: [], aprons: [], spots: [], trees: [], lamps: [], fences: [], signs: [], signals: [], stations: [], washes: [], decks: [], salons: [], sale: [], things: [], missing: [] };
+  const out = { room, houses: [], pads: [], aprons: [], spots: [], trees: [], lamps: [], fences: [], signs: [], signals: [], humps: [], yards: [], stations: [], washes: [], decks: [], salons: [], sale: [], things: [], missing: [] };
   const { houses, pads, spots, trees, lamps, fences } = out;
   for (const r of ROADS) Object.assign(r, { pockets: { 1: [], [-1]: [] }, gaps: { 1: [], [-1]: [] } });
 
@@ -163,7 +163,15 @@ export function layLots({ nodes, edges }) {
     const t = r.path.at(s + w / 2).yaw - r.path.at(s - w / 2).yaw;
     return Math.atan2(Math.sin(t), Math.cos(t));
   };
-  const open = (lot, a0, a1) => lot.road.gaps[lot.k].push([lot.s + a0, lot.s + a1].sort((p, q) => p - q)); // the kerb is low there
+  const open = (lot, a0, a1) => { // the kerb is low there
+    const [p, q] = [lot.s + a0, lot.s + a1].sort((x, y) => x - y);
+    lot.road.gaps[lot.k].push([p, q]);
+    if (!out.yards.includes(lot)) {
+      lot.gates = [];
+      out.yards.push(lot);
+    }
+    lot.gates.push((p + q) / 2);
+  };
   /** Asphalt in the frame of a lot: a across, b forward (to the street). */
   const pad = (o, a0, a1, b0, b1, kind = 'asphalt') => {
     const p = from(o, (a0 + a1) / 2, (b0 + b1) / 2);
@@ -196,8 +204,8 @@ export function layLots({ nodes, edges }) {
     pad(lot, -28, 28, -23, -7.5, 'slab');
     open(lot, -27, -8);
     open(lot, 8, 27);
-    for (const px of [-4.5, 4.5]) for (const pz of [-9, 9]) for (const s of [-1, 1]) spot(o, px + s * 2.15, pz, s > 0 ? SOUTH : NORTH, 'pump', { l: 6, name });
-    spot(o, -13.6, 28.5, SOUTH, 'service', { w: 3.4, l: 7, name });
+    for (const px of [-4.5, 4.5]) for (const pz of [-9, 9]) for (const s of [-1, 1]) spot(o, px + s * 2.15, pz, s > 0 ? SOUTH : NORTH, 'pump', { l: 6, name, pump: from(o, px, pz) });
+    spot(o, -11.6, 28.5, WEST, 'service', { w: 3, l: 6, name });
   };
   station('west', -560, 0, 1, 'на проспекте Мира');
   station('e2', 840, 200, -1, 'в Торговом районе');
@@ -236,7 +244,7 @@ export function layLots({ nodes, edges }) {
     pad(lot, -30.5, 30.5, -33, 7.6, 'slab');
     open(lot, -29, -14);
     open(lot, 14, 29);
-    row(lot, -28, 28, 28.6, 0, { w: 2.6 });
+    row(lot, -28, 28, 28.6, 0, { name: 'Автосалон' });
     spot(o, 30.9, 0, SOUTH, 'salon', { w: 3.2, l: 7 });
   };
   salon('n1', -390, -640, -1);
@@ -263,7 +271,7 @@ export function layLots({ nodes, edges }) {
   deck('h4', -795, 580, 1, 3, 'Парковый');
 
   /** A shop or a hall behind its own car park. */
-  const market = (name, id, x, z, k, rows = 2, extra = 0) => {
+  const market = (label, name, id, x, z, k, rows = 2, extra = 0) => {
     const o = STOCK[name];
     const deep = 7 + rows * 17.4;
     const w = o.w + 8 + extra;
@@ -276,22 +284,22 @@ export function layLots({ nodes, edges }) {
     pad(lot, -half + 0.5, half - 0.5, -front + o.d, front + 0.6);
     for (let i = 0; i < rows; i++) {
       const b = front - 3.4 - i * 17.4;
-      row(lot, -half + 9, half - 9, b, Math.PI);
-      row(lot, -half + 9, half - 9, b - 11.6, 0);
+      row(lot, -half + 9, half - 9, b, Math.PI, { name: label });
+      row(lot, -half + 9, half - 9, b - 11.6, 0, { name: label });
       if (i < rows - 1) for (let a = -half + 14; a < half - 10; a += 26) lamps.push({ ...from(lot, a, b - 14.6), yaw: lot.yaw, two: true, y: 0 });
     }
     open(lot, -half + 1, -half + 8.4);
     open(lot, half - 8.4, half - 1);
     return lot;
   };
-  market('mall', 'e2', 840, 240, 1, 3);
-  market('mall2', 'e1', 1110, -260, 1, 2);
-  market('mall2', 'n2', -215, -520, 1, 1);
-  market('mall2', 's1', 200, 700, 1, 1);
-  market('hotel', 'south', 0, 340, 1, 1);
-  market('store', 'v1', -1490, 460, -1, 1, 8);
-  market('club', 'v1', -1620, 305, 1, 1, 8);
-  market('store', 'p3', -740, -350, 1, 1);
+  market('Торговый центр «Меридиан»', 'mall', 'e2', 840, 240, 1, 3);
+  market('Гипермаркет «Восток»', 'mall2', 'e1', 1110, -260, 1, 2);
+  market('Универмаг на Салонной', 'mall2', 'n2', -215, -520, 1, 1);
+  market('Спорттовары у стадиона', 'mall2', 's1', 200, 700, 1, 1);
+  market('Гостиница «Космос»', 'hotel', 'south', 0, 340, 1, 1);
+  market('Сельский магазин', 'store', 'v1', -1490, 460, -1, 1, 8);
+  market('Дом культуры', 'club', 'v1', -1620, 305, 1, 1, 8);
+  market('Магазин на Яблоневой', 'store', 'p3', -740, -350, 1, 1);
 
   // ---------------------------------------------------------------- the car market: rows and rows of cars for sale
   {
@@ -309,8 +317,8 @@ export function layLots({ nodes, edges }) {
         }
         for (const s of [-1, 1]) lamps.push({ ...from(lot, s * 58.5, b - 3), yaw: lot.yaw, two: true, y: 0 });
       }
-      row(lot, -60, -14, 66, Math.PI);
-      row(lot, 14, 60, 66, Math.PI);
+      row(lot, -60, -14, 66, Math.PI, { name: 'Авторынок' });
+      row(lot, 14, 60, 66, Math.PI, { name: 'Авторынок' });
       out.things.push({ kind: 'arch', ...from(lot, 0, 69), yaw: lot.yaw });
       for (const s of [-1, 1]) for (const b of [40, 0, -40]) out.things.push({ kind: 'kiosk', ...from(lot, s * 60.4, b - 9), yaw: lot.yaw - (s * Math.PI) / 2 });
     }
@@ -322,7 +330,7 @@ export function layLots({ nodes, edges }) {
     for (const x of [-420, -340, -260]) house('hangar', x, z0 - 34, SOUTH);
     pads.push({ x: -340, z: z0 - 7, yaw: 0, w: 230, d: 15, kind: 'asphalt' });
     out.things.push({ kind: 'control', x: -170, z: z0 - 24, yaw: 0 });
-    for (let i = 0; i < 26; i++) spots.push({ x: 40 + i * 2.9, z: z0 + 5, yaw: NORTH, w: 2.6, l: 5.3, kind: 'stall' });
+    for (let i = 0; i < 26; i++) spots.push({ x: 40 + i * 2.9, z: z0 + 5, yaw: NORTH, w: 2.6, l: 5.3, kind: 'stall', name: 'Аэродром' });
     out.drift = { x: x1 - 150, z: (z0 + z1) / 2, r: 24 };
     out.slalom = Array.from({ length: 12 }, (_, i) => ({ x: x0 + 90 + i * 18, z: z1 - 26 }));
     for (let x = x0 + 40; x < x1; x += 60) lamps.push({ x, z: z1 + 3, yaw: NORTH, y: -0.06, h: 11 });
@@ -379,6 +387,19 @@ export function layLots({ nodes, edges }) {
         }
         s += clash ? 9 : len + 13;
       }
+    }
+  }
+
+  // ---------------------------------------------------------------- speed bumps where people live
+  for (const e of edges) {
+    const { road: r } = e;
+    if (r.kind !== 'local' || e.to - e.from < 130 || !['gardens', 'flats', 'village'].includes(zoneAt(...Object.values(r.path.at((e.from + e.to) / 2)).filter((_, i) => i % 2 === 0).slice(0, 2)))) continue;
+    for (const by of [0, 9, -9, 18, -18, 27, -27, 36, -36]) {
+      const s = (e.from + e.to) / 2 + by;
+      if (Math.abs(turnOf(r, s, 30)) > 0.03 || [1, -1].some((k) => [...r.pockets[k], ...r.gaps[k]].some(([a, b]) => s > a - 5 && s < b + 5))) continue;
+      const p = r.path.at(s);
+      out.humps.push({ x: p.x, z: p.z, yaw: p.yaw, half: r.edge, edge: e, s });
+      break;
     }
   }
 
@@ -539,7 +560,14 @@ export function layLots({ nodes, edges }) {
       if (room.at(p.x, p.z) > 0.2 && !r.path.y(s)) signs.push({ name: limit[0], x: p.x, z: p.z, y: -0.06, yaw: p.yaw + (k > 0 ? Math.PI : 0) });
     }
   }
+  for (const h of out.humps) for (const k of [1, -1]) {
+    const p = h.edge.road.path.at(h.s - k * 0.9, k * (h.half + 0.8));
+    signs.push({ name: ['hump', 'speed20'], x: p.x, z: p.z, y: WALK_Y, yaw: p.yaw + (k > 0 ? Math.PI : 0) });
+  }
   for (const s of [...signs, ...signals]) for (let i = trees.length - 1; i >= 0; i--) if (Math.abs(trees[i].x - s.x) < 2.2 && Math.abs(trees[i].z - s.z) < 2.2) trees.splice(i, 1);
+
+  // which way in leads to a place that does not lie by the kerb
+  for (const s of spots) if (s.kind !== 'bay') s.yard = out.yards.find((l) => overlap({ ...s, w: 0.5, d: 0.5 }, l)) || null;
 
   // ---------------------------------------------------------------- lawns and woods
   const wild = (x, z, tall = rnd() < 0.24) => trees.push(tall ? { x, z, y: -0.06, h: 2.2 + rnd(), crown: 1.1 + rnd() * 0.4, tall } : { x, z, y: -0.06, h: 3.4 + rnd() * 3.2, crown: 2.2 + rnd() * 1.7 });

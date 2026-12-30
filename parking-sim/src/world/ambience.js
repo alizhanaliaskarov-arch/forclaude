@@ -89,9 +89,10 @@ export const shared = {
   uTunnel: { value: 0 }, // how bright the lamps of the tunnel are; 0 = it is far away
 };
 
-/** Call this once the town stands. */
+let first = null;
+/** Call this once the town stands; useWorld(null) then switches its lamps on. */
 export function lightTheLamps() {
-  shared.lampMap.value = paintLampMap(sources, roofs, REGIONS, SIZE, SIZE * TALL);
+  first = { map: paintLampMap(sources, roofs, REGIONS, SIZE, SIZE * TALL), area: new THREE.Vector4() };
 }
 
 /** The same for another world. @param area {x0, z0, w, d} @returns what useWorld() takes */
@@ -100,10 +101,8 @@ export function worldLight(lights, covered, { x0, z0, w, d }, size) {
   return { map: paintLampMap(lights, covered, [{ x0, z0, w, d, v0: 0, v1: 1 }], size, rows), area: new THREE.Vector4(x0, z0, 1 / w, 1 / d) };
 }
 
-let first = null;
 /** Switches the light to another world, or with null back to the first city. */
 export function useWorld(world) {
-  first ||= { map: shared.lampMap.value, area: new THREE.Vector4() };
   const { map, area } = world || first;
   shared.lampMap.value = map;
   shared.uWorld.value.copy(area);

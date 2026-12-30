@@ -37,10 +37,13 @@ export function humpAt(x, z) {
 const swell = (x, z) => (Math.sin(x * 0.31 + z * 0.13) + Math.sin(z * 0.34 - x * 0.11 + 1.3) + Math.sin(x * 0.17 - z * 0.21 + 4)) / 3; // 17 to 23 m
 const tufts = (x, z) => (Math.sin(x * 1.1 + z * 0.4) + Math.sin(z * 1.2 - x * 0.35 + 1.3) + Math.sin(x * 0.6 - z * 0.75 + 4)) / 3; // 5 to 6.5 m
 
+/** @param soft beside the road */
+export const waves = (x, z, soft) => swell(x, z) * 0.006 + (soft ? tufts(x, z) * 0.026 : 0);
+
 /** For VehiclePhysics: {lift: the wheel really stands higher, wave: only the springs notice, soft: no road} */
 export function groundAt(x, z) {
   const soft = onGrass(x, z);
-  return { lift: humpAt(x, z), wave: swell(x, z) * 0.006 + (soft ? tufts(x, z) * 0.026 : 0), soft };
+  return { lift: humpAt(x, z), wave: waves(x, z, soft), soft };
 }
 
 /** Where a lane meets speed bumps, in metres from its start. */

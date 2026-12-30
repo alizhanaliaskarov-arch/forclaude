@@ -26,22 +26,23 @@ const road = (id, name, kind, pts, more = {}) => {
   ROADS.push(r);
   return r;
 };
-/** Lifts a road over the given places. @param spots [{x, z, half: metres that stay level on each side}] */
-const lift = (r, spots, y = OVER) => {
-  const h = spots.map(({ x, z, half = 26 }) => ({ s: r.path.near(x, z).s, half })).sort((a, b) => a.s - b.s);
-  r.path.heights = h.flatMap(({ s, half }) => [[s - half - CLIMB, 0], [s - half, y], [s + half, y], [s + half + CLIMB, 0]]);
-  r.high = h.map(({ s, half }) => [s - half - CLIMB, s + half + CLIMB, s - half - CLIMB * 0.45, s + half + CLIMB * 0.45]); // embankment, and where it stands on pillars
+/** Lifts a road over the given places. @param spots [{x, z, half: metres that stay level on each side, y, climb: [before, after]}] */
+const lift = (r, spots) => {
+  const h = spots.map(({ x, z, half = 26, y = OVER, climb = [CLIMB, CLIMB] }) => ({ s: r.path.near(x, z).s, half, y, a: climb[0], b: climb[1] })).sort((a, b) => a.s - b.s);
+  r.path.heights = h.flatMap(({ s, half, y, a, b }) => [[s - half - a, 0], [s - half, y], [s + half, y], [s + half + b, 0]]);
+  r.high = h.map(({ s, half, a, b }) => [s - half - a, s + half + b, s - half - a * 0.45, s + half + b * 0.45]); // embankment, and where it stands on pillars
   return r;
 };
 
 // ---------------------------------------------------------------- the river
 export const RIVER = { path: new Path([[760, -2100], [700, -1300], [600, -800], [680, -300], [600, 150], [660, 560], [560, 1000], [640, 1500], [560, 2100]], { radius: 420 }), half: 42 };
-const ford = (r) => { // where a road meets the river
+/** @param climb metres there are to the junctions on the banks */
+const ford = (r, climb) => { // where a road meets the river
   let best = null;
   for (let s = 0; s < r.path.length; s += 4) {
     const p = r.path.at(s);
     const d = RIVER.path.near(p.x, p.z).d;
-    if (!best || d < best.d) best = { x: p.x, z: p.z, d, half: 62 };
+    if (!best || d < best.d) best = { x: p.x, z: p.z, d, half: climb ? 54 : 62, ...(climb && { climb, y: 4.4 }) };
   }
   return best;
 };
@@ -66,7 +67,7 @@ const crossing = (a, b) => { // of two roads
 };
 const C = { west: crossing(west, RING), east: crossing(east, RING), north: crossing(north, RING), south: crossing(south, RING) };
 lift(west, [C.west]);
-lift(east, [ford(east), C.east]);
+lift(east, [ford(east, [100, 112]), C.east]);
 lift(north, [C.north]);
 lift(south, [C.south]);
 { // the ring over the river, in the north and in the south
@@ -166,13 +167,13 @@ road('e6', 'Базарная улица', 'local', [[975, -62], [975, 330]]);
 
 // ---------------------------------------------------------------- the north-east: the car market
 const second = road('m0', 'Мостовая улица', 'street', [[440, -640], [600, -640], [760, -640], [1180, -640]]);
-lift(second, [ford(second)]);
+lift(second, [ford(second, [76, 150])]);
 road('m1', 'Авторынок, главный проезд', 'street', [[975, -420], [975, -640], [975, -830]]);
 road('m2', 'Рынок, северный ряд', 'local', [[1180, -640], [1240, -720], [1180, -830], [880, -830], [840, -740], [860, -640]]);
 
 // ---------------------------------------------------------------- the south-east: works and stores
 const third = road('w0', 'Портовая улица', 'street', [[430, 700], [600, 660], [780, 620], [1180, 620]]);
-lift(third, [ford(third)]);
+lift(third, [ford(third, [90, 92])]);
 road('w1', 'Заводская улица', 'street', [[975, 330], [975, 620], [975, 850]]);
 road('w2', 'Складская улица', 'street', [[1110, 330], [1190, 470], [1180, 620], [1130, 800], [1010, 850], [860, 850], [790, 780], [830, 612]], { radius: 60 });
 

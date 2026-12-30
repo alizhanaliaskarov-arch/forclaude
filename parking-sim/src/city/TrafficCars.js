@@ -1,8 +1,7 @@
 // Draws the traffic: the models of the parked cars with turning wheels, brake lights and indicators,
 // and a city bus. Every kind of car takes a handful of draw calls, however many there are.
-import { humpAt } from './ground.js';
+import { here } from './here.js';
 import * as THREE from 'three';
-import { deckAt } from './highway.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { COMPANY, LOOK, PAINTS, PLATES, TYPES, WHOLE, beams, makeMaterial, pack, plateAtlas, plateCell } from '../world/ParkedCars.js';
 import { mulberry32 } from '../world/random.js';
@@ -287,7 +286,7 @@ export class TrafficCars {
         // over a speed bump axle by axle
         const [front, rear] = set.axles.map((k) => {
           const [ax, az] = [x + Math.sin(yaw) * k, z + Math.cos(yaw) * k];
-          return humpAt(ax, az) + (c.up ? deckAt(ax, az) : 0);
+          return here.roadAt(ax, az, c.up);
         });
         lift = rear + ((front - rear) * -set.axles[1]) / (set.axles[0] - set.axles[1]);
         q.setFromEuler(e.set(c.nod + (rear - front) / (set.axles[0] - set.axles[1]), yaw, 0));

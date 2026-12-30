@@ -1,8 +1,7 @@
 // Cameras around the car. The driving views follow it and can be turned with a drag;
 // the free view is a full orbit camera (rotate, pan, zoom) that travels with the car.
 import * as THREE from 'three';
-import { underDeck } from '../city/decks.js';
-import { lowRoof } from '../city/highway.js';
+import { here } from '../city/here.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 export const VIEWS = [
@@ -229,8 +228,8 @@ export class CameraController {
       this.controls.target.add(move);
       this.controls.update();
       if (camera.position.y < 0.4) camera.position.y = 0.4;
-      if (camera.position.y > VAULT && lowRoof(car.position.x, car.position.z) === 1) camera.position.y = VAULT;
-      if (underDeck(car.position.x, car.position.z, car.position.y)) camera.position.y = Math.min(camera.position.y, car.position.y + CEILING);
+      if (camera.position.y > VAULT && here.lowRoof(car.position.x, car.position.z) === 1) camera.position.y = VAULT;
+      if (here.underDeck(car.position.x, car.position.z, car.position.y)) camera.position.y = Math.min(camera.position.y, car.position.y + CEILING);
       return;
     }
 
@@ -273,9 +272,9 @@ export class CameraController {
     const yaw = this.heading + this.yaw;
     const portrait = camera.aspect < 0.8 ? 1.25 : 1;
     let dist = (view.distance + (view.id === 'top' ? this.behind : 0)) * this.zoom * portrait * (1 + Math.min(car.kmh, 160) * 0.0012);
-    const inside = underDeck(car.position.x, car.position.z, car.position.y);
+    const inside = here.underDeck(car.position.x, car.position.z, car.position.y);
     this.under += ((inside ? 1 : 0) - this.under) * (1 - Math.exp(-dt * (inside ? 9 : 3)));
-    const vault = lowRoof(car.position.x, car.position.z);
+    const vault = here.lowRoof(car.position.x, car.position.z);
     const low = Math.max(vault, this.under > 0.01 ? this.under : 0);
     if (low) {
       const [near, top] = vault ? [Math.min(dist, 11), VAULT] : [Math.min(dist, 7.5), this.follow.y + CEILING];

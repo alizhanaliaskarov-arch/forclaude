@@ -26,3 +26,15 @@ export async function loadSite() {
   const gltf = await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '');
   return { RAPIER, solids: world.solids, shapes: carShapes(gltf.scene) };
 }
+
+/** The new city, the same way. @returns {RAPIER, solids, shapes, site: MetroSite, metro} */
+export async function loadMetro() {
+  await RAPIER.init();
+  const { Metro } = await import('../src/metro/Metro.js');
+  const { MetroSite } = await import('../src/metro/site.js');
+  const { carShapes } = await import('../src/world/ParkedCars.js');
+  const metro = new Metro(new THREE.Scene(), { name: 'low', textureSize: 16 }, 1);
+  const file = readFileSync(new URL('../public/models/parked.glb', import.meta.url));
+  const gltf = await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '');
+  return { RAPIER, solids: metro.solids, shapes: carShapes(gltf.scene), metro, site: new MetroSite(metro) };
+}

@@ -16,7 +16,7 @@ const OPEN_ROAD = 420; // out of town one sees further, so the cars come from fu
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** What the cars need to know about a city: its lanes, its lights, its speed bumps, where one sees far. */
-const TOWN = { build: buildNetwork, light: lightAt, humps: humpsOn, open: outOfTown };
+export const TOWN = { build: buildNetwork, light: lightAt, humps: humpsOn, open: outOfTown };
 
 const SLOWLY = 4.6; // m/s over a speed bump
 

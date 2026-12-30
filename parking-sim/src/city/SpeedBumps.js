@@ -21,17 +21,20 @@ function block(width) {
   return g;
 }
 
-export function buildSpeedBumps(material) {
+/** @param list [{x, z, yaw: along the street, half: of its width}] */
+export function bumpsMesh(list, material) {
   const batch = new Batch();
-  for (const h of HUMPS) {
-    const n = Math.round((2 * HUMP.half) / BLOCK);
+  for (const h of list) {
+    const n = Math.round((2 * h.half) / BLOCK);
     for (let i = 0; i < n; i++) {
       const q = (i - (n - 1) / 2) * BLOCK;
-      batch.add(block(BLOCK - 0.012), i % 2 ? 0xe2a413 : 0x1c1d1f, h.x + (h.alongX ? 0 : q), 0.004, h.z + (h.alongX ? q : 0), h.alongX ? Math.PI / 2 : 0);
+      batch.add(block(BLOCK - 0.012), i % 2 ? 0xe2a413 : 0x1c1d1f, h.x + q * Math.cos(h.yaw), 0.004, h.z - q * Math.sin(h.yaw), h.yaw);
     }
   }
   return batch.mesh(material, 'speed-bumps');
 }
+
+export const buildSpeedBumps = (material) => bumpsMesh(HUMPS.map((h) => ({ x: h.x, z: h.z, yaw: h.alongX ? Math.PI / 2 : 0, half: HUMP.half })), material);
 
 /** @param props Props; the driver sees the sign at the right-hand kerb */
 export function signSpeedBumps(props) {

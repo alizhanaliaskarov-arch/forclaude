@@ -18,16 +18,13 @@ import { Herd } from './Herd.js';
 import { WALK_Y, from } from './lots.js';
 import { metroLight } from './network.js';
 import { Prefabs } from './Prefabs.js';
+import { STANDS } from './stands.js';
 import { STOCK } from './stock.js';
 import { THINGS, fencePiece, lampPost, wheelParts } from './things.js';
 import { ribbon } from './Streets.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const LIGHT = { x0: -1920, z0: -1560, w: 3840, d: 3360 };
-/** The stands in a showroom, from the middle of its hall. */
-const STANDS = [[12.5, -13, 2.3], [12.5, 13, 0.9], [3, -13.5, 2.6], [3, 0, 1.9], [3, 13.5, 0.5], [-7.5, 0, 1.57]];
-export const showStands = (salon) => STANDS.map(([a, b, turn]) => ({ ...from(salon, a, b), y: 0.28, yaw: salon.yaw + turn }));
-
 export class Town {
   constructor(lots, quality, anisotropy, paving) {
     this.lots = lots;
@@ -50,6 +47,8 @@ export class Town {
     this.services(anisotropy);
     this.signals(anisotropy);
     this.group.add(this.herd.build());
+    this.red = new Glare(this.beacons, [1, 0.1, 0.06]);
+    this.group.add(this.red.points);
   }
 
   /** Yards, car parks and paved ground. */

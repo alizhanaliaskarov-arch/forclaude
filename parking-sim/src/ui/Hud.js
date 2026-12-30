@@ -2,7 +2,7 @@
 import { isMobile } from '../core/Quality.js';
 import { Radar } from './Radar.js';
 import { CityMap } from './CityMap.js';
-import { streetAt } from '../city/plan.js';
+import { here } from '../city/here.js';
 import { chainOf } from '../race/track.js';
 import { counts } from '../race/events.js';
 import { clock } from './Menu.js';
@@ -105,7 +105,7 @@ export class Hud {
     const part = laps > 1 && laps < 99 ? `Круг ${contest.lap} из ${laps}` : clock ? 'ворот' : drift ? 'очков' : `Ворота ${Math.min(contest.gate + 1, contest.gates.length)} из ${contest.gates.length}`;
     this.set('lap', $('lapNow'), 'text', this.crowd && laps === 1 ? `${Math.max(0, Math.round((contest.layout.line.to - (contest.s ?? 0)) / 10) * 10)} м до финиша` : contest.gates.length ? part : '');
     this.set('race', $('race'), 'hidden', !this.crowd && !drift && !contest.gates.length);
-    this.set('street', this.streetEl, 'text', this.course ? streetAt(pose.x, pose.z) || '' : '');
+    this.set('street', this.streetEl, 'text', this.course ? here.streetAt(pose.x, pose.z, pose.up) : '');
     this.map.draw(dt, pose, this.course, null, cars);
     // three red lamps go on one by one; all off means go
     const lit = state === 'ready' ? Math.min(3, Math.ceil(3 - contest.wait + 0.001)) : contest.time < 0.9 ? 4 : 0;
@@ -254,7 +254,7 @@ export class Hud {
   updateTrip(dt, session, view, pose, guide, city) {
     const far = guide.d > 7 && session.state === 'drive';
     this.point(view, far && { dx: guide.x - pose.x, dz: guide.z - pose.z, d: guide.d });
-    this.set('street', this.streetEl, 'text', streetAt(pose.x, pose.z) || '');
+    this.set('street', this.streetEl, 'text', here.streetAt(pose.x, pose.z, pose.up));
     this.map.draw(dt, pose, city.route, city.spot, city.traffic.cars);
     this.showFit(session);
   }

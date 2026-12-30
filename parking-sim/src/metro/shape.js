@@ -16,7 +16,14 @@ function free(a, k, b) {
   let d = most;
   for (; d > 0; d -= 0.5) {
     const p = legPoint(a, d, k * a.edge.road.edge);
-    if (Math.abs(path.near(p.x, p.z).q) < edge && path.near(p.x, p.z).d < edge + 0.01) break;
+    if (a.edge.road === b.edge.road) { // a bend in a road: how far is it from the other leg?
+      let near = Infinity;
+      for (let t = 0; t < 90 && t < b.edge.s1 - b.edge.s0; t += 1) {
+        const m = legPoint(b, t, 0);
+        near = Math.min(near, Math.hypot(m.x - p.x, m.z - p.z));
+      }
+      if (near < edge) break;
+    } else if (Math.abs(path.near(p.x, p.z).q) < edge && path.near(p.x, p.z).d < edge + 0.01) break;
   }
   return Math.min(most, d + 0.5);
 }

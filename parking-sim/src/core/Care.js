@@ -1,6 +1,6 @@
 // Everything the player does with a standing car: doors, petrol, the car wash.
 import * as THREE from 'three';
-import { onGrass } from '../city/plan.js';
+import { here } from '../city/here.js';
 import { Hose } from '../city/Hose.js';
 import { roubles } from '../game/money.js';
 import { CAN, DELIVERY, Filling, LOW, NEAT, PETROL, WASH, Washing, burn, clean, soiled, wordsOf } from '../game/upkeep.js';
@@ -246,7 +246,7 @@ export class Care {
     sim.dry = state.fuel <= 0;
     if (metres > 0.002 && !this.washing) {
       const { x, z } = car.position;
-      state.dirt = soiled(state.dirt, metres, { rain: game.air.rain, grass: onGrass(x, z) });
+      state.dirt = soiled(state.dirt, metres, { rain: game.air.rain, grass: here.onGrass(x, z) });
     }
     const level = state.fuel <= 0 ? 2 : state.fuel < car.spec.tank * LOW ? 1 : 0;
     if (level > (this.warned || 0)) {

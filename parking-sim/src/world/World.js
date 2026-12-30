@@ -173,6 +173,13 @@ export class World {
       this.solids.push({ type: 'box', x, z, w, d, h: 30 });
     }
   }
+  /** @param k 0..1: how bright the signs and the washes are lit @param dark do the traffic lights glare? */
+  setNight(k, dark) {
+    for (const w of this.washes) w.setNight(k);
+    this.shop.setNight(k);
+    this.signals.halos.visible = dark;
+  }
+
   /** @param reach metres from which on nobody misses the thing */
   fade(object, reach) {
     object.geometry.computeBoundingBox();
@@ -180,7 +187,8 @@ export class World {
   }
 
   /** What is far from the camera is left out, or drawn with less detail. */
-  update(eye) {
+  update(eye, look, time) {
+    this.signals.update(time);
     for (const { object, box, reach } of this.distant) object.visible = box.distanceToPoint(eye) < reach;
     this.greenery.update(eye);
     this.sails.visible = Math.hypot(eye.x - MILL.x, eye.z - MILL.z) < 900;

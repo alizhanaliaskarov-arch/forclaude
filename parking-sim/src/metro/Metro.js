@@ -3,25 +3,18 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GRASS_Y } from '../physics/PhysicsWorld.js';
 import { Paving } from '../world/Paving.js';
-import { share } from '../world/ambience.js';
+import { share, shared } from '../world/ambience.js';
 import { finish, fractalNoise, grassTextures, makeCanvas, noiseTexture } from '../world/textures.js';
-import { buildGraph } from './graph.js';
-import { RIVER, ROADS } from './map.js';
-import { Where, shapeJunctions } from './shape.js';
+import { layOut } from './layout.js';
+import { RIVER } from './map.js';
 import { Streets, ribbon } from './Streets.js';
 import { Town } from './Town.js';
-import { layLots, lotSolids } from './lots.js';
+import { lotSolids } from './lots.js';
+import { bumpsMesh } from '../city/SpeedBumps.js';
 
 const END = 2400; // from the middle to the edge of the world
 const WATER = -1.7;
 const QUAY = [[0, WATER - 0.6], [0.25, 0.55], [0.75, 0.55], [0.75, -0.1]]; // from the water to the land
-
-/** The same picture for everybody who needs the streets without the graphics. */
-export function layOut() {
-  const graph = buildGraph();
-  shapeJunctions(graph);
-  return { graph, where: new Where(ROADS), lots: layLots(graph) };
-}
 
 /** The banks of the river at a height z: [left, right]. It runs from north to south. */
 function banksAt(z) {
@@ -104,6 +97,12 @@ export class Metro {
     this.lawns().forEach((g, i) => lay(g, `lawn-${i}`));
     lay(mergeGeometries(streets.banks), 'banks');
 
+    const rubber = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    rubber.onBeforeCompile = share;
+    const bumps = bumpsMesh(this.lots.humps, rubber);
+    bumps.receiveShadow = true;
+    this.group.add(bumps);
+
     const concrete = new THREE.MeshStandardMaterial({ map: concreteTexture(quality.textureSize / 2, anisotropy), roughness: 0.92, side: THREE.DoubleSide });
     concrete.onBeforeCompile = share;
     const wall = new THREE.Mesh(mergeGeometries([...streets.concrete, ...this.quays()]), concrete);
@@ -160,6 +159,28 @@ export class Metro {
     return mesh;
   }
 
+  /** What the game asks of a world, see World. */
+  get glare() {
+    return this.town.glare;
+  }
+
+  get beacons() {
+    return this.town.red;
+  }
+
+  get washes() {
+    return this.town.washes;
+  }
+
+  setNight(k, dark) {
+    for (const w of this.washes) w.setNight(k);
+    this.town.halos.visible = dark;
+  }
+
+  get light() {
+    return this.town.lampLight();
+  }
+
   fade(object, reach) {
     object.geometry.computeBoundingBox();
     this.distant.push({ object, box: object.geometry.boundingBox, reach });
@@ -168,5 +189,11 @@ export class Metro {
   update(eye, look, time) {
     this.town.update(eye, look, time);
     for (const { object, box, reach } of this.distant) object.visible = box.distanceToPoint(eye) < reach;
+    shared.uTunnel.value = 0;
+    // the ceilings of the nearest car park keep the daylight out
+    const gap = ({ x, z }) => Math.hypot(eye.x - x, eye.z - z);
+    const deck = this.lots.decks.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+    shared.uDeckTop.value = gap(deck) < 300 ? deck.top : 0;
+    if (shared.uDeckTop.value) shared.uDeck.value.set(...deck.rect);
   }
 }

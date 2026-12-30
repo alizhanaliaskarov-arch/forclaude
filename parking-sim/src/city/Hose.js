@@ -14,7 +14,7 @@ export class Hose {
 
   /** @param pump {x, z} @param flap where the tank is filled, with `out`: the way it looks @param over does the hose have to go over the car? */
   connect(pump, flap, out, over) {
-    const from = new THREE.Vector3(pump.x + Math.sign(flap.x - pump.x) * 0.3, 1.35, pump.z);
+    const from = new THREE.Vector3(pump.x, 1.35, pump.z).addScaledVector(new THREE.Vector3(flap.x - pump.x, 0, flap.z - pump.z).normalize(), 0.32);
     const end = flap.clone().addScaledVector(out, 0.2);
     const mid = from.clone().lerp(end, 0.5).setY(over ? 1.95 : 0.35);
     const pts = over ? [from, from.clone().setY(1.95), mid, end.clone().addScaledVector(out, 0.35).setY(1.5), end] : [from, mid, end];
