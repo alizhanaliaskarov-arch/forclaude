@@ -82,7 +82,7 @@ export function eventCard(e, p, car, cup) {
   }
   return `<div class="panel"><p class="where">${e.where}</p><h1>${e.title}</h1><p class="lead">${e.tip}</p>
     <div class="terms">${courseSvg(e)}<ol>${steps(e).map((s, i) => `<li>${medal(3 - i)}<span>${s}</span><b>${roubles(Math.round((e.prize * [1, 0.6, 0.3][i]) / 50) * 50)}</b></li>`).join('')}</ol></div>
-    <p class="lead">${what}${e.laps > 1 ? `, ${e.laps} ${plural(e.laps, 'круг', 'круга', 'кругов')}` : ''}. Едете на машине «${car.name}»${best ? `, ваш рекорд ${mark(e, best.best)}` : ''}.${e.kind === 'drift' ? ' На неё поставят скользкие задние шины.' : ''}</p>
+    <p class="lead">${what}${e.laps > 1 ? `, ${e.laps} ${plural(e.laps, 'круг', 'круга', 'кругов')}` : ''}. Едете на машине «${car.name}»${best ? `, ваш рекорд ${mark(e, best.best)}` : ''}.${e.kind === 'drift' ? ' Включите режим DRIFT кнопкой под спидометром и ловите занос рулём сами.' : ''}</p>
     <div class="acts">${button('go', 'На старт', 'main')}${button('garage', 'Сменить машину')}${button('events', 'Все испытания')}</div></div>`;
 }
 

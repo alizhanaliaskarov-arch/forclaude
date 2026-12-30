@@ -3,7 +3,7 @@
 //      node tests/levels.test.mjs 7 12 r3   (only these; r = random task with that seed)
 //      add --stance=floor for a lowered car (low, floor, lift, soft),
 //      add --car=van for another car, --tuned for one with all the work done, --manual for gears by hand, npm run test:cars takes all of them
-import { FIRST_SLIDE, slideById } from '../src/vehicle/slides.js';
+import { FIRST_MODE, modeById } from '../src/vehicle/modes.js';
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { LEVELS, forCar, randomLevel, sceneryOf, targetOf } from '../src/game/levels.js';
@@ -48,7 +48,7 @@ function attempt(task, margin, haste) {
   const physics = new PhysicsWorld(site.RAPIER, [...site.solids, ...scene.solids, ...carSolids(scene.cars, site.shapes)]);
   scene.cones.forEach(([x, z]) => physics.addCone(x, z));
   const car = new VehiclePhysics(physics, spec, level.start);
-  car.help = slideById(FIRST_SLIDE); // as the game comes
+  car.mode = modeById(process.env.MODE || FIRST_MODE); // as the game comes
   if (wet || level.sky?.weather === 'rain') car.grip = WET_GRIP;
   const target = targetOf(level);
   const session = new Session(level, target, spec);

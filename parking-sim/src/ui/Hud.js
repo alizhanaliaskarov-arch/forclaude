@@ -49,6 +49,7 @@ export class Hud {
     press('btnRight', () => actions.turn(-1));
     press('btnHazard', actions.hazard);
     press('btnDoors', actions.doors);
+    press('btnMode', actions.mode);
     // at once and not on release: the other thumb is on the throttle
     for (const [id, dir] of [['btnGearUp', 1], ['btnGearDown', -1]]) {
       const el = $(id);
@@ -128,7 +129,7 @@ export class Hud {
     this.toast(
       isMobile
         ? `<b>Руль</b> слева, <b>педали</b> справа · ${manual ? '<b>стрелки</b> у педалей — передачи' : '<b>D / R</b> — вперёд или назад'} · <b>P</b> — ручник · <b>стрелки над рулём</b> — поворотники`
-        : `<b>WASD</b> или <b>стрелки</b> — ехать · ${manual ? '<b>X</b> и <b>Z</b> — передача выше и ниже · ' : ''} <b>пробел</b> — ручник · <b>H</b> — сигнал · <b>Q</b> и <b>E</b> — поворотники · <b>V</b> — аварийка · <b>C</b> — камера · ${last} · <b>мышь</b> — осмотреться`,
+        : `<b>WASD</b> или <b>стрелки</b> — ехать · ${manual ? '<b>X</b> и <b>Z</b> — передача выше и ниже · ' : ''} <b>пробел</b> — ручник · <b>B</b> — режим · <b>H</b> — сигнал · <b>Q</b> и <b>E</b> — поворотники · <b>V</b> — аварийка · <b>C</b> — камера · ${last} · <b>мышь</b> — осмотреться`,
       9000,
     );
   }
@@ -139,6 +140,14 @@ export class Hud {
     this.set('low', $('fuel'), 'class', `dash-fuel free-only${share < LOW ? ' low' : ''}`);
     this.set('doors', this.doorsEl, 'hidden', !standing);
     if (this.shown.doorsOn !== doors) this.doorsEl.setAttribute('aria-pressed', (this.shown.doorsOn = doors));
+  }
+
+  /** The mode of driving, under the speed. */
+  showMode(mode) {
+    const el = $('btnMode');
+    el.className = `dash-mode mode-${mode.id}`;
+    el.textContent = mode.name;
+    el.setAttribute('aria-label', `Режим езды ${mode.name}, сменить`);
   }
 
   /** The button of the headlights. */

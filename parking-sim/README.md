@@ -135,7 +135,7 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   are painted into one light map that all materials read, windows and signs light up, traffic drives with headlights. In the rain the
   road mirrors the street, puddles stand on it, drops run over the windows and the wipers wipe them.
 - **Rivals.** Real cars with the same physics as the player's, driven along a computed racing line. They pass, keep off, wait
-  before bends, and ease off a little when they are far ahead. For the drift the player's car gets drift tyres and more steering lock; the rest is up to the driver.
+  before bends, and ease off a little when they are far ahead. For the drift the player's car gets more steering lock; the mode DRIFT and the rest are up to the driver.
 - **Money.** A new star pays 1000 ₽, a trip pays by its length: more without faults, half with one. Repairs and the tow truck
   cost money, but never more than there is. Everything in the garage is free.
 - **Suspension.** Every wheel is a mass of its own between two springs: the tyre below, the spring of the car above, with a damper
@@ -145,10 +145,14 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - **Tyres and slides.** `Tyres.js` works out every tyre by itself: its tread bends like the hairs of a brush, pulls and holds sideways
   out of one budget, holds best shortly before it slides and less when it does. Every wheel turns with its own speed, driven through
   the differentials of front, rear or all-wheel drive, so too much gas, the brake or the handbrake can break it loose. Where the load
-  goes the grip goes. Nothing helps from outside: a slide is held with the gas and the steering, and the castor turns the front wheels
-  the way the car goes. Traction control lets the tail out only so far, ABS keeps the wheels turning, stability control prevents slides. Five kinds of tyres (`compounds.js`) are chosen in the garage for each car.
-  How much of this help there is, the player says («Занос» in the garage tab «Ходовая» and on the pause screen, `slides.js`): no slides at all,
-  easy (the default: the castor and the gas catch the car by themselves), normal or none. «Корма срывается» moves the grip of each car's tail by up to three steps.
+  goes the grip goes. Nothing helps from outside, and nothing but the player turns the front wheels: there is no counter-steering
+  assist, no castor and no brake that catches the tail, so a slide is held with the steering and the gas or it becomes a spin.
+  Five kinds of tyres (`compounds.js`) are chosen in the garage for each car.
+- **Modes of driving** (`modes.js`): NORMAL, DRIFT, SPORT and RACE, kept for each car. Switched in the garage tab «Ходовая», on the pause
+  screen, with the button under the speedometer or the key `B`, also at full speed. A mode changes the numbers of the real physics: gas
+  pedal, gear changes, speed of the steering, springs and dampers, traction control, ABS, the grip of the rear tyres. In DRIFT the wheels
+  always follow the steering one to one; in the others the full lock gets smaller with the speed. «Корма срывается» moves the grip of
+  each car's tail by up to three steps on top.
 - **Number plates** (`plates.js`, `PlateMount.js`). The one-row plates of Uzbekistan, 520 x 110 mm: a private car has `01 A 123 BC`, an organisation
   `01 123 ABC`; the two are never mixed, the letter I and the digits 000 are refused. The symbols, their sizes and places follow the plates
   that are issued (heavy type, code 56 mm, the rest 75 mm high); they are strokes drawn in code, pressed out with a

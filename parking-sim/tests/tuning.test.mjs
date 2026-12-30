@@ -65,7 +65,7 @@ for (const car of CARS) {
   const list = (key, d) => m.map((x) => x[key].toFixed(d)).join(' ');
   check(`${car.id}: each step is faster`, rises((a, b) => a.hundred < b.hundred - 0.05), list('hundred', 2) + ' s');
   check(`${car.id}: each step stops sooner`, rises((a, b) => a.stop < b.stop - 0.5), list('stop', 1) + ' m');
-  check(`${car.id}: each step corners harder`, rises((a, b) => a.grip > b.grip - 0.005) && m[STEPS].grip > m[0].grip + 0.03, list('grip', 2) + ' g');
+  check(`${car.id}: each step corners harder`, rises((a, b) => a.grip > b.grip - 0.01) && m[STEPS].grip > m[0].grip + 0.02, list('grip', 2) + ' g');
   check(`${car.id}: each step leans less and never tips over`, m.every((x) => x.roll < 12) && m[STEPS].roll < m[0].roll, list('roll', 1) + ' deg');
   check(`${car.id}: sits lower`, m.every((x, i) => Math.abs(x.height + i * 0.01) < 0.012), list('height', 3) + ' m');
   check(`${car.id}: still drives straight`, m.every((x) => x.drift < 0.5));

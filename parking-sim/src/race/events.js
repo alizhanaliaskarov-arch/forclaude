@@ -126,7 +126,7 @@ export const EVENTS = [
     rivals: [['bmw', 0.7, {}], ['landcruiser', 0.74, {}], ['mercedes', 0.77, {}]],
   },
   {
-    id: 'rush', kind: 'rush', title: 'Час пик', where: 'Через весь город', prize: 6000, medals: [135, 165, 210], route: RUSH,
+    id: 'rush', kind: 'rush', title: 'Час пик', where: 'Через весь город', prize: 6000, medals: [135, 165, 225], route: RUSH,
     tip: 'Улицы открыты, на светофоры можно не смотреть. Каждая задетая машина — пять секунд штрафа.',
   },
   {
@@ -288,7 +288,7 @@ export function medalOf(event, r) {
 }
 
 /** The car as it starts: for drifting it gets the tyres for that and more steering lock. */
-export const setup = (spec, event) => (event.kind === 'drift' ? { ...spec, tyres: 'drift', free: true, steer: { ...spec.steer, max: Math.max(spec.steer.max, 0.75) } } : spec);
+export const setup = (spec, event) => (event.kind === 'drift' ? { ...spec, steer: { ...spec.steer, max: Math.max(spec.steer.max, 0.75) } } : spec);
 
 /** On a wet road everybody is slower: the medals of contests against the clock, and the seconds that gates bring, allow for it. */
 export const inRain = (event) => (event.clock ? { ...event, clock: Object.fromEntries(Object.entries(event.clock).map(([k, s]) => [k, s * WET_TIME])) } : event.medals && !counts(event) ? { ...event, medals: event.medals.map((s) => Math.round(s * WET_TIME * 2) / 2) } : event);

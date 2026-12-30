@@ -1,6 +1,7 @@
 // The other cars in a race: the same physics as the player's car, driven by a Pilot along the line.
 import { VehiclePhysics } from '../vehicle/VehiclePhysics.js';
 import { HATCH, SEDAN, SUV, carById } from '../vehicle/specs.js';
+import { RIVAL } from '../vehicle/modes.js';
 import { TYPES } from '../world/ParkedCars.js';
 import { stock, tune } from '../vehicle/tuning.js';
 import { LANES } from './events.js';
@@ -49,7 +50,8 @@ export class Rivals {
       const sim = new VehiclePhysics(this.physics, spec, spot);
       for (const c of sim.colliders) this.physics.kinds.set(c.handle, 'rival');
       sim.grip = grip;
-      sim.stable = true;
+      sim.mode = RIVAL;
+      sim.stable = true; // the player's car has no such thing
       const s = this.line.locate(spot.x, spot.z, this.line.from - 10, 25).s;
       const car = {
         id: i, type: TYPES.indexOf(id), sim, body: sim.body, spec, pilot: new Pilot(this.line, spec, { pace, s, top: event.side ? 70 : 36, wet: grip * tyres, base: event.side ? LANES : 0, gas: event.gas, soft: 0 }),

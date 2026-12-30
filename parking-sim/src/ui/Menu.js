@@ -9,7 +9,7 @@ import { TIMES, WEATHERS, hardship } from '../world/atmosphere.js';
 import { VIEWS } from './CityMap.js';
 import { BANNERS, SPOILERS, WRAPS, WRAP_COLORS, nameOn } from '../vehicle/styling.js';
 import { SETUP, STEPS, UPGRADES, presetsOf, rangeOf, sprint, stopping, tune } from '../vehicle/tuning.js';
-import { SLIDES, TAIL, slideById } from '../vehicle/slides.js';
+import { MODES, TAIL, modeById } from '../vehicle/modes.js';
 import { COMPOUNDS, compoundById } from '../vehicle/compounds.js';
 import { KINDS, DIGITS, LETTERS, REGIONS, codesOf, isPlate, kindOf, paintPreview, randomPlate, recast, regionOf, spaced } from '../vehicle/plates.js';
 import { manners } from '../vehicle/Suspension.js';
@@ -170,26 +170,24 @@ export class Menu {
     return `<details class="settings"><summary>Настройки</summary><div class="switches">${one('sound', 'Звук')}${one('manual', 'Механическая коробка')}${one('sensors', 'Парктроник')}${one('head', 'Живая камера в салоне')}${one('dice', 'Кубики на зеркале')}${one('effects', 'Мягкие тени и свечение')}${one('fps', 'Счётчик кадров')}</div></details>`;
   }
 
-  /** How the car slides: the help for the driver, and how easily the tail of this car lets go. */
-  slides() {
-    const { slide, car, setup } = this.progress;
-    const spec = carById(car);
-    const n = setup[car].tail;
+  /** The mode of driving, and how easily the tail of this car lets go. */
+  modes() {
+    const { car, setup } = this.progress;
+    const { tail: n, mode } = setup[car];
     const step = (d, text, label) => `<button type="button" class="act small nudge" data-act="tail:${d}" ${Math.abs(n + d) > TAIL ? 'disabled' : ''} aria-label="${label}">${text}</button>`;
     const value = !n ? 'обычно' : `${n > 0 ? 'легче' : 'труднее'}, ${n > 0 ? '+' : '−'}${Math.abs(n)}`;
-    const scale = slide === 'off' ? '' : `<ul class="tuning springs"><li><b>Корма срывается</b><span class="value" role="status">${value}</span>
-        <div class="scale">${step(-1, '−', 'Корма срывается труднее')}<span class="ticks" aria-hidden="true">${Array.from({ length: 2 * TAIL + 1 }, (_, i) => `<i class="${i - TAIL === n ? 'on' : i === TAIL ? 'zero' : ''}"></i>`).join('')}</span>${step(1, '+', 'Корма срывается легче')}</div></li></ul>
-        <p class="lead">${spec.name}. ${spec.drive === 'front' ? 'Привод передний: в занос пускает только ручник.' : spec.drive === 'all' ? 'Привод полный: чем больше плюсов, тем охотнее скользит под газом.' : 'Привод задний: больше плюсов — срывается раньше и сильнее.'}</p>`;
-    return `<div class="tints pairs">${SLIDES.map((s) => `<button type="button" class="tint" data-act="slide:${s.id}" aria-pressed="${s.id === slide}">${s.name}</button>`).join('')}</div>
-      <p class="lead" role="status">${slideById(slide).about}.</p>${scale}`;
+    return `<div class="tints pairs modes">${MODES.map((m) => `<button type="button" class="tint" data-act="mode:${m.id}" aria-pressed="${m.id === mode}">${m.name}</button>`).join('')}</div>
+      <p class="lead" role="status">${modeById(mode).about}.</p>
+      <ul class="tuning springs"><li><b>Корма срывается</b><span class="value" role="status">${value}</span>
+        <div class="scale">${step(-1, '−', 'Корма срывается труднее')}<span class="ticks" aria-hidden="true">${Array.from({ length: 2 * TAIL + 1 }, (_, i) => `<i class="${i - TAIL === n ? 'on' : i === TAIL ? 'zero' : ''}"></i>`).join('')}</span>${step(1, '+', 'Корма срывается легче')}</div></li></ul>`;
   }
 
   /** Shows the new numbers without rebuilding the screen. */
-  refreshSlides() {
+  refreshModes() {
     const box = this.root.querySelector('.slides');
     if (!box) return;
     const act = document.activeElement?.dataset?.act;
-    box.innerHTML = this.slides();
+    box.innerHTML = this.modes();
     if (act) box.querySelector(`[data-act="${act}"]`)?.focus({ preventScroll: true });
   }
 
@@ -404,7 +402,7 @@ export class Menu {
   /** Height, springs and dampers; what they do to the car stands below. */
   springs(car, spec) {
     const set = this.progress.setup[car.id];
-    const { roll, dive } = manners(spec);
+    const { roll, dive } = manners(spec, modeById(set.mode));
     const sign = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
     const row = ({ id, name, ends }) => {
       const [low, high] = rangeOf(car.id, id);
@@ -415,14 +413,13 @@ export class Menu {
         <div class="scale">${step(-1, '−')}<span class="ticks" aria-hidden="true">${Array.from({ length: high - low + 1 }, (_, i) => `<i class="${low + i === n ? 'on' : low + i === 0 ? 'zero' : ''}"></i>`).join('')}</span>${step(1, '+')}</div></li>`;
     };
     const same = (p) => SETUP.every((s) => p.set[s.id] === set[s.id]);
-    return `<p class="free">Настройка бесплатная</p>
+    return `<h3>Режим езды</h3>
+      <div class="slides">${this.modes()}</div>
       <h3>Подвеска</h3>
       <div class="tints pairs presets">${presetsOf(car.id).map((p) => `<button type="button" class="tint" data-act="preset:${p.id}" aria-pressed="${same(p)}">${p.name}</button>`).join('')}</div>
       <ul class="tuning springs">${SETUP.map(row).join('')}</ul>
       <p class="lead">В крутом повороте кузов кренится на ${comma(roll)}°, при резком торможении клюёт на ${comma(dive)}°.</p>
       <div class="acts">${button('sway', 'Качнуть машину')}</div>
-      <h3>Занос</h3>
-      <div class="slides">${this.slides()}</div>
       <h3>Шины</h3>
       <div class="tints pairs tyres">${COMPOUNDS.map((c) => `<button type="button" class="tint" data-act="tyres:${c.id}" aria-pressed="${c.id === set.tyres}">${c.name}</button>`).join('')}</div>
       <p class="lead" role="status">${compoundById(set.tyres).about}. ${DRIVES[car.drive]}</p>`;
@@ -570,7 +567,7 @@ export class Menu {
   /** @param city true while driving around the city @param health of the car, percent @param care see upkeep() */
   pause(level, city, health, care) {
     this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}${city ? this.upkeep(care) + this.condition(health, true) : ''}
-      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && care.low ? button('deliver', `${care.words.what ? `Привезти ${CAN} л бензина` : `Подзарядить на ${CAN} ${care.words.unit}`}: ${roubles(Math.min(this.progress.money, CAN * PETROL + DELIVERY))}`) : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${level?.kind || level?.sky ? '' : button('sky', `Погода: ${this.skyName()}`)}${button('home', 'Главное меню')}</div><details class="settings"><summary>Настроить занос</summary><div class="slides">${this.slides()}</div></details>${this.switches()}</div>`);
+      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && care.low ? button('deliver', `${care.words.what ? `Привезти ${CAN} л бензина` : `Подзарядить на ${CAN} ${care.words.unit}`}: ${roubles(Math.min(this.progress.money, CAN * PETROL + DELIVERY))}`) : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${level?.kind || level?.sky ? '' : button('sky', `Погода: ${this.skyName()}`)}${button('home', 'Главное меню')}</div><h3>Режим езды</h3><div class="slides">${this.modes()}</div>${this.switches()}</div>`);
     this.screen = 'pause';
   }
 }

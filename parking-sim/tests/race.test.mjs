@@ -7,7 +7,7 @@ import { CARS } from '../src/vehicle/specs.js';
 const parts = process.argv.slice(2);
 if (!parts.length) {
   // the longest first, four at a time
-  const jobs = ['ring', 'night', 'country', 'knockout', 'cup1', 'cup2', 'quarters', 'across', 'storm', 'cup0', 'duel', 'clock', 'straight', 'rush', 'drift', 'easydrift', 'park', 'trials', 'rules', 'wet', 'wetpark'];
+  const jobs = ['ring', 'night', 'country', 'knockout', 'cup1', 'cup2', 'quarters', 'across', 'storm', 'cup0', 'duel', 'clock', 'straight', 'rush', 'drift', 'park', 'trials', 'rules', 'wet', 'wetpark'];
   let bad = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (jobs.length) {
@@ -56,11 +56,10 @@ for (const part of parts) {
       check(`${id}: a calm driver gets a medal too`, calm.result?.medal >= 1, told(calm));
     }
   } else if (part === 'drift') {
-    for (const { id: car, drive } of CARS) {
-      const deep = drive === 'rear' ? 0.44 : 0.5; // all four wheels pull the car straight sooner
-      let was = 0;
-      const r = race(site, eventById('drift'), {
-        car, skill: 0.7, soft: 0.45, help: 'normal',
+    for (const { id: car } of CARS.filter((c) => !process.env.CARS || process.env.CARS.split(',').includes(c.id))) {
+      // how deep a slide a car likes, people find out: two are tried
+      const attempt = (deep, was = 0) => race(site, eventById('drift'), {
+        car, skill: 0.7, soft: 0.45, mode: 'drift',
         steer: (input, contest, pose) => {
           if (contest.state !== 'drive') return input;
           const bend = contest.layout.line.at((contest.s || 0) + 4).bend;
@@ -74,27 +73,12 @@ for (const part of parts) {
           return { ...input, brake: 0, throttle: Math.max(0, Math.min(1, (pose.speed < 14 ? 0.6 : 0.25) + (hold - angle) * 1.5 - rate * 0.25)) };
         },
       });
+      let r = attempt(0.4);
+      if (!(r.result?.medal >= 2)) r = attempt(0.3);
       check(`drift with the ${car}: at least silver, nobody rolls over`, r.result?.medal >= 2, `${r.result?.points} points, ${r.log.hits} touches`);
     }
     const r = race(site, eventById('drift'), { skill: 0.6 });
     check('driving round without sliding brings nothing', r.result?.medal === 0, `${r.result?.points} points`);
-  } else if (part === 'easydrift') {
-    // the easy slide: a tug at the handbrake, then nothing but gas
-    for (const { id: car } of CARS.filter((c) => c.drive === 'rear')) {
-      // a light car wants a careful foot and a heavy one a bold foot: people find out, so both are tried
-      const drive = (gas, limit) => race(site, eventById('drift'), {
-        car, skill: 0.7, soft: 0.45,
-        steer: (input, contest, pose) => {
-          if (contest.state !== 'drive') return input;
-          const bend = Math.abs(contest.layout.line.at((contest.s || 0) + 4).bend);
-          if (bend > 0.02 && pose.speed > 7 && Math.abs(pose.drift) < 0.2) return { ...input, handbrake: true, throttle: 0, brake: 0 };
-          return Math.abs(pose.drift) > 0.12 ? { ...input, brake: 0, throttle: pose.speed > limit ? 0 : bend > 0.01 ? gas : 0.4 } : input;
-        },
-      });
-      let r = drive(0.8, 13);
-      if (!r.result?.medal) r = drive(0.9, Infinity);
-      check(`easy drift with the ${car}: a medal`, r.result?.medal >= 1, `${r.result?.points} points, ${r.log.hits} touches`);
-    }
   } else if (part === 'rush') {
     // now and then there is a queue at the first corner, and this driver does not go around it
     const times = [];

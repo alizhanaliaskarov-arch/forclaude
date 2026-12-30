@@ -43,6 +43,7 @@ export class DriveInput {
         if (e.code === 'KeyV') actions.hazard();
         if (e.code === 'KeyX') actions.gear(1);
         if (e.code === 'KeyZ') actions.gear(-1);
+        if (e.code === 'KeyB') actions.mode();
         if (e.code === 'KeyO') actions.doors();
         if (e.code === 'KeyF') actions.main();
       }
@@ -139,13 +140,13 @@ export class DriveInput {
     }
   }
 
-  /** @param manual gears are changed by hand: then S only brakes @returns the input for VehiclePhysics.step */
-  read(dt, reversing, manual) {
+  /** @param manual gears are changed by hand: then S only brakes @param quick how fast the gas key goes down, by the mode @returns the input for VehiclePhysics.step */
+  read(dt, reversing, manual, quick = 1) {
     const carReverse = reversing && !manual;
     const h = this.held;
     const ease = (v, goal, up) => v + clamp(goal - v, -6 * dt, up * dt);
     // a key is either up or down, so time does the dosing: a tap creeps, holding it speeds up
-    const dose = (v) => (this.touch ? 6 : v < 0.32 ? 2.6 : 0.65);
+    const dose = (v) => (this.touch ? 6 : (v < 0.32 ? 2.6 : 0.65) * quick);
     if (carReverse !== this.wasReverse) {
       // on the keyboard S brakes and then reverses: start that from a closed throttle
       if (!this.touch) this.throttle = this.brake = 0;

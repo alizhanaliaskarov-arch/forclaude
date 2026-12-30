@@ -4,7 +4,7 @@
 // and cornering share the same rubber, so gas in a bend takes the tail away, and lifting brings it back.
 // The wheels turn for themselves between the engine, the brakes and the road.
 import { compoundById } from './compounds.js';
-import { tailGrip, tailSplit } from './slides.js';
+import { modeById, tailGrip, tailSplit } from './modes.js';
 
 const PARTS = 16; // rubber is stiff: it is worked out in finer steps than the body
 const G = 9.81;
@@ -36,23 +36,38 @@ export class Tyres {
     this.spec = spec;
     this.driven = { rear: [2, 3], front: [0, 1], all: [0, 1, 2, 3] }[spec.drive];
     this.kind = compoundById(spec.tyres);
-    this.curve = gripCurve(this.kind.after);
-    this.peak = PEAK.map((p) => p * this.kind.peak);
     const front = 0.5 + spec.comForward / spec.wheelbase;
     this.rest = [front, front, 1 - front, 1 - front].map((k) => (spec.mass * G * k) / 2);
     // engine torque: how much of it goes to each axle
     const split = spec.drive === 'rear' ? 0 : spec.drive === 'front' ? 1 : (spec.split ?? 0.4);
-    this.tail = (n) => {
-      this.aside = [1, 1, tailGrip(n), tailGrip(n)];
-      const front = spec.drive === 'all' ? split * tailSplit(n) : split;
-      this.split = [front, 1 - front];
-      this.loose = n;
-    };
-    this.tail(0); // how easily the tail lets go
+    this.engine = split;
+    this.loose = 0; // how easily the tail lets go, see TAIL
+    this.setMode(modeById());
     // engines and brakes are given as what they do to the car; they have to turn the wheels as well
     this.heavy = 1 + (4 * INERTIA + this.driven.length * GEARS) / (spec.mass * spec.wheelRadius ** 2);
     this.wheels = [0, 1, 2, 3].map(() => ({}));
     this.reset();
+  }
+
+  /** What the mode and the driver's setting make of the rear tyres and of the all-wheel drive. */
+  setMode(mode) {
+    const { kind, spec, loose } = this;
+    this.mode = mode;
+    const rear = gripCurve(mode.after ? Math.max(mode.after, kind.after) : kind.after);
+    const front = gripCurve(kind.after);
+    this.curve = [front, front, rear, rear];
+    this.peak = [mode.peak[0], mode.peak[0], mode.peak[1], mode.peak[1]].map((k) => PEAK.map((p) => p * kind.peak * k));
+    this.own = [1, 1, mode.rear, mode.rear];
+    const side = tailGrip(loose) * mode.side[1];
+    this.aside = [mode.side[0], mode.side[0], side, side];
+    const part = spec.drive === 'all' ? this.engine * tailSplit(loose) * mode.share : this.engine;
+    this.split = [part, 1 - part];
+  }
+
+  /** @param n steps from -TAIL to TAIL */
+  tail(n) {
+    this.loose = n;
+    this.setMode(this.mode);
   }
 
   reset() {
@@ -79,7 +94,7 @@ export class Tyres {
     const { spec, kind, rest } = this;
     const own = i < 2 ? spec.grip.front : spec.grip.rear;
     const more = clamp(load / rest[i] - 1, -1, 1.6);
-    return own * kind.grip * grip * (grip < 1 ? kind.wet : 1) * (soft ? kind.soft : 1) * (1 - LOAD * more) * load;
+    return own * this.own[i] * kind.grip * grip * (grip < 1 ? kind.wet : 1) * (soft ? kind.soft : 1) * (1 - LOAD * more) * load;
   }
 
   /**
@@ -117,12 +132,12 @@ export class Tyres {
         const [x0, y0] = [w.x, w.y];
         w.x = (x0 + (vx - surface) * h) / (1 + (v * h) / LENGTH[0]);
         w.y = (y0 + vy * h) / (1 + (v * h) / LENGTH[1]);
-        const [sx, sy] = [w.x / LENGTH[0] / this.peak[0], w.y / LENGTH[1] / this.peak[1]];
+        const [sx, sy] = [w.x / LENGTH[0] / this.peak[i][0], w.y / LENGTH[1] / this.peak[i][1]];
         const s = Math.hypot(sx, sy);
         let [fx, fy] = [0, 0];
         const max = most[i];
         if (max > 0) {
-          const k = s > 1e-6 ? (max * this.curve(s)) / s : 0;
+          const k = s > 1e-6 ? (max * this.curve[i](s)) / s : 0;
           // rubber also dampens while it bends, until it slides
           const calm = (Math.max(0, 1 - s) * DAMPING * o.load[i]) / G / h;
           fx = -k * sx * ALONG - calm * 0.3 * (w.x - x0);
@@ -144,7 +159,7 @@ export class Tyres {
         let turn = w.turn + ((drive - fx * R) * h) / inertia;
         // the brakes let go a little when a wheel is about to lock
         const behind = (Math.abs(vx) - surface * Math.sign(vx)) / Math.max(1, Math.abs(vx));
-        const abs = Math.abs(vx) > 1.6 ? clamp(1 - (behind - 0.1 * this.kind.peak) / 0.06, 0, 1) : 1;
+        const abs = Math.abs(vx) > 1.6 ? clamp(1 - (behind - this.mode.lock * this.kind.peak) / 0.06, 0, 1) : 1;
         const slow = ((o.brake[i] * abs + o.hand[i]) * h) / inertia;
         turn = Math.abs(turn) <= slow ? 0 : turn - Math.sign(turn) * slow;
         w.turn = turn;

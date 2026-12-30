@@ -1,5 +1,7 @@
 // Drives a car along a line as fast as the bends allow, around whoever is in the way.
 // Used by the rivals in a race and by the tests.
+import { modeById, wheelFor } from '../vehicle/modes.js';
+
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -10,8 +12,8 @@ export class Pilot {
    * @param s where on the line it starts @param room metres it may leave the line for passing
    * @param base metres beside the line where it drives by itself @param soft how much less gas it gives in a bend
    */
-  constructor(line, spec, { skill = 0.9, pace = 1, s = 0, back = false, top = 70, grip = 8.6, wet = 1, room = 2.6, base = 0, gas, soft = 0.25 } = {}) {
-    Object.assign(this, { line, spec, s, back, room, skill, base, soft });
+  constructor(line, spec, { skill = 0.9, pace = 1, s = 0, back = false, top = 70, grip = 8.6, wet = 1, room = 2.6, base = 0, gas, soft = 0.25, mode = modeById() } = {}) {
+    Object.assign(this, { line, spec, s, back, room, skill, base, soft, mode, wet });
     const tall = spec.comHeight > 0.55 ? 0.85 : 1;
     this.speeds = line.speeds(grip * wet * tall * skill ** 1.5, 7.4 * wet * skill, top).map((v) => v * pace);
     this.gas = gas ?? (pace === 1 ? 1 : 0.2 + 0.7 * pace); // of the pedal
@@ -73,7 +75,10 @@ export class Pilot {
     const slide = back ? 0 : Math.sign(pose.drift || 0) * Math.max(0, Math.abs(pose.drift || 0) - 0.1);
     const err = wrap(Math.atan2(tx - x, tz - z) - yaw - slide);
     const bend = (2 * Math.sin(err)) / Math.max(3, Math.hypot(tx - x, tz - z));
-    const angle = Math.atan(spec.wheelbase * bend) * (back ? -1 : 1);
+    // and whoever sits at the wheel turns it into the slide themselves
+    const turn = Math.atan(spec.wheelbase * bend) * (back ? -1 : 1);
+    const angle = turn + slide * 0.75 * clamp((v - 3) / 4, 0, 1);
+    const steer = wheelFor(spec, angle, pose.speed, this.wet, this.mode);
     const lock = Math.min(spec.steer.max, Math.atan((spec.wheelbase * spec.steer.lateralLimit) / Math.max(1, v * v)) + 0.03);
 
     // against a wall or another car: back off for a moment, with the wheels the other way
@@ -81,16 +86,16 @@ export class Pilot {
     if (this.stuck > 1.4) this.away = 1.5;
     if (this.away > 0) {
       this.away -= dt;
-      return { steer: clamp(-angle / lock, -1, 1), throttle: 0.5, brake: 0, handbrake: false, autoReverse: false, reverse: !back };
+      return { steer: -steer, throttle: 0.5, brake: 0, handbrake: false, autoReverse: false, reverse: !back };
     }
     this.away = 0;
 
     const goal = Math.min(limit, slow, this.speeds[line.index(this.s + v * 0.12)] * this.ease);
     const u = goal - v;
     return {
-      steer: clamp(angle / lock, -1, 1),
+      steer,
       // the tyres that corner cannot pull as well, and a tail that comes round wants less gas
-      throttle: u > 0 ? Math.min(this.gas, 0.25 + u * 0.5) * (1 - this.soft * clamp((Math.abs(angle / lock) - 0.35) / 0.65, 0, 1)) * (1 - 0.8 * clamp((Math.abs(pose.drift || 0) - 0.08) / 0.15, 0, 1)) : 0,
+      throttle: u > 0 ? Math.min(this.gas, 0.25 + u * 0.5) * (1 - this.soft * clamp((Math.abs(turn / lock) - 0.35) / 0.65, 0, 1)) * (1 - 0.8 * clamp((Math.abs(pose.drift || 0) - 0.08) / 0.15, 0, 1)) : 0,
       brake: u < -0.35 ? Math.min(1, -u * 0.45) : 0,
       handbrake: false, autoReverse: false, reverse: back,
     };

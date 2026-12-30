@@ -192,6 +192,13 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 }
 .dash-rpm div { height: 100%; transform-origin: left; transform: scaleX(0); background: #fff; border-radius: 3px; }
 
+/* the mode of driving: a button inside the instruments */
+.dash-mode { grid-column: 1 / -1; min-height: 34px; padding: 0 12px; border: 2px solid currentColor; border-radius: 9px; background: rgba(0, 0, 0, 0.25); color: #dfe2e4; font: 800 17px/1 var(--sign-font); letter-spacing: 0.04em; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+.dash-mode.mode-drift { color: #ff9a3d; }
+.dash-mode.mode-sport { color: #ffc928; }
+.dash-mode.mode-race { color: #ff6a55; }
+.dash-mode:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
 .dash-fuel { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
 .dash-fuel svg { flex: none; width: 17px; height: 17px; fill: none; stroke: #cfd2d4; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
 .dash-fuel i, .care .bar { flex: 1; display: block; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.18); }
@@ -230,7 +237,7 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 .pedals { display: none; }
 
 /* turn signals and hazard lights: over the steering wheel, or over the instruments */
-.signals { position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(128px + var(--safe-b)); display: flex; gap: 6px; }
+.signals { position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(168px + var(--safe-b)); display: flex; gap: 6px; }
 .signals button { display: grid; place-items: center; width: 46px; height: 38px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 11px; background: var(--panel); color: #d9dbdc; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
 .signals svg { width: 24px; height: 24px; fill: currentColor; fill-rule: evenodd; }
 .signals #btnHazard { color: #ff6a55; }

@@ -43,7 +43,7 @@ import { Contest } from '../race/Contest.js';
 import { Course } from '../race/Course.js';
 import { Rivals } from '../race/Rivals.js';
 import { fallen } from '../race/cones.js';
-import { slideById } from '../vehicle/slides.js';
+import { MODES, modeById } from '../vehicle/modes.js';
 import { RIVAL_NAMES, eventById, inRain, layoutOf, medalOf, score, setup, stageOf } from '../race/events.js';
 import { standingsOf } from '../ui/races.js';
 import { Hud } from '../ui/Hud.js';
@@ -82,6 +82,7 @@ export class Game {
       lights: driving(() => this.switchLights()),
       turn: driving((side) => this.car.signals.press(side)),
       hazard: driving(() => this.car.signals.toggleHazard()),
+      mode: driving(() => this.nextMode()),
       doors: driving(() => this.care.toggleSheet()),
       main: driving(() => this.care.main()),
       restart: driving(() => this.restart()),
@@ -159,15 +160,11 @@ export class Game {
       platenew: () => this.menu.plateRandom(),
       plateside: () => this.showPlate(!this.menu.rear),
       plateset: () => this.fitPlate(),
-      slide: (v) => {
-        this.progress.setSlide(v);
-        this.applySlide();
-        this.menu.refreshSlides();
-      },
+      mode: (v) => this.chooseMode(v),
       tail: (v) => {
         this.progress.loosen(this.progress.car, Number(v));
-        this.applySlide();
-        this.menu.refreshSlides();
+        this.applyMode();
+        this.menu.refreshModes();
       },
       sway: () => this.sway(),
       spoiler: (v) => this.style('spoiler', SPOILERS, v),
@@ -549,7 +546,11 @@ export class Game {
   /** Swaps the car on the site for another one. Resolves to false when it could not be loaded. */
   showCar(id) {
     this.wanted = id;
-    this.swapping ??= this.swap().finally(() => (this.swapping = null));
+    this.swapping ??= this.swap().finally(() => {
+      this.swapping = null;
+      // picked just as the last one was put in place
+      if (this.wanted !== this.car.spec.id) return this.showCar(this.wanted);
+    });
     return this.swapping;
   }
 
@@ -981,19 +982,38 @@ export class Game {
     this.menu.refreshSwitch(key);
   }
 
-  /** As chosen in the settings: the gearbox (automatic, or gears by hand) and the help in a slide. */
+  /** As chosen in the settings: the gearbox (automatic, or gears by hand) and the mode of this car. */
   applyGearbox() {
     const { manual } = this.progress.settings;
     this.car.sim.manual = manual;
-    this.applySlide();
+    this.applyMode();
     this.input.lever = this.car.sim.reverse; // the selector D / R shows what is in
     document.body.classList.toggle('manual', manual);
   }
 
-  applySlide() {
+  applyMode() {
     const { sim, spec } = this.car;
-    sim.help = slideById(this.progress.slide);
-    sim.tyres.tail(this.progress.setup[spec.id].tail);
+    const { mode, tail } = this.progress.setup[spec.id];
+    sim.mode = modeById(mode);
+    sim.tyres.tail(tail);
+    this.hud.showMode(sim.mode);
+  }
+
+  /** Another mode of driving: at once, also at full speed. It is kept for this car. */
+  chooseMode(id) {
+    const { car } = this.progress;
+    this.progress.setMode(car, id);
+    if (this.car.spec.id === car) this.applyMode();
+    if (this.menu.open === 'garage') this.menu.garage(car);
+    else this.menu.refreshModes();
+  }
+
+  /** The button under the speedometer and the key B. */
+  nextMode() {
+    const { mode } = this.progress.setup[this.car.spec.id];
+    const next = MODES[(MODES.findIndex((m) => m.id === mode) + 1) % MODES.length];
+    this.chooseMode(next.id);
+    this.hud.toast(`<b>${next.name}</b> — ${next.about[0].toLowerCase()}${next.about.slice(1)}`, 2600);
   }
 
   /** What moves in the cabin, as chosen in the settings. */
@@ -1209,7 +1229,7 @@ export class Game {
         (h) => {
           if (city.on || city.traffic.cars.length) city.before(h, sim.pose(), this.hiding);
           if (this.event) this.rivals.before(h, sim.pose(), session.state === 'drive', session.s);
-          const input = this.input.read(h, sim.reverse, sim.manual);
+          const input = this.input.read(h, sim.reverse, sim.manual, sim.mode.quick);
           sim.step(h, this.care.washing ? PARKED : session?.state === 'crash' ? WRECKED : session?.state === 'ready' ? { ...PARKED, steer: input.steer } : input);
         },
         (h) => {

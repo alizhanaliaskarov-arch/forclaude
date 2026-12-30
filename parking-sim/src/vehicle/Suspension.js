@@ -7,6 +7,7 @@
 //   wheel ───────┴───────┴──────┴──────
 //                tyre
 //   road
+import { modeById } from './modes.js';
 import { rotate } from './rotate.js';
 
 const G = 9.81;
@@ -20,21 +21,21 @@ const STEEP = 0.7; // of the wheel's radius: what is higher is no step but a wal
 const RESIDUE = 0.375 * G;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-/** The springs, dampers and bars of a car in N/m and N s/m. @param spec from specs.js or tune() */
-export function springsOf({ mass, wheelbase, comForward, trackHalf, suspension: s }) {
+/** The springs, dampers and bars of a car in N/m and N s/m. @param spec from specs.js or tune() @param mode one of MODES */
+export function springsOf({ mass, wheelbase, comForward, trackHalf, suspension: s }, mode = modeById()) {
   const { drop = 0 } = s;
   const frontLoad = 0.5 + comForward / wheelbase;
   return [0, 0, 1, 1].map((axle) => {
     const a = axle ? s.rear : s.front;
     const m = (mass * (axle ? 1 - frontLoad : frontLoad)) / 2; // what rests on this wheel
-    const w = 2 * Math.PI * a.hz;
+    const w = 2 * Math.PI * a.hz * Math.sqrt(mode.spring[axle]);
     const k = m * w * w;
     return {
       axle,
       load: m * G,
       k,
-      bump: 2 * a.bump * m * w,
-      rebound: 2 * a.rebound * m * w,
+      bump: 2 * a.bump * mode.damp[axle] * m * w,
+      rebound: 2 * a.rebound * mode.damp[axle] * m * w,
       bar: (k * a.bar) / 2, // N per metre that one wheel is pressed in further than the other
       up: Math.max(0.045, s.up - Math.max(0, drop) * 0.45), // a lowered car has shorter springs and shorter stops
       down: s.down,
@@ -49,8 +50,8 @@ export function springsOf({ mass, wheelbase, comForward, trackHalf, suspension: 
 }
 
 /** Degrees that the body leans in a bend of 1 g, and those it sinks at the front when braking with 1 g. */
-export function manners(spec) {
-  const c = springsOf(spec);
+export function manners(spec, mode) {
+  const c = springsOf(spec, mode);
   const t2 = 2 * spec.trackHalf ** 2;
   const both = (k, x) => 1 / (1 / k + 1 / x.tyre); // spring and tyre give way one after the other
   const roll = (both(c[0].k + 2 * c[0].bar, c[0]) + both(c[2].k + 2 * c[2].bar, c[2])) * t2;
@@ -70,6 +71,7 @@ export class Suspension {
   /** @param places [{x, z}] of the wheels: front left, front right, rear left, rear right */
   constructor(physics, spec, places) {
     this.physics = physics;
+    this.spec = spec;
     this.radius = spec.wheelRadius;
     this.places = places;
     this.corners = springsOf(spec);
@@ -81,6 +83,11 @@ export class Suspension {
     this.feelers = [0.5, 0.86].flatMap((k) => [-1, 1].map((s) => [s * k * this.radius, this.radius * (1 - Math.sqrt(1 - k * k)), (-s * k) / Math.sqrt(1 - k * k)]));
     this.state = places.map(() => ({}));
     this.reset();
+  }
+
+  /** Other springs and dampers, also while the car drives: it stands as high as before. */
+  setMode(mode) {
+    this.corners = springsOf(this.spec, mode);
   }
 
   reset() {
