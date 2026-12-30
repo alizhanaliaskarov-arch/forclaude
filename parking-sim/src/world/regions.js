@@ -25,9 +25,11 @@ const choose = (what) => {
 };
 /** GLSL: place in the picture for a point (x, z) of the world; x < 0 where there is no map. */
 export const REGION_GLSL = `
+uniform vec4 uWorld;
 vec2 regionAt(vec2 p) {
   vec4 a = ${choose(at)};
   vec2 r = ${choose(rows)};
+  if (uWorld.z > 0.0) { a = uWorld; r = vec2(0.0, 1.0); } // another world has the whole picture for itself
   vec2 at = (p - a.xy) * a.zw;
   if (at.x < 0.0 || at.y < 0.0 || at.x > 1.0 || at.y > 1.0) return vec2(-1.0);
   return vec2(at.x, r.x + clamp(at.y, 0.003, 0.997) * r.y);

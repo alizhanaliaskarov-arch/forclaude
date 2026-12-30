@@ -8,8 +8,9 @@ import { SALON, SHOW_STANDS } from './plan.js';
 const FLOOR = 0.12;
 
 export class Showroom {
-  constructor(matte, metal, boards) {
-    const { x, z, w, d, h } = SALON; // w along z, the front looks east
+  /** @param hall its place and size @param stands where the cars stand */
+  constructor(matte, metal, boards, { hall = SALON, stands = SHOW_STANDS } = {}) {
+    const { x, z, w, d, h } = hall; // w along z, the front looks east
     this.group = new THREE.Group();
     this.group.name = 'showroom';
     this.solids = [{ type: 'box', x, z, w: d, d: w, h: h + 0.8, wall: true }];
@@ -20,7 +21,7 @@ export class Showroom {
     inside.box(0xeceae4, west + 0.5, 0, z, 0.3, h, w - 0.4);
     inside.box(0x2b3036, west + 0.68, 1.2, z, 0.08, 3.4, w - 8);
     inside.box(0xe4e2dc, x, h - 0.7, z, d - 0.5, 0.1, w - 0.5);
-    for (const p of SHOW_STANDS) {
+    for (const p of stands) {
       const g = new THREE.CylinderGeometry(3.15, 3.25, 0.16, 48).translate(0, 0.08, 0);
       inside.add(g, 0xf4f3ef, p.x, FLOOR, p.z);
       inside.add(new THREE.CylinderGeometry(3.26, 3.26, 0.05, 48), 0x1b57b5, p.x, FLOOR + 0.04, p.z);
@@ -66,10 +67,11 @@ export class Showroom {
     m.box(0x14181d, east + 0.75, 4.1, z, 0.3, 2.2, 13.4);
     boards.add('salon', east + 0.92, 4.2, z, 10, 2, Math.PI / 2);
     // a pylon by the street
-    m.box(0x14181d, 762.4, 0, 366.2, 0.5, 6.2, 2.4);
-    boards.add('p', 762.67, 0.7, 366.2, 1.6, 1.6, Math.PI / 2);
-    for (const k of [-1, 1]) boards.add('salon', 762.4 + k * 0.27, 5, 366.2, 2.3, 0.6, (k * Math.PI) / 2);
-    this.solids.push({ type: 'box', x: 762.4, z: 366.2, w: 0.5, d: 2.4, h: 6.2 });
+    const [px, pz] = [x + 42.4, z + 25.2];
+    m.box(0x14181d, px, 0, pz, 0.5, 6.2, 2.4);
+    boards.add('p', px + 0.27, 0.7, pz, 1.6, 1.6, Math.PI / 2);
+    for (const k of [-1, 1]) boards.add('salon', px + k * 0.27, 5, pz, 2.3, 0.6, (k * Math.PI) / 2);
+    this.solids.push({ type: 'box', x: px, z: pz, w: 0.5, d: 2.4, h: 6.2 });
     for (const k of [-12, 0, 12]) shine(east + 2.5, z + k, { power: 0.8, h: 4, color: [1, 0.94, 0.84] });
 
     const room = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0 });

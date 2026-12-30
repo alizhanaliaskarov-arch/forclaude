@@ -36,7 +36,7 @@ function quarter(a, d, r, side) {
 }
 
 /** A path through many points: at(s) goes smoothly from one to the next. @param points [{x, z, yaw}] about evenly spaced */
-function trail(points) {
+export function trail(points) {
   const at = [0];
   for (let i = 1; i < points.length; i++) at.push(at[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z));
   const length = at.at(-1);
@@ -56,8 +56,8 @@ function trail(points) {
 }
 
 /** A gentle curve from `a` in direction `d` to `b` in direction `e`. */
-function bend(a, d, b, e) {
-  const reach = Math.hypot(b[0] - a[0], b[1] - a[1]) * (d[0] * e[0] + d[1] * e[1] > 0.9 ? 0.4 : 0.39);
+export function bend(a, d, b, e, tight = 0.39) {
+  const reach = Math.hypot(b[0] - a[0], b[1] - a[1]) * (d[0] * e[0] + d[1] * e[1] > 0.9 ? 0.4 : tight);
   const [p, q] = [[a[0] + d[0] * reach, a[1] + d[1] * reach], [b[0] - e[0] * reach, b[1] - e[1] * reach]];
   const points = Array.from({ length: 33 }, (_, i) => {
     const t = i / 32;
@@ -69,9 +69,9 @@ function bend(a, d, b, e) {
   return trail(points);
 }
 
-const trace = (w) => Array.from({ length: Math.ceil(w.length) + 1 }, (_, i) => ({ s: Math.min(i, w.length), ...w.at(Math.min(i, w.length)) }));
+const trace = (w) => w.trace ??= Array.from({ length: Math.ceil(w.length) + 1 }, (_, i) => ({ s: Math.min(i, w.length), ...w.at(Math.min(i, w.length)) }));
 /** Notes where two ways come closer than two cars can pass each other. */
-function cross(a, b) {
+export function cross(a, b) {
   const [pa, pb] = [trace(a), trace(b)];
   const hit = pa.filter((p) => pb.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 2.5)).map((p) => p.s);
   const hitB = pb.filter((p) => pa.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 2.5)).map((p) => p.s);
@@ -225,9 +225,9 @@ export function buildNetwork() {
 
 // ---------------------------------------------------------------- traffic lights
 export const GREEN = 13;
-const YELLOW = 3;
+export const YELLOW = 3;
 const ALL_RED = 2;
-const HALF_CYCLE = GREEN + YELLOW + ALL_RED;
+export const HALF_CYCLE = GREEN + YELLOW + ALL_RED;
 
 /** Colour for one leg of a junction at time t: 'green', 'yellow', 'red' or 'ready' (red and yellow). */
 export function lightAt(node, leg, t) {

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>New city (dev tool)</title>
+    <style>html,body{margin:0;height:100%}canvas{display:block;width:100%;height:100%}</style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script type="module">
+      // Dev tool: /tools/metro.html while `npm run dev` runs. window.__look(x, y, z, tx, ty, tz) moves the camera.
+      import * as THREE from 'three';
+      import { SkyEnvironment } from '../src/world/SkyEnvironment.js';
+      import { Lighting } from '../src/world/Lighting.js';
+      import { atmosphere } from '../src/world/atmosphere.js';
+      import { useWorld, shared } from '../src/world/ambience.js';
+      import { Metro } from '../src/metro/Metro.js';
+      const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+      r.setSize(innerWidth, innerHeight, false);
+      r.toneMapping = THREE.ACESFilmicToneMapping;
+      r.shadowMap.enabled = true;
+      const scene = new THREE.Scene();
+      const query = new URLSearchParams(location.search);
+      const quality = { name: query.get('q') || 'high', textureSize: 512, shadowMapSize: 2048 };
+      const cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.3, 20000);
+      const t = performance.now();
+      const metro = new Metro(scene, quality, 8);
+      console.log('built in', Math.round(performance.now() - t), 'ms');
+      const lighting = new Lighting(scene, quality, 90);
+      const a = atmosphere({ time: query.get('time') || 'day', weather: 'clear' });
+      window.__dev = { scene, metro, r, cam, THREE, a, SkyEnvironment, lighting };
+      const sky = new SkyEnvironment(r, scene);
+      r.toneMappingExposure = a.exposure;
+      sky.set(a);
+      lighting.set(sky.sunDirection, a);
+      scene.add(cam);
+      window.__dev.sky = sky;
+      window.__look = (x, y, z, tx, ty, tz) => {
+        cam.position.set(x, y, z);
+        cam.lookAt(tx, ty, tz);
+        cam.updateMatrixWorld();
+        metro.update(cam.position, cam.getWorldDirection(new THREE.Vector3()), 3);
+        lighting.followShadow(new THREE.Vector3(tx, 0, tz));
+        sky.sky?.position?.copy?.(cam.position);
+        r.render(scene, cam);
+        return [r.info.render.calls, r.info.render.triangles];
+      };
+      useWorld(metro.town.lampLight());
+      console.log('light', Math.round(performance.now() - t), 'ms');
+      window.__ready = true;
+    </script>
+  </body>
+</html>

@@ -12,6 +12,10 @@ const GRID = 4; // cells per side of the atlas
 export const WALLS = [0xe6dcc8, 0xd5d9dc, 0xe2c9ae, 0xcfd8cd, 0xdcd3c9, 0xc9b6a4];
 
 /** 16 facade cells: windows with different curtains, balcony doors, stair windows, plain wall, entrance. */
+let facade = null;
+/** The wall of flats with its windows: one material for everybody. */
+export const facadeMaterial = (size, anisotropy) => (facade ??= litWindows(new THREE.MeshStandardMaterial({ ...facadeAtlas(size, anisotropy), vertexColors: true, roughness: 1, metalness: 0 })));
+
 function facadeAtlas(size, anisotropy) {
   const rnd = mulberry32(300);
   const S = size / GRID;
@@ -141,7 +145,11 @@ export function litWindows(material) {
     share(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vGlow = aGlow;
+        #ifdef USE_INSTANCING
+          if (aGlow < 1.0) vGlow = fract(aGlow + instanceMatrix[3].x * 0.137 + instanceMatrix[3].z * 0.071); // not the same windows in every copy
+        #endif`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vGlow;\nuniform float uWindows;\nuniform float uNight;')
       .replace('#include <emissivemap_fragment>', `
@@ -223,8 +231,7 @@ export class City {
     this.solids = [];
     this.b = b;
     this.rnd = mulberry32(555);
-    const atlas = facadeAtlas(quality.textureSize, anisotropy);
-    this.facade = litWindows(new THREE.MeshStandardMaterial({ ...atlas, vertexColors: true, roughness: 1, metalness: 0 }));
+    this.facade = facadeMaterial(quality.textureSize, anisotropy);
 
     const walls = new Quads();
     BLOCKS.forEach((k, i) => this.block(walls, k, WALLS[i % WALLS.length]));

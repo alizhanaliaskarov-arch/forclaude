@@ -24,11 +24,12 @@ function glowing(material) {
 }
 
 /** Two shared materials; the colour comes from the vertices. */
+let materials = null;
 export function propMaterials() {
-  return {
+  return (materials ??= {
     matte: glowing(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })),
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.85 }),
-  };
+  });
 }
 
 function wireTexture() {
@@ -60,7 +61,7 @@ function quad(a, b, c, d, tile = 0.2) {
 
 export class Props {
   /** @param batches {matte, metal} filled by several builders */
-  constructor(batches, anisotropy) {
+  constructor(batches, anisotropy, { empty = false } = {}) {
     this.b = batches;
     this.solids = [];
     this.signQuads = [];
@@ -68,6 +69,7 @@ export class Props {
     this.glows = []; // where the lamps are, for the glare at night
     this.signMaterial = new THREE.MeshStandardMaterial({ map: signAtlas(anisotropy), alphaTest: 0.5, roughness: 0.45 });
     this.wireMaterial = new THREE.MeshStandardMaterial({ map: wireTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.35, metalness: 0.7 });
+    if (empty) return; // only the tools, without the things around the first car park
     this.trolley = this.makeTrolley();
 
     this.lamps();

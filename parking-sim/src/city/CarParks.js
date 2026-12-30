@@ -57,15 +57,15 @@ function sloping(deck, y, d0, d1, up, h) {
 }
 
 export class CarParks {
-  constructor(matte, metal, anisotropy, boards) {
+  constructor(matte, metal, anisotropy, boards, decks = DECKS) {
     this.group = new THREE.Group();
     this.group.name = 'car-parks';
-    this.solids = DECKS.flatMap((k) => k.solids());
+    this.solids = decks.flatMap((k) => k.solids());
     this.meshes = []; // [mesh, how far one sees it]
     const stone = new THREE.MeshStandardMaterial({ map: concrete(anisotropy), vertexColors: true, roughness: 0.86 });
     const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     const light = new THREE.MeshBasicMaterial({ color: 0xfff4dc });
-    for (const deck of DECKS) {
+    for (const deck of decks) {
       this.b = { stone: new Batch(), paint: new Batch(), lamps: new Batch(), matte: new Batch(), metal: new Batch() };
       this.deck = deck;
       this.build(boards);

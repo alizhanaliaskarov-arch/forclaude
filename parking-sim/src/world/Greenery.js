@@ -58,7 +58,7 @@ export function litBothSides(material) {
 }
 
 /** Tufts of leaves scattered over a ball; lit as one round shape, so the crown looks full. */
-function crownGeometry(tufts, seed, low = 1.75) {
+export function crownGeometry(tufts, seed, low = 1.75) {
   const rnd = mulberry32(seed);
   const parts = [];
   const n = new THREE.Vector3();

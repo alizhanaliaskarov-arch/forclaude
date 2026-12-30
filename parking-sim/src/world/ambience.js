@@ -8,7 +8,7 @@ import { REGIONS, REGION_GLSL, TALL } from './regions.js';
 const SIZE = 1024;
 const REACH = 21;
 
-const sources = [];
+let sources = [];
 const roofs = [];
 
 /** There is a roof above this circle (the tunnel): the sky does not light it. */
@@ -21,9 +21,17 @@ export function shine(x, z, { power = 1, h = 8, color = [1, 0.76, 0.47] } = {}) 
   sources.push({ x, z, power, h, color });
 }
 
+/** Collects the lights that `fn` puts up instead of adding them to the first city. */
+export function lightsOf(fn) {
+  const own = sources;
+  const mine = (sources = []);
+  fn();
+  sources = own;
+  return mine;
+}
+
 /** The light on the ground, stored as its square root: fine steps in the dark. */
-function paintLampMap() {
-  const rows = SIZE * TALL;
+function paintLampMap(sources, roofs, REGIONS, SIZE, rows) {
   const light = new Float32Array(SIZE * rows * 3);
   const open = new Uint8Array(SIZE * rows).fill(255);
   for (const { x0, z0, w, d, v0, v1 } of REGIONS) {
@@ -69,6 +77,7 @@ dark.needsUpdate = true;
 /** Shared by reference: a change here reaches every material. */
 export const shared = {
   lampMap: { value: dark },
+  uWorld: { value: new THREE.Vector4() }, // x0, z0, 1/w, 1/d of a world with a picture of its own; z = 0: the first city
   uLamps: { value: 0 }, // how bright the street lamps are
   uWindows: { value: 0 }, // share of the windows with a light behind them
   uNight: { value: 0 }, // 1 = signs and shop windows are what lights the street
@@ -82,7 +91,22 @@ export const shared = {
 
 /** Call this once the town stands. */
 export function lightTheLamps() {
-  shared.lampMap.value = paintLampMap();
+  shared.lampMap.value = paintLampMap(sources, roofs, REGIONS, SIZE, SIZE * TALL);
+}
+
+/** The same for another world. @param area {x0, z0, w, d} @returns what useWorld() takes */
+export function worldLight(lights, covered, { x0, z0, w, d }, size) {
+  const rows = Math.round((size * d) / w);
+  return { map: paintLampMap(lights, covered, [{ x0, z0, w, d, v0: 0, v1: 1 }], size, rows), area: new THREE.Vector4(x0, z0, 1 / w, 1 / d) };
+}
+
+let first = null;
+/** Switches the light to another world, or with null back to the first city. */
+export function useWorld(world) {
+  first ||= { map: shared.lampMap.value, area: new THREE.Vector4() };
+  const { map, area } = world || first;
+  shared.lampMap.value = map;
+  shared.uWorld.value.copy(area);
 }
 
 /** Gives a compiled material the shared numbers. Own `onBeforeCompile` functions have to call it, too. */

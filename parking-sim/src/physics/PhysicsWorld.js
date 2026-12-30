@@ -57,7 +57,7 @@ export class PhysicsWorld {
     } else if (s.type === 'land') {
       desc = C.trimesh(s.points, s.index);
     } else if (s.type === 'pole') {
-      desc = C.cylinder(s.h / 2, s.r).setTranslation(s.x, s.h / 2, s.z);
+      desc = C.cylinder(s.h / 2, s.r).setTranslation(s.x, (s.y || 0) + s.h / 2, s.z);
     } else {
       const a = (s.rot || 0) / 2;
       desc = C.cuboid(s.w / 2, s.h / 2, s.d / 2)

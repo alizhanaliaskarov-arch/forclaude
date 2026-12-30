@@ -27,6 +27,11 @@ export const PLASTER = uvOf(256, 512, 256, 192);
 export const GATE = uvOf(512, 512, 256, 192);
 const BANK = uvOf(768, 512, 256, 192);
 
+let street = null;
+let glass = null;
+const streetMaterial = (size, anisotropy) => (street ??= litWindows(new THREE.MeshStandardMaterial({ ...streetAtlas(size, anisotropy), vertexColors: true, roughness: 1 })));
+const glassMaterial = () => (glass ??= curtainWall());
+
 function streetAtlas(size, anisotropy) {
   const rnd = mulberry32(8080);
   const col = makeCanvas(size);
@@ -185,11 +190,11 @@ export class TownBuildings {
     this.rnd = mulberry32(6060);
     this.facade = facade;
     this.flats = flats;
-    this.frontMaterial = litWindows(new THREE.MeshStandardMaterial({ ...streetAtlas(quality.textureSize, anisotropy), vertexColors: true, roughness: 1 }));
+    this.frontMaterial = streetMaterial(quality.textureSize, anisotropy);
     this.sign = 0;
     this.canopies = [];
     this.meshes = []; // {id, mesh}
-    this.glassMaterial = curtainWall();
+    this.glassMaterial = glassMaterial();
     this.named = []; // signs for Boards: [x, y, z, w, h, yaw]
     this.beacons = []; // red lights on the highest roofs
   }

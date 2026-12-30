@@ -1,0 +1,265 @@
+// Single things of the new city, each drawn once at the origin: the monument, the stadium, the big wheel, the
+// arch of the car market, playgrounds, fountains ... Every function gets the drawing table of Prefabs.
+import * as THREE from 'three';
+import { FRONT, GLASS, PLASTER } from '../city/Buildings.js';
+import { shine } from '../world/ambience.js';
+
+const STONE = 0xb8b2a6;
+const lathe = (list, seg = 48) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+
+/** Four walls of panels round the origin. */
+function walls(t, w, d, y, h, wide, pick) {
+  const f = t.frame({ x: 0, z: 0, side: 's' });
+  t.sides({ w, d }, f, (p, dir, n, len, face) => {
+    const cols = Math.max(1, Math.round(len / wide));
+    const cw = len / cols;
+    for (let c = 0; c < cols; c++) {
+      const [uv, tone] = pick(face, c, cols);
+      t.fronts.panel([p[0] + dir[0] * c * cw, y, p[1] + dir[1] * c * cw], dir, cw, h, n, uv, tone);
+    }
+  });
+  return f;
+}
+
+export const THINGS = {
+  /** The middle of the big roundabout: water, stone rings, a column with a globe. */
+  monument(t) {
+    const { matte, metal } = t.b;
+    matte.add(lathe([[36, 0.12], [36, 0.42], [35.4, 0.42], [35.4, 0.1]], 72), STONE);
+    for (const [r0, r1, y0, y1] of [[24, 23, 0.1, 0.75], [15, 14.2, 0.75, 1.5], [7.5, 6.8, 1.5, 2.6]]) matte.add(lathe([[r0, y0 - 0.1], [r0, y1], [r1, y1], [r1, y0 - 0.1]], 64), 0xc9c2b2);
+    for (const [r, y] of [[23.2, 0.56], [14.4, 1.32], [7, 2.42]]) metal.add(new THREE.CircleGeometry(r, 56).rotateX(-Math.PI / 2), 0x4f8792, 0, y, 0);
+    matte.pole(0xd2ccbe, 0, 2.3, 0, 3.4, 1.4, 24, 3);
+    matte.pole(0xe2ddd0, 0, 3.6, 0, 1.5, 27, 28, 1.05);
+    matte.pole(0xc9c2b2, 0, 30.4, 0, 1.9, 0.7, 28, 1.6);
+    metal.add(new THREE.SphereGeometry(2.7, 32, 20), 0xc79a3c, 0, 33.8, 0);
+    for (let i = 0; i < 3; i++) metal.add(new THREE.TorusGeometry(3.3, 0.09, 8, 56).rotateX(i * 1.05).rotateY(i * 0.7), 0xe2c06a, 0, 33.8, 0);
+    for (let i = 0; i < 16; i++) { // jets of water
+      const a = (i / 16) * Math.PI * 2;
+      const [x, z] = [Math.cos(a) * 18.6, Math.sin(a) * 18.6];
+      metal.bar(0xdfeef2, [x, 0.6, z], [x * 0.86, 3.4, z * 0.86], 0.05, 5);
+      metal.bar(0xdfeef2, [x * 0.86, 3.4, z * 0.86], [x * 0.72, 1.4, z * 0.72], 0.04, 5);
+      if (i % 2) shine(x * 1.3, z * 1.3, { power: 0.6, h: 4, color: [0.85, 0.92, 1] });
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = ((i + 0.5) / 8) * Math.PI * 2;
+      const [x, z] = [Math.cos(a) * 30, Math.sin(a) * 30];
+      metal.pole(0xc9ced2, x, 0.1, z, 0.09, 13, 10, 0.06);
+      matte.box([0x1f7fc0, 0xf2f2ee, 0x2f9a52][i % 3], x + 0.95, 11, z, 1.9, 1.6, 0.04);
+    }
+  },
+
+  fountain(t) {
+    const { matte, metal } = t.b;
+    matte.add(new THREE.CylinderGeometry(13, 13, 0.1, 48), 0xbdb7aa, 0, 0, 0);
+    matte.add(lathe([[6.5, 0], [6.6, 0.6], [6, 0.6], [5.9, 0.1]]), STONE);
+    metal.add(new THREE.CircleGeometry(6, 40).rotateX(-Math.PI / 2), 0x4f8792, 0, 0.42, 0);
+    matte.pole(0xcfc8b8, 0, 0.1, 0, 0.8, 1.7, 16, 0.5);
+    matte.add(lathe([[0.4, 1.7], [2.2, 2.1], [2.3, 2.25], [0.2, 1.95]], 28), 0xcfc8b8);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      metal.bar(0xdfeef2, [0, 3.2, 0], [Math.cos(a) * 1.6, 2.7, Math.sin(a) * 1.6], 0.035, 4);
+      metal.bar(0xdfeef2, [Math.cos(a) * 1.6, 2.7, Math.sin(a) * 1.6], [Math.cos(a) * 3.4, 0.5, Math.sin(a) * 3.4], 0.03, 4);
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = ((i + 0.5) / 6) * Math.PI * 2;
+      matte.box(0x8a5a34, Math.cos(a) * 9.6, 0.42, Math.sin(a) * 9.6, 0.5, 0.08, 1.8, -a);
+      metal.box(0x33373b, Math.cos(a) * 9.6, 0, Math.sin(a) * 9.6, 0.4, 0.42, 1.4, -a);
+    }
+    shine(0, 0, { power: 0.8, h: 5, color: [0.86, 0.93, 1] });
+  },
+
+  /** An oval bowl with stands, a roof on slanting beams, four masts with floodlights, the pitch in the middle. */
+  stadium(t) {
+    const { matte, metal } = t.b;
+    const seg = 64;
+    const [ax, az] = [46, 64];
+    const oval = (k, y, a) => [(ax + k) * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.72, y, (az + k) * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.72];
+    const skin = (list, color, out = true, batch = matte) => {
+      const pos = [];
+      for (let i = 0; i < seg; i++) for (let j = 1; j < list.length; j++) {
+        const [a, b] = [i, i + 1].map((k) => (k / seg) * Math.PI * 2);
+        const [p, q, r, s] = [oval(...list[j - 1], a), oval(...list[j - 1], b), oval(...list[j], b), oval(...list[j], a)];
+        pos.push(...(out ? [p, s, r, p, r, q] : [p, r, s, p, q, r]).flat());
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+      g.computeVertexNormals();
+      batch.add(g, color);
+    };
+    skin([[26, 0], [26, 4]], 0xcfcac0);
+    skin([[26, 4], [27.5, 13]], 0xe6e8e9);
+    skin([[27.5, 13], [28, 14.6]], 0x1f6fb0);
+    skin([[28, 14.6], [26.4, 14.6]], 0xd9dcde);
+    for (let k = 0; k < 9; k++) { // steps of the stands, in blocks of colour
+      const [r, y] = [2 + k * 2.6, 1 + k * 1.35];
+      skin([[r, y - 1.35], [r, y]], 0x8c9094, false);
+      skin([[r, y], [r + 2.6, y]], [0x2f7fc4, 0xe9ecee, 0x2f7fc4][Math.floor(k / 3)], false);
+    }
+    skin([[25.4, 12], [25.4, 19]], 0xb9bfc4, false, metal);
+    skin([[12, 20.6], [28.6, 19]], 0xeef0f1, false); // the roof, from above and from below
+    skin([[12, 20.4], [28.6, 18.8]], 0xbfc4c8, true);
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      metal.bar(0xdfe3e6, oval(29.4, 0, a), oval(28.4, 19, a), 0.32, 8);
+      metal.bar(0xdfe3e6, oval(28.4, 19, a), oval(13, 22.4, a), 0.16, 6);
+    }
+    // pitch
+    matte.add(new THREE.PlaneGeometry(2 * ax + 2, 2 * az + 2).rotateX(-Math.PI / 2), 0x9a4a34, 0, 0.02, 0);
+    for (let i = 0; i < 12; i++) matte.box(i % 2 ? 0x3f7a34 : 0x4a8a3c, 0, 0.02, -48 + i * 8.75, 66, 0.03, 8.75);
+    const line = (x, z, w, d) => matte.box(0xf2f2ec, x, 0.045, z, w, 0.02, d);
+    for (const s of [-1, 1]) {
+      line(s * 32, 0, 0.14, 100);
+      line(0, s * 50, 64, 0.14);
+      line(0, s * 33.5, 40, 0.14);
+      for (const k of [-1, 1]) line(k * 20, s * 41.7, 0.14, 16.5);
+      metal.bar(0xf4f4f4, [-3.6, 2.4, s * 50.3], [3.6, 2.4, s * 50.3], 0.07);
+      for (const k of [-3.6, 3.6]) metal.pole(0xf4f4f4, k, 0, s * 50.3, 0.07, 2.4, 8);
+    }
+    line(0, 0, 64, 0.14);
+    matte.add(new THREE.RingGeometry(9.05, 9.2, 48).rotateX(-Math.PI / 2), 0xf2f2ec, 0, 0.07, 0);
+    for (const [x, z] of [[-60, -84], [60, -84], [-60, 84], [60, 84]]) {
+      metal.pole(0x9aa0a6, x, 0, z, 0.7, 40, 12, 0.35);
+      const yaw = Math.atan2(-x, -z);
+      metal.box(0x3a4046, x, 38, z, 9, 6, 0.5, yaw);
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) matte.box(0xfff6e2, x + Math.cos(yaw) * (i - 2) * 1.7 + Math.sin(yaw) * 0.3, 38.6 + j * 1.8, z - Math.sin(yaw) * (i - 2) * 1.7 + Math.cos(yaw) * 0.3, 1.2, 1.2, 0.2, yaw);
+    }
+    for (const s of [-1, 1]) {
+      matte.box(0x1f6fb0, s * (ax + 28), 0, 0, 3, 6, 22);
+      const x = s * (ax + 29.55);
+      t.boards.add('arena', x + s * 0.03, 6.2, 0, 10.4, 2.6, (s * Math.PI) / 2);
+      shine(s * (ax + 34), 0, { power: 1.4, h: 9 });
+    }
+    for (let z = -60; z <= 60; z += 24) shine(0, z, { power: 3, h: 26, color: [0.95, 0.97, 1] });
+  },
+
+  /** The stand of the big wheel; the wheel itself turns, see wheelParts. */
+  wheel(t) {
+    const { matte, metal } = t.b;
+    matte.box(0xb8b2a6, 0, 0, 0, 34, 0.5, 14);
+    for (const s of [-1, 1]) {
+      for (const k of [-1, 1]) metal.bar(0xe9ecee, [k * 13, 0.4, s * 5], [0, 29, s * 1.8], 0.42, 10);
+      metal.bar(0xe9ecee, [-7.6, 12, s * 3.6], [7.6, 12, s * 3.6], 0.2, 8);
+    }
+    metal.bar(0x8f959b, [0, 29, -2.4], [0, 29, 2.4], 0.7, 16);
+    matte.box(0xc3402f, 13, 0.5, 5, 5, 3, 3);
+    matte.box(0xf1efe8, 13, 3.5, 5, 5.8, 0.25, 3.8);
+    shine(0, 8, { power: 1.4, h: 9, color: [1, 0.8, 0.9] });
+    shine(0, -8, { power: 1.4, h: 9, color: [0.8, 0.85, 1] });
+  },
+
+  play(t) {
+    const { matte, metal } = t.b;
+    matte.add(new THREE.PlaneGeometry(21, 16).rotateX(-Math.PI / 2), 0xb5563f, 0, 0.03, 0);
+    matte.add(new THREE.PlaneGeometry(9, 14).rotateX(-Math.PI / 2), 0x3f7f5f, 5, 0.045, 0);
+    for (const [dx, dz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) metal.pole(0x2a6fb0, -5 + dx, 0, dz, 0.07, 3.3, 8);
+    matte.box(0xe0a52e, -5, 1.5, 0, 1.9, 0.12, 1.9);
+    matte.add(new THREE.ConeGeometry(1.7, 1.1, 4).rotateY(Math.PI / 4), 0xc3402f, -5, 3.8, 0);
+    matte.box(0xd9b13a, -2.4, 0.84, 0, 3.7, 0.08, 0.8, 0, 0, -0.42);
+    for (let i = 0; i < 5; i++) metal.box(0xb9bfc4, -6.1, 0.3 + i * 0.28, 0, 0.05, 0.05, 1.2);
+    for (const s of [-1, 1]) for (const k of [-1, 1]) metal.bar(0x2f7d4a, [5 + s * 2, 0, k], [5 + s * 2, 2.7, 0], 0.06);
+    metal.bar(0x2f7d4a, [2.8, 2.7, 0], [7.2, 2.7, 0], 0.06);
+    for (const s of [-0.9, 0.9]) {
+      for (const k of [-0.22, 0.22]) metal.bar(0x8f959b, [5 + s + k, 2.7, 0], [5 + s + k, 0.6, 0], 0.015, 4);
+      matte.box(0x1f5f94, 5 + s, 0.55, 0, 0.5, 0.05, 0.26);
+    }
+    matte.pole(0x8a5a34, -3, 0, 5, 1.7, 0.3, 18);
+    matte.pole(0xe3cf9a, -3, 0.02, 5, 1.5, 0.3, 18);
+    for (const x of [-8, 8]) matte.box(0x8a5a34, x, 0.42, 6.6, 1.8, 0.07, 0.45).box(0x8a5a34, x, 0.6, 6.85, 1.8, 0.36, 0.05).box(0x33373b, x, 0, 6.6, 1.5, 0.42, 0.3);
+    metal.pole(0x5b6167, 9.6, 0, -7, 0.08, 6, 8, 0.05);
+    matte.box(0xfff6e2, 9.2, 5.9, -6.7, 0.8, 0.05, 0.3);
+    shine(8, -6, { power: 0.8, h: 6 });
+  },
+
+  /** The gate of the car market. */
+  arch(t) {
+    const { matte, metal } = t.b;
+    for (const s of [-1, 1]) {
+      matte.box(0xe9ecee, s * 10.6, 0, 0, 1.6, 7.4, 1.6);
+      matte.box(0x1b57b5, s * 10.6, 0, 0, 1.72, 1.2, 1.72);
+    }
+    matte.box(0x1b57b5, 0, 6.2, 0, 23.4, 2.6, 1.2);
+    matte.box(0xf1c531, 0, 6.05, 0, 23.5, 0.16, 1.3);
+    for (const s of [-1, 1]) t.boards.add('market', 0, 6.4, s * 0.64, 9, 2.25, s > 0 ? 0 : Math.PI);
+    for (let i = 0; i < 9; i++) metal.pole(0xc9ced2, -10 + i * 2.5, 8.8, 0, 0.04, 2.6, 6);
+    for (let i = 0; i < 9; i++) matte.box([0xc3202a, 0xf1c531, 0x2f7d4a][i % 3], -9.5 + i * 2.5, 10.5, 0, 0.95, 0.75, 0.03);
+    for (const x of [-7, 0, 7]) shine(x, 2, { power: 0.8, h: 6, color: [1, 0.95, 0.85] });
+  },
+
+  kiosk(t) {
+    walls(t, 5.4, 3.4, 0, 3, 1.8, (face, c) => (face === 'front' ? [FRONT[c === 2 ? 3 : c], 0xffffff] : [PLASTER, 0xe2dccb]));
+    t.b.matte.box(0xc2571b, 0, 3, 0.3, 5.8, 0.5, 4.2).box(0x5b6166, 0, 3.5, 0.3, 5.6, 0.05, 4);
+    shine(0, 2.6, { power: 0.5, h: 3, color: [1, 0.92, 0.8] });
+  },
+
+  /** The old tower of the airfield. */
+  control(t) {
+    const { matte, metal } = t.b;
+    walls(t, 11, 9, 0, 3.4, 2.8, (face, c) => (face === 'front' && c === 1 ? [FRONT[3], 0xffffff] : [c % 2 ? GLASS[c % 4] : PLASTER, 0xe6e2d8]));
+    walls(t, 11, 9, 3.4, 3.4, 2.8, (face, c) => [c % 2 ? GLASS[(c + 1) % 4] : PLASTER, 0xe6e2d8]);
+    walls(t, 5.6, 5.6, 6.8, 6, 5.6, () => [PLASTER, 0xd9d4c8]);
+    matte.box(0x5b6166, 0, 6.8, 0, 11.4, 0.3, 9.4).box(0xc3402f, 0, 12.8, 0, 8.4, 0.35, 8.4);
+    walls(t, 7.4, 7.4, 13.1, 2.7, 2.5, (f, c) => [GLASS[c % 4], 0xcfe2ea]);
+    matte.box(0xe9ecee, 0, 15.8, 0, 8.6, 0.4, 8.6);
+    metal.pole(0xc3202a, 1.5, 16.2, 1.5, 0.06, 6, 6);
+    metal.pole(0x9aa0a6, -1.6, 16.2, 0, 0.1, 2, 8);
+    t.beacons.push([1.5, 22.4, 1.5]);
+    shine(0, 7, { power: 0.9, h: 6 });
+  },
+
+  tyres(t) {
+    for (const s of [-0.6, 0.6]) for (let k = 0; k < 4; k++) t.b.matte.add(new THREE.TorusGeometry(0.25, 0.115, 8, 16).rotateX(Math.PI / 2), k === 3 ? 0xd9d9d4 : 0x1b1c1e, s * 1.95 * 0.5, 0.115 + k * 0.22, 0);
+  },
+
+  plane(t) { // an old aeroplane by the hangars
+    const { matte, metal } = t.b;
+    metal.add(lathe([[0, 0], [0.5, 0.4], [1.05, 1.6], [1.2, 3], [1.2, 9], [0.8, 12.4], [0.3, 14.6], [0, 14.8]], 24).rotateX(Math.PI / 2), 0xcfd4d8, 0, 2.1, -7);
+    matte.box(0xe3e6e8, 0, 2.6, -1.6, 19, 0.24, 2.4).box(0xe3e6e8, 0, 2.4, 6.4, 6.4, 0.16, 1.5).box(0xc3402f, 0, 2.6, 6.6, 0.16, 2.6, 1.7);
+    for (const s of [-1, 1]) metal.pole(0x33373b, s * 1.4, 0.3, -2, 0.08, 1.6, 6);
+  },
+
+  bench(t) {
+    t.b.matte.box(0x8a5a34, 0, 0.42, 0, 1.8, 0.07, 0.45).box(0x8a5a34, 0, 0.58, -0.24, 1.8, 0.36, 0.05, 0, -0.15);
+    t.b.metal.box(0x33373b, -0.7, 0, 0, 0.06, 0.42, 0.42).box(0x33373b, 0.7, 0, 0, 0.06, 0.42, 0.42);
+  },
+};
+
+/** One lamp post at the origin; its arm (or both) along z. */
+export const lampPost = (h, two) => (t) => {
+  const { matte, metal } = t.b;
+  matte.pole(0x9b978f, 0, -0.02, 0, 0.27, 0.42, 10, 0.23);
+  metal.pole(0x5b6167, 0, 0.38, 0, 0.12, h - 0.4, 10, 0.06);
+  for (const s of two ? [1, -1] : [1]) {
+    metal.bar(0x5b6167, [0, h - 0.4, 0], [0, h, s * 0.6], 0.035);
+    metal.bar(0x5b6167, [0, h, s * 0.58], [0, h + 0.12, s * 1.6], 0.035);
+    metal.box(0x4b5056, 0, h + 0.09, s * 1.95, 0.32, 0.08, 0.95);
+    matte.box(0xfff6e2, 0, h + 0.07, s * 2, 0.25, 0.022, 0.75);
+  }
+};
+
+/** Three metres of fence along z, for a garden. */
+export const fencePiece = (style) => (t) => {
+  const { matte, metal } = t.b;
+  if (style === 0) for (let i = 0; i < 10; i++) matte.box(0xb9a68a, 0, 0, -1.35 + i * 0.3, 0.03, 1.25 + (i % 2) * 0.06, 0.16);
+  if (style === 1) {
+    matte.box(0xb5705a, 0, 0, 0, 0.22, 0.5, 3);
+    for (let i = 0; i < 12; i++) metal.box(0x2b3036, 0, 0.5, -1.4 + i * 0.255, 0.025, 1.05, 0.025);
+    metal.box(0x2b3036, 0, 1.4, 0, 0.04, 0.04, 3);
+  }
+  if (style === 2) matte.box(0x4f6b4a, 0, 0.05, 0, 0.05, 1.6, 3);
+  else for (const y of [0.35, 0.95]) matte.box(0x9a8669, 0.03, y, 0, 0.04, 0.09, 3);
+  matte.box(style === 1 ? 0xa8634e : 0x6b5a44, 0, 0, -1.5, style === 1 ? 0.36 : 0.12, style === 1 ? 1.75 : 1.55, style === 1 ? 0.36 : 0.12);
+};
+
+/** What turns of the big wheel, round the z axis. */
+export function wheelParts(b) {
+  const R = 25;
+  for (const s of [-1.5, 1.5]) for (const r of [R, R - 2.2]) b.add(new THREE.TorusGeometry(r, 0.14, 6, 72), 0xf1f3f4, 0, 0, s);
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    for (const z of [-1.5, 1.5]) b.bar(0xe9ecee, [0, 0, z * 0.7], [c * R, s * R, z], 0.06, 5);
+    b.bar(0xe9ecee, [c * R, s * R, -1.5], [c * R, s * R, 1.5], 0.08, 5);
+  }
+  return R;
+}
