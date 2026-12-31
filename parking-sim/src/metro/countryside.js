@@ -31,7 +31,7 @@ export function buildHills() {
       const gap = Math.min(1, Math.max(0, (Math.abs(RIVER.path.near(x, Math.max(-2050, Math.min(2050, z))).q) - 70) / 260)); // the river finds its way
       const h = (26 + 34 * (1 + lift(a, k))) * smooth(Math.min(1, k * 1.6)) * (0.8 + 0.35 * Math.sin(k * 7 + a * 11)) * smooth(gap);
       pos.push(x, GRASS_Y - 0.15 + Math.max(0, h), z);
-      c.setHSL(0.24 + 0.04 * lift(a * 1.7, k), 0.3, 0.13 + 0.05 * (1 + lift(a * 2.3, k * 2)) * (1 - k * 0.3));
+      c.setHSL(0.235 + 0.03 * lift(a * 1.7, k), 0.42, 0.07 + 0.028 * (1 + lift(a * 2.3, k * 2)) * (1 - k * 0.3));
       if (!j) c.setRGB(0.11, 0.17, 0.05);
       tone.push(c.r, c.g, c.b);
       if (i < N && j < M) {
@@ -55,9 +55,9 @@ export function buildHills() {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vHill; uniform sampler2D grain;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float tops = texture2D(grain, vHill.xz * 0.011 + vHill.y * 0.013).r;
-        float woods = smoothstep(0.3, 0.5, texture2D(grain, vHill.xz * 0.0011).r);
-        diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.05, 0.98, 0.7), diffuseColor.rgb * (0.35 + 1.3 * tops), woods);`);
+        float tops = 0.6 * texture2D(grain, vHill.xz * 0.031).r + 0.4 * texture2D(grain, vHill.zx * 0.0117 + vHill.y * 0.02).r;
+        float woods = smoothstep(0.36, 0.46, 0.75 * texture2D(grain, vHill.xz * 0.0011).r + 0.25 * texture2D(grain, vHill.xz * 0.013).r);
+        diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.05, 0.98, 0.7), diffuseColor.rgb * vec3(0.8, 0.95, 0.9) * (0.1 + 1.5 * tops), woods);`);
   };
   const mesh = new THREE.Mesh(g, material);
   mesh.name = 'hills';

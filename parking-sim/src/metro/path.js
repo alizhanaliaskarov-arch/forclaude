@@ -99,6 +99,12 @@ export class Path {
     return { x: this.x[i] + (this.x[i + 1] - this.x[i]) * t - dz * q, y: this.y(s), z: this.z[i] + (this.z[i + 1] - this.z[i]) * t + dx * q, yaw: Math.atan2(dx, dz) };
   }
 
+  /** Is it nearer than m to a place? Quick for those that are not. */
+  close(x, z, m) {
+    const b = (this.box ||= [Math.min(...this.x), Math.max(...this.x), Math.min(...this.z), Math.max(...this.z)]);
+    return x > b[0] - m && x < b[1] + m && z > b[2] - m && z < b[3] + m && this.near(x, z).d < m;
+  }
+
   /** The nearest place on it. @returns {s, q: to the right, d: distance} */
   near(x, z) {
     let [best, k] = [Infinity, 0];

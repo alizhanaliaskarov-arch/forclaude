@@ -21,7 +21,7 @@ import { metroLight } from './network.js';
 import { Prefabs } from './Prefabs.js';
 import { STANDS } from './stands.js';
 import { STOCK } from './stock.js';
-import { THINGS, ARMS, billboard, bladesOf, fencePiece, gantry, guard, lampPost, wheelParts } from './things.js';
+import { THINGS, ARMS, billboard, bladesOf, fencePiece, gantry, guard, lampPost, roadPost, wheelParts } from './things.js';
 import { ribbon } from './Streets.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -105,14 +105,14 @@ export class Town {
   }
 
   things() {
-    const reach = { monument: 1500, stadium: 1700, wheel: 1700, archBridge: 1500, stackA: 420, stackB: 420, trailer: 340, beds: 150, windmill: 3600, pylon: 1300, control: 1300, stele: 1000, plane: 900, arch: 700, fountain: 420, play: 320, court: 340, kiosk: 380, tyres: 340, bench: 160 };
+    const reach = { monument: 1500, stadium: 1700, wheel: 1700, archBridge: 1500, stackA: 420, stackB: 420, trailer: 340, beds: 150, windmill: 3600, pylon: 1300, control: 1300, stele: 1000, plane: 900, liner: 1600, windsock: 400, course: 900, gazebo: 360, hay: 260, tractor: 260, arch: 700, fountain: 420, play: 320, court: 340, kiosk: 380, tyres: 340, bench: 160 };
     for (const t of this.lots.things) {
       if (t.kind === 'bush') continue;
       if (t.kind === 'pond') {
         this.pond(t);
         continue;
       }
-      if (!this.herd.has(t.kind)) this.prefabs.make(t.kind, reach[t.kind], THINGS[t.kind], reach[t.kind] > 1000 ? 300 : undefined);
+      if (!this.herd.has(t.kind)) this.prefabs.make(t.kind, reach[t.kind], THINGS[t.kind], t.kind === 'course' ? 900 : reach[t.kind] > 1000 ? 300 : undefined);
       this.place(t.kind, t);
       if (t.kind === 'wheel') {
         const b = new Batch();
@@ -145,6 +145,8 @@ export class Town {
       if (!this.herd.has(name)) this.prefabs.make(name, 520, billboard(b.style), 300);
       this.place(name, b);
     }
+    this.prefabs.make('post', 220, roadPost, 220);
+    for (const p of this.lots.posts) this.herd.put('post', p.x, -0.06, p.z, p.yaw);
     this.prefabs.make('guard', 330, guard, 330);
     for (const g of this.lots.guards) this.herd.put('guard', g.x, g.y, g.z, g.yaw);
     for (const g of this.lots.gantries) {

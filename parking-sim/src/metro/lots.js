@@ -4,6 +4,7 @@ import { mulberry32 } from '../world/random.js';
 import { Deck } from '../city/decks.js';
 import { HILL, HILL_GROUND, hillAt } from './hill.js';
 import { legPoint } from './shape.js';
+import { COURSE } from './course.js';
 import { AIRFIELD, HUB, RAMPS, RING, RIVER, ROADS } from './map.js';
 import { COTTAGES, FLATS, HOUSES, HUTS, OFFICES, OLD_FLATS, ROWS, SHEDS, STOCK, TOWERS } from './stock.js';
 
@@ -30,9 +31,14 @@ class Room {
   stamp(x, z, wide, reach) {
     const { cell, half, n, d } = this;
     const [i0, i1, j0, j1] = [x - reach, x + reach, z - reach, z + reach].map((v, k) => Math.max(0, Math.min(n - 1, (k % 2 ? Math.floor : Math.ceil)((v + half) / cell))));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const v = Math.hypot(i * cell - half - x, j * cell - half - z) - wide;
-      if (v < d[j * n + i]) d[j * n + i] = v;
+    for (let j = j0; j <= j1; j++) {
+      const dz = j * cell - half - z;
+      for (let i = i0, k = j * n + i0; i <= i1; i++, k++) {
+        const dx = i * cell - half - x;
+        const least = d[k] + wide;
+        const far = dx * dx + dz * dz;
+        if (least > 0 && far < least * least) d[k] = Math.sqrt(far) - wide;
+      }
     }
   }
 
@@ -120,7 +126,7 @@ export function layLots({ nodes, edges }) {
   const rnd = mulberry32(2027);
   const room = new Room();
   const taken = new Taken();
-  const out = { room, houses: [], pads: [], aprons: [], spots: [], trees: [], lamps: [], fences: [], signs: [], signals: [], humps: [], yards: [], stations: [], washes: [], decks: [], salons: [], sale: [], things: [], hedges: [], guards: [], gantries: [], bills: [], missing: [] };
+  const out = { room, houses: [], pads: [], aprons: [], spots: [], trees: [], lamps: [], fences: [], signs: [], signals: [], humps: [], yards: [], stations: [], washes: [], decks: [], salons: [], sale: [], things: [], hedges: [], guards: [], posts: [], gantries: [], bills: [], missing: [] };
   const { houses, pads, spots, trees, lamps, fences } = out;
   for (const r of ROADS) Object.assign(r, { pockets: { 1: [], [-1]: [] }, gaps: { 1: [], [-1]: [] } });
 
@@ -347,6 +353,15 @@ export function layLots({ nodes, edges }) {
     pads.push({ x: -340, z: z0 - 7, yaw: 0, w: 230, d: 15, kind: 'asphalt' });
     out.things.push({ kind: 'control', x: -170, z: z0 - 24, yaw: 0 });
     for (let i = 0; i < 26; i++) spots.push({ x: 40 + i * 2.9, z: z0 + 5, yaw: NORTH, w: 2.6, l: 5.3, kind: 'stall', name: 'Аэродром' });
+    for (const x of [-440, -360, -280]) out.things.push({ kind: 'plane', x, z: z0 + 11, yaw: 0.25 });
+    out.things.push({ kind: 'liner', x: x0 + 62, z: z0 + 22, yaw: Math.PI / 2 }, { kind: 'windsock', x: -148, z: z0 - 6, yaw: 0.9 }, { kind: 'course', ...COURSE.middle, yaw: 0 });
+    for (let s = 0; s < COURSE.length; s += 2.4) { // tyres where one flies out
+      const [p, a, b] = [COURSE.at(s), COURSE.at(s - 9), COURSE.at(s + 9)];
+      const bend = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));
+      if (Math.abs(bend) < 0.42) continue;
+      const t = COURSE.at(s, Math.sign(bend) * (COURSE.half + 5.5));
+      if (t.z > z0 + 14 && t.z < z1 - 3 && [...Array(60)].every((_, i) => { const o = COURSE.at((i / 60) * COURSE.length); return Math.hypot(o.x - t.x, o.z - t.z) > COURSE.half + 3.5; })) out.things.push({ kind: 'tyres', x: t.x, z: t.z, yaw: p.yaw + Math.PI / 2 });
+    }
     out.drift = { x: x1 - 150, z: (z0 + z1) / 2, r: 24 };
     out.slalom = Array.from({ length: 12 }, (_, i) => ({ x: x0 + 90 + i * 18, z: z1 - 26 }));
     for (let x = x0 + 40; x < x1; x += 60) lamps.push({ x, z: z1 + 3, yaw: NORTH, y: -0.06, h: 11 });
@@ -531,7 +546,7 @@ export function layLots({ nodes, edges }) {
   // ---------------------------------------------------------------- lamps and trees along the streets
   const clearOf = (list, x, z, d) => !list.some((p) => Math.abs(p.x - x) < d && Math.abs(p.z - z) < d);
   const LAMP = { avenue: 34, street: 32, local: 34, country: 0, motorway: 46, circle: 30, ramp: 52, alley: 0 };
-  const under = (x, z, y) => ROADS.some((o) => o.high && o.path.near(x, z).d < o.edge + o.walk + 2 && o.path.y(o.path.near(x, z).s) > y + 2);
+  const under = (x, z, y) => ROADS.some((o) => o.high && o.path.close(x, z, o.edge + o.walk + 2) && o.path.y(o.path.near(x, z).s) > y + 2);
   for (const e of edges) {
     const { road: r } = e;
     const every = LAMP[r.kind];
@@ -556,7 +571,7 @@ export function layLots({ nodes, edges }) {
   }
   /** Does a place lie on the asphalt of another street? */
   function roadUnder(x, z, own) {
-    return ROADS.some((o) => o !== own && Math.abs(o.path.x[0] - x) < 4000 && room.at(x, z) < -0.5 && o.path.near(x, z).d < o.edge + 0.4);
+    return ROADS.some((o) => o !== own && Math.abs(o.path.x[0] - x) < 4000 && room.at(x, z) < -0.5 && o.path.close(x, z, o.edge + 0.4));
   }
   for (const e of edges) {
     const { road: r } = e;
@@ -623,7 +638,7 @@ export function layLots({ nodes, edges }) {
       const p = path.at(s + 2, k * (edge + 0.7));
       const clear = [-6, 0, 6].every((d) => {
         const v = path.at(s + 2 + d, k * (edge + 3.4));
-        return room.at(v.x, v.z) > 2.2 && !ROADS.some((o) => o !== RING && o.path.near(v.x, v.z).d < o.edge + 3);
+        return room.at(v.x, v.z) > 2.2 && !ROADS.some((o) => o !== RING && o.path.close(v.x, v.z, o.edge + 3));
       });
       if (clear) out.guards.push({ x: p.x, z: p.z, y: 0, yaw: p.yaw + (k > 0 ? Math.PI : 0) });
     }
@@ -653,7 +668,7 @@ export function layLots({ nodes, edges }) {
     for (let s = 0; s < path.length; s += 8) {
       const p = path.at(s, k * (half + 4.6));
       if (p.z < -760 || p.z > 780) continue;
-      const near = (x, z, d) => bridges.some((r) => r.path.near(x, z).d < r.edge + r.walk + d);
+      const near = (x, z, d) => bridges.some((r) => r.path.close(x, z, r.edge + r.walk + d));
       if (near(p.x, p.z, 5)) continue;
       const lot = { x: p.x, z: p.z, yaw: p.yaw, w: 5.6, d: 8.3 };
       if (taken.hits({ ...lot, d: 7 }, 0)) continue;
@@ -789,8 +804,71 @@ export function layLots({ nodes, edges }) {
     }
   }
 
-  // ---------------------------------------------------------------- lawns and woods
   const wild = (x, z, tall = rnd() < 0.24) => trees.push(tall ? { x, z, y: -0.06, h: 2.2 + rnd(), crown: 1.1 + rnd() * 0.4, tall } : { x, z, y: -0.06, h: 3.4 + rnd() * 3.2, crown: 2.2 + rnd() * 1.7 });
+  // ---------------------------------------------------------------- the park: walks, benches, summer houses
+  for (const [x, z] of [[-345, 550], [-262, 445], [-150, 560], [-60, 585], [262, 452], [425, 548], [-395, 655]]) {
+    const lot = { x, z, yaw: 0, w: 9, d: 9 };
+    if (!free(lot, 1.5, 0.5)) continue;
+    taken.add({ ...lot, w: 7.4, d: 7.4 });
+    out.things.push({ kind: 'gazebo', x, z, yaw: rnd() * 6 });
+  }
+  for (const [x0, z0, x1, z1] of [
+    [-290, 412, -290, 690], [-400, 412, -400, 690], [-470, 535, -222, 535], [-470, 455, -222, 455], [-470, 645, -222, 645], [-235, 412, -235, 690],
+    [-170, 412, -170, 690], [-205, 520, -30, 520], [-205, 600, -30, 600], [-90, 498, -90, 600], [-45, 412, -45, 690], [-110, 600, -110, 622], [-205, 445, -30, 445],
+    [275, 412, 275, 690], [225, 548, 520, 548], [395, 412, 395, 690], [225, 470, 430, 470], [440, 430, 440, 690],
+  ]) {
+    const long = Math.hypot(x1 - x0, z1 - z0);
+    const yaw = Math.atan2(x1 - x0, z1 - z0);
+    for (let s = 4, i = 0; s < long; s += 8, i++) {
+      const p = { x: x0 + Math.sin(yaw) * s, z: z0 + Math.cos(yaw) * s };
+      const lot = { ...p, yaw, w: 3.6, d: 8.2 };
+      if (room.at(p.x, p.z) < 0.4 || taken.hits({ ...lot, d: 7.6 }, 0.2)) continue;
+      pads.push({ ...lot, kind: 'path' });
+      const k = i % 2 ? 1 : -1;
+      const side = from(lot, k * 2.6, 0);
+      const inward = yaw - (k * Math.PI) / 2;
+      if (i % 4 === 0) {
+        const t = from(lot, k * 4.4, 0);
+        if (room.at(t.x, t.z) > 2 && !taken.hits({ ...t, yaw, w: 2, d: 2 }, 0.5)) wild(t.x, t.z, false);
+      }
+      if (i % 4 === 1) lamps.push({ ...from(lot, k * 2.3, 3), y: -0.06, yaw: inward, h: 5 });
+      if (i % 4 === 2) out.things.push({ kind: 'bench', ...side, yaw: inward, y: -0.06 });
+      if (i % 4 === 3) for (const b of [-2.4, -0.8, 0.8, 2.4]) out.things.push({ kind: 'bush', ...from(lot, k * 2.9, b), y: -0.06 });
+      for (let j = trees.length - 1; j >= 0; j--) if (Math.hypot(trees[j].x - p.x, trees[j].z - p.z) < 5 && overlap({ ...trees[j], yaw: 0, w: 1, d: 1 }, lot)) trees.splice(j, 1);
+    }
+  }
+  for (const p of pads) if (p.kind === 'path' && zoneAt(p.x, p.z) === 'park') taken.add(p);
+
+  // ---------------------------------------------------------------- posts along the country roads, farms beside them
+  for (const r of ROADS) if (r.kind === 'country') for (let s = 12; s < r.path.length - 12; s += 26) for (const k of [-1, 1]) {
+    const p = r.path.at(s, k * (r.edge + 1.1));
+    if (r.path.y(s) < 0.2 && room.at(p.x, p.z) > 0.5 && !overlap({ ...p, w: 1, d: 1 }, HILL_GROUND) && !signs.some((q) => Math.abs(q.x - p.x) < 2 && Math.abs(q.z - p.z) < 2)) out.posts.push({ x: p.x, z: p.z, yaw: p.yaw + (k > 0 ? 0 : Math.PI) });
+  }
+  let farms = 0;
+  for (const id of ['k1', 'k2', 'k3', 'k4']) {
+    const r = road(id);
+    for (let s = 260, k = 1; s < r.path.length - 200; s += 40) {
+      const lot = beside(r, s, k, 62, 46, 9);
+      if (farms >= 14 || r.path.y(s) || Math.abs(lot.x) > 2000 || Math.abs(lot.z) > 1800 || Math.abs(turnOf(r, s, 70)) > 0.2 || !free(lot, 5, 4)) continue;
+      const put = (name, a, b, turn = 0) => {
+        const p = from(lot, a, b);
+        return house(name, p.x, p.z, lot.yaw + turn);
+      };
+      put(COTTAGES[farms % 8], -20, 12);
+      put('barn', 9, -12);
+      if (farms % 2) for (const a of [-14, -21]) put('silo', a, -14);
+      pads.push({ ...from(lot, 9, 10), yaw: lot.yaw, w: 26, d: 28, kind: 'asphalt' }, { ...from(lot, 9, 28), yaw: lot.yaw, w: 5, d: 10, kind: 'asphalt' });
+      out.things.push({ kind: 'tractor', ...from(lot, 17, 4), yaw: lot.yaw + 0.7 });
+      for (let i = 0; i < 6; i++) out.things.push({ kind: 'hay', ...from(lot, 25 + (i % 2) * 1.5, -3 + (i >> 1) * 2), yaw: lot.yaw, y: -0.06 });
+      out.things.push({ kind: 'beds', ...from(lot, -20, -2), yaw: lot.yaw, y: -0.06 });
+      taken.add(lot);
+      farms++;
+      k = -k;
+      s += 420;
+    }
+  }
+
+  // ---------------------------------------------------------------- lawns and woods
   const plant = (n, x0, z0, x1, z1, back, m, only) => {
     for (let i = 0; i < n; i++) {
       const [x, z] = [x0 + rnd() * (x1 - x0), z0 + rnd() * (z1 - z0)];
@@ -823,6 +901,7 @@ export function layLots({ nodes, edges }) {
       if (!clear) continue;
       taken.add(f);
       out.fields.push(f);
+      if (f.crop === 'wheat' || f.crop === 'plough') for (let i = 0; i < 9; i++) out.things.push({ kind: 'hay', ...from(f, (rnd() - 0.5) * (w - 14), (rnd() - 0.5) * (d - 14)), yaw: rnd() * 6, y: -0.06 });
     }
     // poplars in a row on one side, stretch by stretch
     for (let s = 70; s < path.length - 70; s += 13) {
@@ -863,6 +942,22 @@ export function layLots({ nodes, edges }) {
     const wide = 25 + rnd() * 55;
     plant(12 + Math.floor(rnd() * 14), cx - wide, cz - wide, cx + wide, cz + wide, 5, 4);
   }
+  // forests: thick, with bushes under the edge, out of town and between the town and the ring road
+  for (let i = 0, n = 0; i < 900 && n < 84; i++) {
+    const near = i % 3 === 0;
+    const [x, z] = near ? [(rnd() * 2 - 1) * 1340, (rnd() * 2 - 1) * 1040] : [(rnd() * 2 - 1) * 1980, (rnd() * 2 - 1) * 1780];
+    const r = 34 + rnd() * 34;
+    if (zoneAt(x, z) !== 'open' || room.at(x, z) < 18 || taken.hits({ x, z, yaw: 0, w: r, d: r }, 0)) continue;
+    n++;
+    const firs = rnd() < 0.4;
+    for (let j = 0; j < r * 2; j++) {
+      const [a, q] = [rnd() * 6.283, Math.sqrt(rnd()) * r];
+      const p = { x: x + Math.cos(a) * q, z: z + Math.sin(a) * q };
+      if (zoneAt(p.x, p.z) !== 'open' || room.at(p.x, p.z) < 6 || taken.hits({ ...p, yaw: 0, w: 1, d: 1 }, 4)) continue;
+      if (j % 4) wild(p.x, p.z, firs ? rnd() < 0.8 : rnd() < 0.12);
+      else out.things.push({ kind: 'bush', ...p, y: -0.06 });
+    }
+  }
   return out;
 }
 
@@ -890,6 +985,11 @@ const SOLID = {
   windmill: [{ r: 2.1, h: 20 }],
   pylon: [-1, 1].flatMap((a) => [-1, 1].map((b) => ({ x: a * 3.1, z: b * 3.1, r: 0.22, h: 6 }))),
   plane: [{ z: -0.5, w: 2.4, d: 14, h: 3 }, { z: -1.6, w: 19, d: 2.4, h: 3 }],
+  liner: [{ w: 3.6, d: 34, h: 5 }, { x: 5.6, z: 2, w: 1.7, d: 4, h: 3 }, { x: -5.6, z: 2, w: 1.7, d: 4, h: 3 }],
+  windsock: [{ r: 0.1, h: 7 }],
+  gazebo: [{ r: 3.4, h: 3 }],
+  hay: [{ w: 1.25, d: 1.45, h: 1.45 }],
+  tractor: [{ w: 2, d: 3.6, h: 2.5 }],
   bench: [{ w: 1.8, d: 0.5, h: 0.8 }],
   pond: Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i / 8) * Math.PI) * 38, z: Math.sin((i / 8) * Math.PI) * 24, r: 6.5, h: 0.7 })),
   sign: [{ r: 0.05, h: 2.5 }],

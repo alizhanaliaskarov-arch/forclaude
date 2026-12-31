@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { FRONT, GLASS, PLASTER } from '../city/Buildings.js';
 import { shine } from '../world/ambience.js';
+import { COURSE } from './course.js';
 
 const STONE = 0xb8b2a6;
 const lathe = (list, seg = 48) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), seg);
@@ -240,6 +241,91 @@ export const THINGS = {
     for (const s of [-1, 1]) metal.pole(0x33373b, s * 1.4, 0.3, -2, 0.08, 1.6, 6);
   },
 
+  /** An airliner that will not fly again; nose to +z. */
+  liner(t) {
+    const { matte, metal } = t.b;
+    const y = 3.5;
+    metal.add(lathe([[0, 0], [0.7, 0.5], [1.35, 1.8], [1.75, 4], [1.8, 6], [1.8, 24], [1.4, 29], [0.7, 33], [0.2, 35]], 28).rotateX(-Math.PI / 2), 0xe9ecee, 0, y, 17.5);
+    const wing = (span, root, tip, back, thick) => {
+      const s = new THREE.Shape([[0, root / 2], [span, tip / 2 - back], [span, -tip / 2 - back], [0, -root / 2]].map((p) => new THREE.Vector2(...p)));
+      return new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: false }).rotateX(Math.PI / 2);
+    };
+    for (const s of [-1, 1]) {
+      const flip = (g) => (s > 0 ? g : g.rotateZ(Math.PI));
+      metal.add(flip(wing(15.5, 5.4, 1.7, 5, 0.34)), 0xd3d8dc, s * 1.2, y - 0.7 + (s > 0 ? 0.17 : -0.17), 1);
+      metal.add(flip(wing(6, 2.8, 1.2, 2, 0.2)), 0xd3d8dc, s * 0.4, y + 0.9 + (s > 0 ? 0.1 : -0.1), -14.5);
+      metal.add(lathe([[0.55, 0], [0.78, 0.3], [0.8, 2.4], [0.45, 3.8], [0, 3.9]], 18).rotateX(-Math.PI / 2), 0x2a5f94, s * 5.6, y - 1.75, 3.6);
+      metal.pole(0x5b6167, s * 2.6, 0.5, -0.6, 0.12, 2.6, 8);
+      for (const k of [-0.5, 0.5]) matte.add(new THREE.CylinderGeometry(0.55, 0.55, 0.3, 18).rotateZ(Math.PI / 2), 0x1b1c1e, s * 2.6 + 0.25 * s, 0.55, -0.6 + k * 1.2);
+      for (let i = 0; i < 17; i++) matte.box(0x1d2830, s * 1.75, y + 0.35, 9.5 - i * 1.25, 0.1, 0.42, 0.3);
+      matte.box(0x2a5f94, s * 1.79, y - 0.15, -0.5, 0.05, 0.28, 23);
+      matte.box(0x1d2830, s * 0.75, y + 0.72, 15.1, 0.9, 0.42, 0.7);
+    }
+    const fin = new THREE.Shape([[0, 0], [4.4, 0], [6.4, 5.6], [4.2, 5.6]].map((p) => new THREE.Vector2(...p)));
+    metal.add(new THREE.ExtrudeGeometry(fin, { depth: 0.24, bevelEnabled: false }).rotateY(Math.PI / 2), 0x2a5f94, -0.12, y + 1.2, -10.6);
+    metal.pole(0x5b6167, 0, 0.45, 12.4, 0.1, 2.2, 8);
+    for (const k of [-0.2, 0.2]) matte.add(new THREE.CylinderGeometry(0.42, 0.42, 0.22, 16).rotateZ(Math.PI / 2), 0x1b1c1e, k, 0.42, 12.4);
+  },
+
+  /** A bag that shows the wind. */
+  windsock(t) {
+    const { matte, metal } = t.b;
+    metal.pole(0xe9ecee, 0, 0, 0, 0.09, 7, 8, 0.05);
+    for (let i = 0; i < 5; i++) matte.add(new THREE.CylinderGeometry(0.5 - i * 0.06, 0.44 - i * 0.06, 0.7, 14, 1, true).rotateX(-Math.PI / 2 + 0.18), i % 2 ? 0xf2f2ec : 0xd8622a, 0, 6.8 - i * 0.12, 0.5 + i * 0.69);
+  },
+
+  /** Kerbs of the track on the airfield, round its middle. */
+  course(t) {
+    const { matte } = t.b;
+    const n = Math.round(COURSE.length / 2);
+    for (let i = 0; i < n; i++) for (const k of [-1, 1]) {
+      const p = COURSE.at((i + 0.5) * (COURSE.length / n), k * COURSE.half);
+      matte.add(new THREE.PlaneGeometry(0.75, COURSE.length / n).rotateX(-Math.PI / 2).rotateY(p.yaw), i % 2 ? 0xf2f2ec : 0xc3202a, p.x - COURSE.middle.x, 0.03, p.z - COURSE.middle.z);
+    }
+    for (let k = 0; k < 10; k++) for (let j = 0; j < 2; j++) {
+      const p = COURSE.at(40 + j * 0.9, -COURSE.half + 0.85 + k * 0.92);
+      matte.add(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2).rotateY(p.yaw), (k + j) % 2 ? 0xf2f2ec : 0x17181a, p.x - COURSE.middle.x, 0.03, p.z - COURSE.middle.z);
+    }
+  },
+
+  gazebo(t) {
+    const { matte } = t.b;
+    matte.pole(0xcfc8b8, 0, 0, 0, 3.6, 0.22, 8);
+    for (let i = 0; i < 8; i++) {
+      const a = ((i + 0.5) / 8) * Math.PI * 2;
+      matte.pole(0xf2f0ea, Math.sin(a) * 3.1, 0.2, Math.cos(a) * 3.1, 0.1, 2.7, 10);
+      if (i === 7 || i === 3) continue;
+      const b = a + Math.PI / 8;
+      matte.box(0xf2f0ea, Math.sin(b) * 2.87, 0.95, Math.cos(b) * 2.87, 2.3, 0.08, 0.08, b);
+      for (let j = -3; j <= 3; j++) matte.box(0xf2f0ea, Math.sin(b) * 2.87 + Math.cos(b) * j * 0.3, 0.22, Math.cos(b) * 2.87 - Math.sin(b) * j * 0.3, 0.05, 0.75, 0.05, b);
+    }
+    matte.pole(0xe6e2d8, 0, 2.86, 0, 3.45, 0.16, 8);
+    matte.add(new THREE.ConeGeometry(3.9, 1.7, 8), 0x3f7a4c, 0, 3.85, 0);
+    matte.add(new THREE.SphereGeometry(0.17, 12, 8), 0xd9b13a, 0, 4.78, 0);
+    shine(0, 0, { power: 0.7, h: 3, color: [1, 0.9, 0.72] });
+  },
+
+  /** Round bales on a field. */
+  hay(t) {
+    const { matte } = t.b;
+    matte.add(new THREE.CylinderGeometry(0.75, 0.75, 1.25, 22).rotateZ(Math.PI / 2), 0xb89447, 0, 0.72, 0);
+    for (const s of [-1, 1]) for (const r of [0.55, 0.3]) matte.add(new THREE.TorusGeometry(r, 0.03, 5, 18).rotateY(Math.PI / 2), 0x8f7132, s * 0.63, 0.72, 0);
+  },
+
+  tractor(t) {
+    const { matte, metal } = t.b;
+    matte.box(0xb3322a, 0, 0.95, 1, 0.85, 0.8, 1.9).box(0x2b2f33, 0, 1, 1.97, 0.7, 0.62, 0.06).box(0x33383c, 0, 0.7, -0.4, 0.7, 0.5, 2.2);
+    matte.box(0xb3322a, 0, 2.55, -0.55, 1.6, 0.1, 1.7).box(0x1d2830, 0, 1.45, -0.55, 1.35, 1.08, 1.4).box(0xb3322a, 0, 1.1, -0.55, 1.4, 0.4, 1.45);
+    metal.pole(0x3a3f43, 0.3, 1.7, 1.3, 0.05, 0.9, 8);
+    for (const s of [-1, 1]) {
+      for (const [z, r, w] of [[-0.75, 0.82, 0.46], [1.5, 0.5, 0.3]]) {
+        matte.add(new THREE.CylinderGeometry(r, r, w, 24).rotateZ(Math.PI / 2), 0x1b1c1e, s * 0.88, r, z);
+        matte.add(new THREE.CylinderGeometry(r * 0.52, r * 0.52, w + 0.03, 16).rotateZ(Math.PI / 2), 0xd9b13a, s * 0.88, r, z);
+      }
+      matte.box(0xb3322a, s * 0.88, 1.68, -0.75, 0.52, 0.08, 1.3).box(0xf6f2df, s * 0.28, 1.45, 1.99, 0.2, 0.16, 0.05);
+    }
+  },
+
   /** Two arches of steel that carry a bridge; the road runs along z, its deck at the origin. */
   archBridge(t) {
     const { metal } = t.b;
@@ -353,6 +439,12 @@ export const lampPost = (h, two) => (t) => {
     metal.box(0x4b5056, 0, h + 0.09, s * 1.95, 0.32, 0.08, 0.95);
     matte.box(0xfff6e2, 0, h + 0.07, s * 2, 0.25, 0.022, 0.75);
   }
+};
+
+/** A white post beside a country road, its reflectors along z. */
+export const roadPost = ({ b: { matte } }) => {
+  matte.box(0xf2f2ec, 0, -0.1, 0, 0.12, 1.05, 0.1).box(0x1b1c1e, 0, 0.7, 0, 0.125, 0.18, 0.105);
+  for (const s of [-1, 1]) matte.box(s > 0 ? 0xe8e8e0 : 0xd8321f, 0, 0.75, s * 0.055, 0.05, 0.1, 0.01);
 };
 
 /** Arms of a mast of the power line: height and reach. */
