@@ -296,6 +296,37 @@ export class Streets {
     }
   }
 
+  /** Arrows on the lanes in front of traffic lights. @param lanes from network.js: they know where one may go */
+  arrows(lanes) {
+    const shape = (points) => THREE.ShapeUtils.triangulateShape(points.map(([a, b]) => new THREE.Vector2(a, b)), []).map((t) => t.map((i) => points[i]));
+    const stem = shape([[-0.09, -2.5], [0.09, -2.5], [0.09, 1.1], [-0.09, 1.1]]);
+    const side = (k) => [[[0, -0.6], [0, -0.95], [0.62, 0.05], [0.62, 0.4]], [[0.5, 0.75], [0.62, -0.35], [1.12, 0.75]]].flatMap((p) => shape(p.map(([a, b]) => [a * k, b])));
+    const PARTS = { straight: shape([[-0.36, 1], [0.36, 1], [0, 2.5]]), right: side(1), left: side(-1) };
+    for (const l of lanes) {
+      const n = l.leg && this.graph.nodes[l.node];
+      if (!n?.lights || l.slip || l.road.lanes.length < 2 || !l.next.length) continue;
+      const turns = new Set(l.next.map((w) => w.turn));
+      const parts = [...(turns.has('straight') ? stem : shape([[-0.09, -2.5], [0.09, -2.5], [0.09, -0.6], [-0.09, -0.6]])), ...[...turns].flatMap((t) => PARTS[t] || [])];
+      for (const back of [9, 31]) {
+        const s = l.stop - back;
+        if (s < (back > 9 ? 30 : 6)) continue;
+        const o = l.at(s);
+        if (o.y > 0.4) continue;
+        const [fx, fz] = [Math.sin(o.yaw), Math.cos(o.yaw)];
+        const pos = parts.flatMap((t) => {
+          const p = t.map(([a, b]) => [o.x - fz * a + fx * b, (o.y || 0) + PAINT_Y, o.z + fx * a + fz * b]);
+          const up = (p[1][2] - p[0][2]) * (p[2][0] - p[0][0]) - (p[1][0] - p[0][0]) * (p[2][2] - p[0][2]) > 0;
+          return (up ? p : [p[0], p[2], p[1]]).flat();
+        });
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.filter((_, i) => i % 3 !== 1).map((v) => v / 2.3), 2));
+        g.computeVertexNormals();
+        this.add('white', g, o.x, o.z);
+      }
+    }
+  }
+
   lines(e) {
     if (!this.paving) return;
     const { road, from, to } = e;

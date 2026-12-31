@@ -1,8 +1,9 @@
-// Faces of the traffic signs, painted into one 1024 x 1024 atlas of 256 px cells.
+// Faces of the traffic signs, painted into one 1024 x 1280 atlas of 256 px cells.
 import * as THREE from 'three';
 
-const CELLS = ['parking', 'speed10', 'speed40', 'giveway', 'stop', 'crosswalk', 'wheelchair', 'noentry', 'onewayRight', 'onewayLeft', 'carts', 'mainroad', 'speed60', 'speed90', 'hump', 'speed20'];
-export const ROUND = new Set(['speed10', 'speed20', 'speed40', 'speed60', 'speed90', 'noentry', 'stop']);
+const CELLS = ['parking', 'speed10', 'speed40', 'giveway', 'stop', 'crosswalk', 'wheelchair', 'noentry', 'onewayRight', 'onewayLeft', 'carts', 'mainroad', 'speed60', 'speed90', 'hump', 'speed20', 'roundabout', 'bendRight', 'bendLeft'];
+export const SIGN_ROWS = 5;
+export const ROUND = new Set(['speed10', 'speed20', 'speed40', 'speed60', 'speed90', 'noentry', 'stop', 'roundabout']);
 
 export function signCell(name) {
   const i = CELLS.indexOf(name);
@@ -11,7 +12,8 @@ export function signCell(name) {
 
 export function signAtlas(anisotropy) {
   const c = document.createElement('canvas');
-  c.width = c.height = 1024;
+  c.width = 1024;
+  c.height = 256 * SIGN_ROWS;
   const g = c.getContext('2d');
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -52,6 +54,11 @@ export function signAtlas(anisotropy) {
     disc(126, '#c3141c');
     disc(96, '#f7f7f4');
     text(t, 118, 136, '#141414');
+  };
+  const chevrons = (dir) => {
+    g.fillStyle = '#c3141c';
+    g.fillRect(4, 40, 248, 176);
+    for (const x of [-74, 0, 74]) poly([[-26, -76], [14, -76], [46, 0], [14, 76], [-26, 76], [6, 0]].map(([a, b]) => [128 + dir * (x * 0.98 + a * 0.8 - 6), 128 + b]), '#f7f7f4');
   };
   const arrow = (dir) => {
     plate('#1b57b5');
@@ -119,6 +126,24 @@ export function signAtlas(anisotropy) {
       g.fillStyle = '#f7f7f4';
       g.fillRect(38, 104, 180, 48);
     },
+    roundabout: () => {
+      disc(126, '#f7f7f4');
+      disc(119, '#1b57b5');
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3 - 0.5;
+        g.lineWidth = 19;
+        g.lineCap = 'butt';
+        g.strokeStyle = '#f7f7f4';
+        g.beginPath();
+        g.arc(128, 128, 62, a, a - 1.25, true); // against the clock
+        g.stroke();
+        const e = a - 1.2;
+        const at = (r, t) => [128 + Math.cos(t) * r, 128 + Math.sin(t) * r];
+        poly([at(34, e), at(90, e), at(64, e - 0.52)], '#f7f7f4');
+      }
+    },
+    bendRight: () => chevrons(1),
+    bendLeft: () => chevrons(-1),
     onewayRight: () => arrow(1),
     onewayLeft: () => arrow(-1),
     carts: () => {

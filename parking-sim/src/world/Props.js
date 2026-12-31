@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Batch } from './geometry.js';
 import { KERB, LOT, PLAN, ROAD, STREET, WALK, perimeterLamps } from './layout.js';
-import { ROUND, signAtlas, signCell } from './signs.js';
+import { ROUND, SIGN_ROWS, signAtlas, signCell } from './signs.js';
 import { makeCanvas } from './textures.js';
 import { share, shine } from './ambience.js';
 
@@ -138,13 +138,15 @@ export class Props {
         matte.add(g, 0x6d7276, x + nx * d, cy, z + nz * d, heading);
       } else if (name === 'giveway' || name === 'mainroad') {
         metal.box(STEEL, x + nx * d, cy - 0.02, z + nz * d, size * 0.45, 0.04, 0.02, heading);
+      } else if (name.startsWith('bend')) {
+        matte.box(0x6d7276, x + nx * d, cy - size * 0.34, z + nz * d, size * 0.96, size * 0.68, 0.02, heading);
       } else {
         matte.box(0x6d7276, x + nx * d, cy - size / 2, z + nz * d, size, size, 0.02, heading);
       }
       const [cx, row] = signCell(name);
       const q = new THREE.PlaneGeometry(size, size);
       const uv = q.attributes.uv;
-      for (let k = 0; k < 4; k++) uv.setXY(k, (cx + uv.getX(k)) / 4, 1 - (row + 1 - uv.getY(k)) / 4);
+      for (let k = 0; k < 4; k++) uv.setXY(k, (cx + uv.getX(k)) / 4, 1 - (row + 1 - uv.getY(k)) / SIGN_ROWS);
       q.rotateY(heading);
       q.translate(x + nx * (d + 0.013), cy, z + nz * (d + 0.013));
       this.signQuads.push(q);

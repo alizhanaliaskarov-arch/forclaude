@@ -14,6 +14,8 @@ const GLASSES = [
   { glass: 0x5b7a78, frame: 0x3d454b },
   { glass: 0x40566a, frame: 0xe3e6e6 },
   { glass: 0x7a7468, frame: 0xd8d0c0 },
+  { glass: 0x8a6844, frame: 0x3a322b },
+  { glass: 0x2f363c, frame: 0xc4c8ca },
 ];
 
 /** Glass from the pavement to the roof. uv = panes and storeys, colour = the glass, aFrame = the frames, aGlow = a band of light. */
@@ -143,7 +145,7 @@ export function skyscraper(h, glass, b, beacons) {
   const { w, d, style } = h;
   const H = h.floors * CELL;
   const look = GLASSES[h.glass];
-  const stone = [0xd9dcdc, 0x53595e, 0xe7e6e1, 0xd6cab4][h.glass];
+  const stone = [0xd9dcdc, 0x53595e, 0xe7e6e1, 0xd6cab4, 0x6b5a48, 0xdadcdd][h.glass];
   const plate = (pts, y, t, color = stone) => b.matte.add(slab(put, pts, y, t), color);
   const lid = (pts, y) => { // parapet and roof
     plate(scaled(pts, 1.012), y - 0.3, 1.5);

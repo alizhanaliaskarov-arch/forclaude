@@ -12,6 +12,7 @@ import { RIVER } from './map.js';
 import { Streets, ribbon } from './Streets.js';
 import { Town } from './Town.js';
 import { lotSolids } from './lots.js';
+import { buildLanes } from './network.js';
 import { bumpsMesh } from '../city/SpeedBumps.js';
 
 const END = 2400; // from the middle to the edge of the world
@@ -67,6 +68,7 @@ export class Metro {
     Object.assign(this, layOut());
     const paving = (this.paving = new Paving(quality, anisotropy));
     const streets = (this.streets = new Streets(this.graph, this.where, paving));
+    streets.arrows(buildLanes(this.graph).lanes);
     this.town = new Town(this.lots, quality, anisotropy, paving);
     this.group.add(this.town.group);
     paving.build(this.group);

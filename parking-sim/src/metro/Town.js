@@ -21,7 +21,7 @@ import { metroLight } from './network.js';
 import { Prefabs } from './Prefabs.js';
 import { STANDS } from './stands.js';
 import { STOCK } from './stock.js';
-import { THINGS, fencePiece, lampPost, wheelParts } from './things.js';
+import { THINGS, fencePiece, gantry, guard, lampPost, wheelParts } from './things.js';
 import { ribbon } from './Streets.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -105,7 +105,7 @@ export class Town {
   }
 
   things() {
-    const reach = { monument: 1500, stadium: 1700, wheel: 1700, control: 1300, plane: 900, arch: 700, fountain: 420, play: 320, kiosk: 380, tyres: 340, bench: 160 };
+    const reach = { monument: 1500, stadium: 1700, wheel: 1700, control: 1300, stele: 1000, plane: 900, arch: 700, fountain: 420, play: 320, court: 340, kiosk: 380, tyres: 340, bench: 160 };
     for (const t of this.lots.things) {
       if (t.kind === 'bush') continue;
       if (t.kind === 'pond') {
@@ -137,6 +137,12 @@ export class Town {
         this.turn(0);
         this.group.add(this.wheel);
       }
+    }
+    this.prefabs.make('guard', 330, guard, 330);
+    for (const g of this.lots.guards) this.herd.put('guard', g.x, g.y, g.z, g.yaw);
+    for (const g of this.lots.gantries) {
+      if (!this.herd.has(g.name)) this.prefabs.make(g.name, 900, gantry(g.name), 300);
+      this.herd.put(g.name, g.x, 0, g.z, g.yaw);
     }
     for (const style of [0, 1, 2]) this.prefabs.make(`fence${style}`, 260, fencePiece(style), 140);
     for (const f of this.lots.fences) {
@@ -236,6 +242,13 @@ export class Town {
       this.herd.put(`tree${t.tall ? 4 : Math.floor(rnd() * 4)}`, t.x, t.y, t.z, rnd() * 6.28, { size: t.crown / 1.7, tall: t.h / 3, tint: col.getHex() });
     }
     this.herd.define('bush', [{ geometry: crownGeometry(15, 9, 1.35).translate(0, 0.36, 0), material: leaves, to: slow ? 60 : 110, steady: true }, { geometry: crownGeometry(6, 9, 1.35).scale(1.15, 1.15, 1.15).translate(0, 0.36, 0), material: leaves, from: slow ? 60 : 110, to: 260, steady: true, cast: false }]);
+    const row = mergeGeometries([-1.05, 0, 1.05].map((z, i) => crownGeometry(9, 11 + i, 1.35).scale(0.62, 0.62, 0.95).translate(0, 0.3, z)));
+    const far = mergeGeometries([-0.8, 0.8].map((z, i) => crownGeometry(4, 14 + i, 1.35).scale(0.66, 0.66, 1.3).translate(0, 0.3, z)));
+    this.herd.define('hedge', [{ geometry: row, material: leaves, to: slow ? 40 : 75, steady: true }, { geometry: far, material: leaves, from: slow ? 40 : 75, to: slow ? 170 : 280, steady: true, cast: false }]);
+    for (const h of this.lots.hedges) {
+      col.setHSL(0.23 + rnd() * 0.04, 0.26, 0.27 + rnd() * 0.05);
+      this.herd.put('hedge', h.x, h.y, h.z, h.yaw + (rnd() < 0.5 ? Math.PI : 0), { tint: col.getHex() });
+    }
     for (const t of this.lots.things) if (t.kind === 'bush') {
       if (rnd() < 0.3) col.setHSL(0.95 + rnd() * 0.12, 0.5, 0.42);
       else col.setHSL(0.22 + rnd() * 0.06, 0.24, 0.32 + rnd() * 0.08);
@@ -270,6 +283,7 @@ export class Town {
     let hall = null;
     const glow = lightsOf(() => (hall = new Showroom(matte, metal, boards, { hall: { x: 0, z: 0, w: 40, d: 38, h: 7.6 }, stands: STANDS.map(([x, z]) => ({ x, z })) })));
     hall.group.add(boards.mesh());
+    boards.parts = []; // or the next thing built gets them too
     this.halls = this.lots.salons.map((s) => {
       const g = hall.group.clone();
       g.position.set(s.x, 0, s.z);

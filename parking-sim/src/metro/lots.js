@@ -4,7 +4,7 @@ import { mulberry32 } from '../world/random.js';
 import { Deck } from '../city/decks.js';
 import { HILL, HILL_GROUND, hillAt } from './hill.js';
 import { legPoint } from './shape.js';
-import { AIRFIELD, HUB, RIVER, ROADS } from './map.js';
+import { AIRFIELD, HUB, RAMPS, RING, RIVER, ROADS } from './map.js';
 import { COTTAGES, FLATS, HOUSES, HUTS, OFFICES, OLD_FLATS, ROWS, SHEDS, STOCK, TOWERS } from './stock.js';
 
 export const POCKET = 2.5; // depth of the places by the kerb
@@ -120,7 +120,7 @@ export function layLots({ nodes, edges }) {
   const rnd = mulberry32(2027);
   const room = new Room();
   const taken = new Taken();
-  const out = { room, houses: [], pads: [], aprons: [], spots: [], trees: [], lamps: [], fences: [], signs: [], signals: [], humps: [], yards: [], stations: [], washes: [], decks: [], salons: [], sale: [], things: [], missing: [] };
+  const out = { room, houses: [], pads: [], aprons: [], spots: [], trees: [], lamps: [], fences: [], signs: [], signals: [], humps: [], yards: [], stations: [], washes: [], decks: [], salons: [], sale: [], things: [], hedges: [], guards: [], gantries: [], missing: [] };
   const { houses, pads, spots, trees, lamps, fences } = out;
   for (const r of ROADS) Object.assign(r, { pockets: { 1: [], [-1]: [] }, gaps: { 1: [], [-1]: [] } });
 
@@ -195,6 +195,19 @@ export function layLots({ nodes, edges }) {
   // ---------------------------------------------------------------- the square in the middle
   out.things.push({ kind: 'monument', x: HUB.x, z: HUB.z, yaw: 0 });
   taken.add({ x: 0, z: 0, yaw: 0, w: 80, d: 80 });
+  for (const r of ROADS) if (r.kind === 'circle' && r.id !== 'hub') {
+    const { x, z, r: R } = r.centre;
+    out.things.push({ kind: 'stele', x, z, yaw: 0 });
+    taken.add({ x, z, yaw: 0, w: 58, d: 58 });
+    for (const [q, n] of [[11, 34], [13, 40], [22, 60]]) for (let i = 0; i < n; i++) { // beds of flowers
+      const a = ((i + (q % 2) / 2) / n) * Math.PI * 2;
+      if (q < 20 || i % 10 < 7) out.things.push({ kind: 'bush', x: x + Math.cos(a) * q, z: z + Math.sin(a) * q, y: -0.06 });
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = ((i + 0.5) / 9) * Math.PI * 2;
+      trees.push({ x: x + Math.cos(a) * (R - 11), z: z + Math.sin(a) * (R - 11), y: -0.06, h: 2.4, crown: 1.2, tall: true });
+    }
+  }
 
   // ---------------------------------------------------------------- services
   const station = (id, x, z, k, name) => {
@@ -476,6 +489,37 @@ export function layLots({ nodes, edges }) {
     const lot = { x, z, yaw: Math.floor(rnd() * 4) * (Math.PI / 2), w: o.w, d: o.d };
     if (free(lot, 13, 24)) house(name, x, z, lot.yaw);
   }
+  let squares = 0;
+  // inside the blocks of the centre: squares with trees and benches, the biggest with a fountain
+  for (const [w, d] of [[58, 58], [44, 44], [32, 32], [40, 20], [20, 40], [20, 20]]) for (const [x0, z0, x1, z1] of [[-420, -385, 420, 390], [-520, -790, 420, -420], [845, -415, 1105, 325]]) {
+    for (let z = z0 + d / 2; z < z1 - d / 2; z += 7) for (let x = x0 + w / 2; x < x1 - w / 2; x += 7) {
+      const lot = { x, z, yaw: 0, w, d };
+      if (!free(lot, 1.5, 2.2)) continue;
+      taken.add(lot);
+      pads.push({ ...lot, kind: 'path' });
+      const big = w > 40 && d > 40;
+      if (big && squares++ % 3 === 0) out.things.push({ kind: 'fountain', x, z, yaw: 0 });
+      else if (big) for (const [q, n] of [[4, 12], [6.5, 20], [11, 26]]) for (let i = 0; i < n; i++) if (q < 11 || i % 13 < 9) out.things.push({ kind: 'bush', x: x + Math.cos((i / n) * 6.283) * q, z: z + Math.sin((i / n) * 6.283) * q, y: 0 });
+      for (let a = -w / 2 + 3; a <= w / 2 - 2.9; a += (w - 6) / Math.max(1, Math.round((w - 6) / 8))) for (let b = -d / 2 + 3; b <= d / 2 - 2.9; b += (d - 6) / Math.max(1, Math.round((d - 6) / 8))) {
+        const edge = Math.min(w / 2 - Math.abs(a), d / 2 - Math.abs(b));
+        if (big ? edge > 4 : edge > 4 && rnd() < 0.5) continue;
+        if (rnd() < 0.12) continue;
+        trees.push({ x: x + a, z: z + b, y: 0, h: 2.9 + rnd() * 0.8, crown: 1.8 + rnd() * 0.6 });
+      }
+      for (const k of [-1, 1]) {
+        out.things.push({ kind: 'bench', x: x + k * (w / 2 - 5.4), z, yaw: (-k * Math.PI) / 2, y: 0 });
+        if (d > 24) for (let a = -d / 2 + 6; a < d / 2 - 5; a += 3.1) if (Math.abs(a) > 3) out.hedges.push({ x: x + k * (w / 2 - 0.8), z: z + a, y: 0, yaw: 0 });
+        lamps.push({ x: x + k * (w / 2 - 4.4), z: z + k * (d / 4), y: 0, yaw: (-k * Math.PI) / 2, h: 5 });
+      }
+    }
+  }
+  // courts for basketball between the flats
+  for (let z = 130; z < 900; z += 23) for (let x = -1230; x < -450; x += 21) {
+    const lot = { x, z, yaw: 0, w: 32, d: 20 };
+    if (rnd() < 0.7 || !free(lot, 5, 5)) continue;
+    taken.add(lot);
+    out.things.push({ kind: 'court', x, z, yaw: 0 });
+  }
   for (let z = 130; z < 900; z += 17) for (let x = -1230; x < -450; x += 19) {
     const lot = { x, z, yaw: 0, w: 22, d: 17 };
     if (free(lot, 6, 7) && rnd() < 0.5) {
@@ -544,7 +588,7 @@ export function layLots({ nodes, edges }) {
         signals.push({ node: n, leg, x: p.x, z: p.z, y, yaw: p.yaw, arm: side - r.lanes.at(-1) * 0.55, walk: r.walk > 0 });
       } else if (r.kind !== 'circle') {
         const p = at(leg.cut + 1, side);
-        signs.push({ name: leg.minor || n.round ? 'giveway' : 'mainroad', x: p.x, z: p.z, y, yaw: p.yaw });
+        signs.push({ name: n.round ? ['giveway', 'roundabout'] : leg.minor ? 'giveway' : 'mainroad', x: p.x, z: p.z, y, yaw: p.yaw });
       }
       if (leg.zebra) {
         const p = at(leg.cut + 6.2, side);
@@ -554,13 +598,43 @@ export function layLots({ nodes, edges }) {
   }
   for (const r of ROADS) {
     for (const k of [1, -1]) for (const [a, b] of r.pockets[k]) {
-      const p = r.path.at(k > 0 ? a - 1.4 : b + 1.4, k * (r.edge + 0.9));
+      const p = r.path.at(k > 0 ? a - 3.2 : b + 3.2, k * (r.edge + 0.9));
       signs.push({ name: 'parking', x: p.x, z: p.z, y: WALK_Y, yaw: p.yaw + (k > 0 ? Math.PI : 0) });
     }
     const limit = { motorway: ['speed90', 900], country: ['speed60', 700] }[r.kind];
     if (limit) for (let s = 120; s < r.path.length - 60; s += limit[1]) for (const k of [1, -1]) {
       const p = r.path.at(s, k * (r.edge + 1));
       if (room.at(p.x, p.z) > 0.2 && !r.path.y(s) && !overlap({ ...p, w: 1, d: 1 }, HILL_GROUND)) signs.push({ name: limit[0], x: p.x, z: p.z, y: -0.06, yaw: p.yaw + (k > 0 ? Math.PI : 0) });
+    }
+  }
+  // boards in the bends out of town
+  for (const r of ROADS) if (r.kind === 'country') for (let s = 40; s < r.path.length - 40; s += 14) {
+    const t = turnOf(r, s, 30); // + : it bends to the left
+    if (Math.abs(t) < 0.17 || r.path.y(s) > 0.2) continue;
+    const p = r.path.at(s, Math.sign(t) * (r.edge + 1.6));
+    if (room.at(p.x, p.z) < 0.6 || overlap({ ...p, w: 1, d: 1 }, HILL_GROUND)) continue;
+    for (const k of [1, -1]) signs.push({ name: t * k > 0 ? 'bendLeft' : 'bendRight', x: p.x, z: p.z, y: -0.06, yaw: p.yaw + (k > 0 ? Math.PI : 0) });
+  }
+  // the motorway: rails of steel on its sides, and what leaves it next
+  {
+    const { path, edge } = RING;
+    for (const k of [1, -1]) for (let s = 0; s < path.length - 4; s += 4) {
+      if (s % 300 > 216 || path.y(s) > 0.5 || path.y(s + 4) > 0.5) continue;
+      const p = path.at(s + 2, k * (edge + 0.7));
+      const clear = [-6, 0, 6].every((d) => {
+        const v = path.at(s + 2 + d, k * (edge + 3.4));
+        return room.at(v.x, v.z) > 2.2 && !ROADS.some((o) => o !== RING && o.path.near(v.x, v.z).d < o.edge + 3);
+      });
+      if (clear) out.guards.push({ x: p.x, z: p.z, y: 0, yaw: p.yaw + (k > 0 ? Math.PI : 0) });
+    }
+    for (const r of RAMPS) if (r.exit) {
+      const p = r.path.at(0);
+      const { back } = r.from;
+      const s = (path.near(p.x, p.z).s + (back ? 170 : -170) + path.length) % path.length;
+      const at = path.at(s, (back ? -1 : 1) * (edge + 1.6));
+      if (path.y(s) > 0.5) continue;
+      const name = Math.abs(p.x - 0) > 900 ? (p.x < 0 ? 'toWest' : 'toEast') : p.z < 0 ? 'toNorth' : 'toSouth';
+      out.gantries.push({ x: at.x, z: at.z, y: 0, yaw: at.yaw + (back ? Math.PI : 0), name });
     }
   }
   for (const h of out.humps) for (const k of [1, -1]) {
@@ -571,6 +645,39 @@ export function layLots({ nodes, edges }) {
 
   // which way in leads to a place that does not lie by the kerb
   for (const s of spots) if (s.kind !== 'bay') s.yard = out.yards.find((l) => overlap({ ...s, w: 0.5, d: 0.5 }, l)) || null;
+
+  // ---------------------------------------------------------------- yards: paths to the doors, benches, hedges
+  for (const h of houses) {
+    if (!/^(flats|five)/.test(h.name)) continue;
+    const front = { ...from(h, 0, h.d / 2 + 2.1), yaw: h.yaw, w: h.w - 2, d: 1.9 };
+    if (room.at(front.x, front.z) < 2.5 || taken.hits(front, 0)) continue;
+    pads.push({ ...front, kind: 'path' });
+    taken.add(front);
+    for (const a of h.w > 30 ? [-h.w * 0.3, h.w * 0.3] : [0]) {
+      let b = h.d / 2 + 3;
+      const p = () => from(h, a, b);
+      while (b < h.d / 2 + 24 && room.at(p().x, p().z) > 0.1) b += 0.5;
+      const run = { ...from(h, a, (h.d / 2 + 3 + b) / 2), yaw: h.yaw, w: 1.8, d: b - h.d / 2 - 2.8 };
+      if (b < h.d / 2 + 24 && run.d > 2 && !taken.hits({ ...run, d: run.d - 1.4 }, 0)) {
+        pads.push({ ...run, kind: 'path' });
+        taken.add(run);
+      }
+      out.things.push({ kind: 'bench', ...from(h, a + 3, h.d / 2 + 3.9), yaw: h.yaw + Math.PI, y: -0.06 });
+    }
+    for (let a = -h.w / 2 + 2; a < h.w / 2 - 1; a += 3.1) if (rnd() < 0.55) out.hedges.push({ ...from(h, a, h.d / 2 + 0.75), y: -0.06, yaw: h.yaw + Math.PI / 2 });
+  }
+  for (const e of edges) {
+    const { road: r } = e;
+    if (!r.walk || !['avenue', 'street', 'local'].includes(r.kind)) continue;
+    for (const k of [1, -1]) for (let s = e.from + 5; s < e.to - 5; s += 3.1) {
+      if (r.path.y(s) > 0.2 || r.gaps[k].some(([a, b]) => s > a - 4 && s < b + 4) || Math.sin(s / 41 + r.path.length + k) < -0.55) continue;
+      const wide = r.edge + r.walk + 0.85;
+      const pocket = r.pockets[k].some(([a, b]) => s > a - 4.2 && s < b + 4.2);
+      const p = r.path.at(s, k * (wide + (pocket ? POCKET : 0)));
+      if (!['flats', 'park', 'open'].includes(zoneAt(p.x, p.z)) || room.at(p.x, p.z) < 0.4 || taken.hits({ x: p.x, z: p.z, yaw: p.yaw, w: 1.1, d: 3 }, 0.1)) continue;
+      out.hedges.push({ x: p.x, z: p.z, y: -0.06, yaw: p.yaw });
+    }
+  }
 
   // ---------------------------------------------------------------- lawns and woods
   const wild = (x, z, tall = rnd() < 0.24) => trees.push(tall ? { x, z, y: -0.06, h: 2.2 + rnd(), crown: 1.1 + rnd() * 0.4, tall } : { x, z, y: -0.06, h: 3.4 + rnd() * 3.2, crown: 2.2 + rnd() * 1.7 });
@@ -612,8 +719,13 @@ export function layLots({ nodes, edges }) {
       if (room.at(p.x, p.z) > 4.5 && !taken.hits({ x: p.x, z: p.z, yaw: 0, w: 1, d: 1 }, 2)) wild(p.x, p.z, rnd() < 0.8);
     }
   }
-  { // small woods on both sides of the ring road
+  { // small woods on both sides of the ring road, and rows of trees nearer to it
     const { path, edge } = ROADS.find((r) => r.id === 'ring');
+    for (const k of [-1, 1]) for (let s = 0; s < path.length; s += 11) {
+      if (Math.sin(s / 130 + k * 2) < -0.2) continue;
+      const p = path.at(s + rnd() * 5, k * (edge + 13 + rnd() * 5));
+      if (room.at(p.x, p.z) > 8 && !taken.hits({ x: p.x, z: p.z, yaw: 0, w: 1, d: 1 }, 3)) wild(p.x, p.z);
+    }
     for (let s = 0; s < path.length; s += 62) for (const k of [-1, 1]) {
       if (rnd() < 0.35) continue;
       const p = path.at(s, k * (edge + 34 + rnd() * 30));
@@ -652,10 +764,12 @@ const SOLID = {
   }), ...[[-60, -84], [60, -84], [-60, 84], [60, 84]].map(([x, z]) => ({ x, z, r: 0.75, h: 20 }))],
   wheel: [{ w: 34, d: 14, h: 5 }],
   play: [{ x: -4.4, w: 5, d: 2, h: 2 }, { x: 5, w: 4.4, d: 2, h: 2.6 }],
+  court: [{ x: -13.6, r: 0.12, h: 3 }, { x: 13.6, r: 0.12, h: 3 }, { z: -9, w: 30, d: 0.1, h: 3 }, { z: 9, w: 30, d: 0.1, h: 3 }],
   arch: [{ x: -10.6, w: 1.7, d: 1.7, h: 7.4 }, { x: 10.6, w: 1.7, d: 1.7, h: 7.4 }],
   kiosk: [{ w: 5.4, d: 3.4, h: 3.2, wall: true }],
   control: [{ w: 11, d: 9, h: 15, wall: true }],
   tyres: [{ w: 2, d: 0.75, h: 0.9 }],
+  stele: [{ r: 9, h: 1 }],
   plane: [{ z: -0.5, w: 2.4, d: 14, h: 3 }, { z: -1.6, w: 19, d: 2.4, h: 3 }],
   bench: [{ w: 1.8, d: 0.5, h: 0.8 }],
   pond: Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i / 8) * Math.PI) * 38, z: Math.sin((i / 8) * Math.PI) * 24, r: 6.5, h: 0.7 })),
@@ -683,6 +797,8 @@ export function lotSolids(l) {
   }
   for (const s of l.signs) out.push(put(s, SOLID.sign[0]));
   for (const s of l.signals) out.push(put(s, SOLID.signal[0]));
+  for (const g of l.guards) out.push({ ...put(g, { w: 0.3, d: 4, h: 0.85 }), kind: 'rail' });
+  for (const g of l.gantries) out.push(put(g, { r: 0.22, h: 6 }));
   for (const s of l.salons) out.push(put(s, { w: 38, d: 40, h: 8.4, wall: true }), put(s, { x: 42.4, z: 25.2, w: 0.5, d: 2.4, h: 6.2 }));
   return out;
 }

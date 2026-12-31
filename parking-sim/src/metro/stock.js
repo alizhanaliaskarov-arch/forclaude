@@ -8,8 +8,8 @@ const each = (name, list, fn) => list.map((v, i) => add(`${name}${i}`, fn(v, i))
 export const ROWS = each('row', [[18, 5], [24, 6], [15, 4], [21, 5], [18, 7], [24, 5], [15, 6], [21, 6], [27, 7], [18, 4]], ([w, floors]) => ({ kind: 'street', w, d: 13, floors }));
 export const OFFICES = each('office', [[24, 9], [30, 12], [21, 7], [27, 14]], ([w, floors]) => ({ kind: 'tower', w, d: 18, floors, reach: 1200 }));
 export const TOWERS = each('sky', [
-  [36, 36, 88, 'spire', 0], [30, 30, 52, 'steps', 1], [40, 22, 46, 'slab', 2], [30, 30, 58, 'round', 0], [28, 28, 40, 'cut', 3],
-  [34, 24, 36, 'slab', 1], [28, 28, 44, 'steps', 3], [26, 26, 34, 'round', 2], [30, 26, 62, 'cut', 0],
+  [36, 36, 88, 'spire', 0], [30, 30, 52, 'steps', 4], [40, 22, 46, 'slab', 5], [30, 30, 58, 'round', 1], [28, 28, 40, 'cut', 3],
+  [34, 24, 36, 'slab', 1], [28, 28, 44, 'steps', 3], [26, 26, 34, 'round', 4], [30, 26, 62, 'cut', 2],
 ], ([w, d, floors, style, glass]) => ({ kind: 'sky', w, d, floors, style, glass, reach: 3600 }));
 export const FLATS = each('flats', [[63, 9], [63, 12], [42, 16], [21, 22], [63, 9], [42, 9], [21, 17], [63, 16]], ([w, floors], i) => ({ kind: 'flats', w, d: w === 21 ? 21 : 12, floors, tone: i, reach: 1900 }));
 export const OLD_FLATS = each('five', [[63, 5], [42, 5], [63, 5]], ([w, floors], i) => ({ kind: 'flats', w, d: 12, floors, tone: i + 3 }));

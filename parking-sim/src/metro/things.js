@@ -171,6 +171,28 @@ export const THINGS = {
     shine(8, -6, { power: 0.8, h: 6 });
   },
 
+  court(t) {
+    const { matte, metal } = t.b;
+    matte.add(new THREE.PlaneGeometry(30, 18).rotateX(-Math.PI / 2), 0x3a6f5a, 0, 0.03, 0);
+    matte.add(new THREE.PlaneGeometry(26, 14).rotateX(-Math.PI / 2), 0xa8503c, 0, 0.045, 0);
+    const line = (x, z, w, d) => matte.box(0xf2f2ec, x, 0.045, z, w, 0.012, d);
+    for (const s of [-1, 1]) {
+      line(s * 13, 0, 0.1, 14);
+      line(0, s * 7, 26, 0.1);
+      line(s * 7.6, 0, 0.1, 4.8);
+      for (const k of [-2.4, 2.4]) line(s * 10.3, k, 5.4, 0.1);
+      metal.pole(0x3a4046, s * 13.6, 0, 0, 0.09, 3.3, 8);
+      metal.bar(0x3a4046, [s * 13.6, 3.2, 0], [s * 12.1, 3.3, 0], 0.05);
+      matte.box(0xf2f2ec, s * 12.05, 2.85, 0, 0.05, 1.05, 1.8);
+      metal.add(new THREE.TorusGeometry(0.23, 0.02, 6, 18).rotateX(Math.PI / 2), 0xd8622a, s * 11.75, 3.05, 0);
+      for (let x = -15; x <= 15; x += 3) metal.pole(0x3f6b4c, x, 0, s * 9, 0.04, 3, 6);
+      for (const y of [0.15, 1.05, 2, 2.95]) metal.bar(0x3f6b4c, [-15, y, s * 9], [15, y, s * 9], 0.022, 4);
+    }
+    line(0, 0, 0.1, 14);
+    matte.add(new THREE.RingGeometry(1.75, 1.85, 32).rotateX(-Math.PI / 2), 0xf2f2ec, 0, 0.058, 0);
+    shine(0, 0, { power: 0.9, h: 7 });
+  },
+
   /** The gate of the car market. */
   arch(t) {
     const { matte, metal } = t.b;
@@ -218,6 +240,24 @@ export const THINGS = {
     for (const s of [-1, 1]) metal.pole(0x33373b, s * 1.4, 0.3, -2, 0.08, 1.6, 6);
   },
 
+  /** What stands in the middle of the roundabouts at the edge of the city. */
+  stele(t) {
+    const { matte, metal } = t.b;
+    matte.add(lathe([[9, 0], [9, 0.45], [8.5, 0.45], [8.4, 0.2]], 56), STONE);
+    matte.add(lathe([[4.4, 0], [4.4, 1], [0, 1]], 40), 0xcfc8b8);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const [x, z] = [Math.sin(a), Math.cos(a)];
+      metal.bar(0xe6eaec, [x * 2.4, 1, z * 2.4], [x * 0.5, 17, z * 0.5], 0.34, 8);
+      metal.bar(0xe6eaec, [x * 0.5, 17, z * 0.5], [x * 1.9, 21 + i * 1.4, z * 1.9], 0.22, 8);
+    }
+    for (const [y, r] of [[7, 2.7], [11.5, 2.2], [15.4, 1.7]]) metal.add(new THREE.TorusGeometry(r, 0.13, 8, 40).rotateX(Math.PI / 2 + 0.22), 0xc79a3c, 0, y, 0);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      shine(Math.cos(a) * 6.5, Math.sin(a) * 6.5, { power: 0.9, h: 6, color: [1, 0.93, 0.8] });
+    }
+  },
+
   bench(t) {
     t.b.matte.box(0x8a5a34, 0, 0.42, 0, 1.8, 0.07, 0.45).box(0x8a5a34, 0, 0.58, -0.24, 1.8, 0.36, 0.05, 0, -0.15);
     t.b.metal.box(0x33373b, -0.7, 0, 0, 0.06, 0.42, 0.42).box(0x33373b, 0.7, 0, 0, 0.06, 0.42, 0.42);
@@ -235,6 +275,23 @@ export const lampPost = (h, two) => (t) => {
     metal.box(0x4b5056, 0, h + 0.09, s * 1.95, 0.32, 0.08, 0.95);
     matte.box(0xfff6e2, 0, h + 0.07, s * 2, 0.25, 0.022, 0.75);
   }
+};
+
+/** Four metres of steel rail beside a fast road, along z; its face to -x. */
+export const guard = ({ b: { metal } }) => {
+  metal.box(0x7d858b, 0.12, -0.1, 0, 0.1, 0.78, 0.14);
+  for (const [y, w] of [[0.44, 0.05], [0.6, 0.05]]) metal.box(0xc3c9cd, -0.02, y, 0, w, 0.12, 4);
+  metal.box(0x959da3, 0.02, 0.5, 0, 0.03, 0.16, 4);
+};
+
+/** A sign over the motorway for those who drive along +z; the foot at the origin, the lanes on its left. */
+export const gantry = (name) => (t) => {
+  const { matte, metal } = t.b;
+  metal.pole(0x6d757c, 0, -0.06, 0, 0.2, 8.2, 12, 0.16);
+  for (const y of [6, 7.8]) metal.bar(0x6d757c, [0, y, 0], [11.2, y, 0], 0.08, 8);
+  for (let q = 0.4; q < 11; q += 1.8) metal.bar(0x6d757c, [q, 6, 0], [q + 1.8, 7.8, 0], 0.04, 5);
+  matte.box(0x5a6066, 6.4, 5.35, -0.14, 8.4, 3.15, 0.06);
+  t.boards.add(name, 6.4, 5.4, -0.19, 8.3, 3.05, Math.PI);
 };
 
 /** Three metres of fence along z, for a garden. */

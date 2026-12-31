@@ -32,6 +32,24 @@ export function metroLight(node, leg, t) {
   return phase > 2 * HALF_CYCLE - 1.4 ? 'ready' : 'red';
 }
 
+const ROOM = 1.45; // metres between the middle of a car that turns right and the kerb
+/** A turn to the right that goes as far out as it must to keep off the kerb of a sharp corner. */
+function clearOf(n, from, to, round) {
+  const line = n.corners.filter((c) => c.line && (c.a === from || c.b === from || c.a === to || c.b === to)).flatMap((c) => c.line);
+  let best = null;
+  for (let tight = 0.46; tight < 0.86; tight += 0.05) {
+    const path = round(tight);
+    let room = Infinity;
+    for (let s = 0; s <= path.length; s += 0.7) {
+      const p = path.at(s);
+      for (const c of line) room = Math.min(room, Math.hypot(c.x - p.x, c.z - p.z));
+    }
+    if (!best || room > best.room + 0.03) best = { path, room };
+    if (room >= ROOM) break;
+  }
+  return best.path;
+}
+
 /** @param graph from graph.js, shaped by shape.js */
 export function buildLanes({ nodes: junctions, edges }) {
   const lanes = [];
@@ -163,7 +181,8 @@ export function buildLanes({ nodes: junctions, edges }) {
         for (const [i, j] of pairs) {
           const [a, b] = [from[i], o.lanes[j]];
           const [p, q] = [a.at(a.length), b.at(0)];
-          const path = bend([p.x, p.z], dirOf(p.yaw), [q.x, q.z], dirOf(q.yaw), turn === 'right' ? 0.46 : 0.39);
+          const round = (tight) => bend([p.x, p.z], dirOf(p.yaw), [q.x, q.z], dirOf(q.yaw), tight);
+          const path = turn === 'right' && i === k - 1 ? clearOf(n, leg, o.leg, round) : round(turn === 'right' ? 0.46 : 0.39);
           const radius = Math.max(4, path.length / Math.max(0.05, Math.abs(o.by)));
           const top = Math.min(a.speed, b.speed, 14);
           const speed = turn === 'straight' && Math.abs(o.by) < 0.2 ? Math.min(a.speed, b.speed) : Math.min(top, Math.sqrt(2.9 * radius));

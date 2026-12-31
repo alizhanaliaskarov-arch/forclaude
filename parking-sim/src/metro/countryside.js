@@ -56,8 +56,8 @@ export function buildHills() {
       .replace('#include <common>', '#include <common>\nvarying vec3 vHill; uniform sampler2D grain;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         float tops = texture2D(grain, vHill.xz * 0.011 + vHill.y * 0.013).r;
-        float woods = smoothstep(0.38, 0.62, texture2D(grain, vHill.xz * 0.0011).r);
-        diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.9, 1.75, 1.25), diffuseColor.rgb * (0.35 + 1.3 * tops), woods);`);
+        float woods = smoothstep(0.3, 0.5, texture2D(grain, vHill.xz * 0.0011).r);
+        diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.05, 0.98, 0.7), diffuseColor.rgb * (0.35 + 1.3 * tops), woods);`);
   };
   const mesh = new THREE.Mesh(g, material);
   mesh.name = 'hills';

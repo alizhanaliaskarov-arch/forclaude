@@ -13,7 +13,7 @@ export const KINDS = {
   local: { lanes: [1.9], edge: 3.9, mid: 0, walk: 2.4, speed: 11.1, rank: 2, radius: 26 },
   alley: { lanes: [1.55], edge: 3.1, mid: 0, walk: 0, speed: 8.3, rank: 1, radius: 16 },
   country: { lanes: [1.9], edge: 4.5, mid: 0, walk: 0, speed: 22.2, rank: 3, radius: 150 },
-  circle: { lanes: [-1.9, 1.9], edge: 4.3, mid: 0, walk: 0, speed: 9.7, rank: 6, radius: 40, oneway: true },
+  circle: { lanes: [-1.9, 1.9], edge: 4.3, mid: 0, walk: 2.2, speed: 9.7, rank: 6, radius: 40, oneway: true },
   ramp: { lanes: [0], edge: 3.6, mid: 0, walk: 0, speed: 15, rank: 2, radius: 90, oneway: true },
 };
 export const OVER = 6.6; // height of a road that crosses another one
@@ -126,8 +126,8 @@ road('c8', 'Книжная улица', 'local', [[108, -390], [108, -195]]);
 // ---------------------------------------------------------------- the north: showrooms and offices
 road('n1', 'Выставочная улица', 'street', [[-520, -640], [0, -640], [440, -640]]);
 road('n2', 'Салонная улица', 'street', [[-215, -390], [-215, -640], [-205, -735], [40, -735]]);
-road('n3', 'Моторная улица', 'street', [[215, -390], [215, -640], [230, -735, 8], [40, -735]]);
-road('n4', 'Северная набережная', 'street', [[430, -270], [540, -330, 60], [520, -520, 80], [440, -640, 60], [420, -735, 60], [230, -735]]);
+road('n3', 'Моторная улица', 'street', [[215, -390], [215, -640], [230, -735]]);
+road('n4', 'Северная набережная', 'street', [[430, -270], [540, -330, 60], [520, -520, 80], [440, -640, 60], [420, -735, 60], [230, -735], [40, -735]]);
 
 // ---------------------------------------------------------------- the north-west: houses with gardens
 road('p0', 'Садовое шоссе', 'street', [[-430, -300], [-620, -300], [-820, -420], [-1180, -420]]);

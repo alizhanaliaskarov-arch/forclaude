@@ -5,7 +5,7 @@ import { share } from '../world/ambience.js';
 
 const BLUE = '#1b57b5';
 const FONT = '"Arial Narrow", Arial, sans-serif';
-const [W, HI] = [1024, 896];
+const [W, HI] = [1024, 1280];
 /** name: [x, y, w, h, background, text colour, text, size] in pixels of the picture */
 const CELLS = {
   parking: [0, 0, 640, 128, BLUE, '#ffffff', 'ПАРКИНГ', 108],
@@ -22,6 +22,8 @@ const CELLS = {
   market: [0, 640, 512, 128, BLUE, '#ffffff', 'АВТОРЫНОК', 88],
   arena: [512, 640, 512, 128, '#1f6fb0', '#ffffff', 'СТАДИОН', 96],
   tunnel: [0, 768, 512, 128, '#1f7a46', '#ffffff', 'Тоннель «Горный», 220 м', 46],
+  ...Object.fromEntries([['toWest', '↗  Проспект Мира\nЦентр, Новостройки'], ['toEast', '↗  Проспект Мира\nТорговый район'], ['toNorth', '↗  пр. Космонавтов\nАвтосалоны, Центр'], ['toSouth', '↗  пр. Космонавтов\nЦентр, Аэродром']]
+    .map(([name, text], i) => [name, [(i % 2) * 512, 896 + (i >> 1) * 192, 512, 192, '#1f7a46', '#ffffff', text, 52]])),
 };
 /** Colour of a floor, for the walls and columns. */
 export const TONES = [0x2f6fb0, 0xc2571b, 0x2f7d4a, 0x8a3a76, 0xa3322a];
@@ -38,7 +40,13 @@ export class Boards {
       g.fillRect(x, y, w, h);
       g.fillStyle = front;
       g.font = `700 ${size}px ${FONT}`;
-      g.fillText(text, x + w / 2, y + h / 2 + size * 0.05, w - 16);
+      const lines = text.split('\n');
+      lines.forEach((t, i) => g.fillText(t, x + w / 2, y + h / 2 + size * 0.05 + (i - (lines.length - 1) / 2) * size * 1.45, w - (lines.length > 1 ? 44 : 16)));
+      if (lines.length > 1) {
+        g.strokeStyle = front;
+        g.lineWidth = 5;
+        g.strokeRect(x + 9, y + 9, w - 18, h - 18);
+      }
     }
     const map = new THREE.CanvasTexture(c);
     map.colorSpace = THREE.SRGBColorSpace;
