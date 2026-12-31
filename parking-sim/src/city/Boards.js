@@ -5,7 +5,7 @@ import { share } from '../world/ambience.js';
 
 const BLUE = '#1b57b5';
 const FONT = '"Arial Narrow", Arial, sans-serif';
-const [W, HI] = [1024, 1280];
+const [W, HI] = [1024, 1664];
 /** name: [x, y, w, h, background, text colour, text, size] in pixels of the picture */
 const CELLS = {
   parking: [0, 0, 640, 128, BLUE, '#ffffff', 'ПАРКИНГ', 108],
@@ -24,6 +24,8 @@ const CELLS = {
   tunnel: [0, 768, 512, 128, '#1f7a46', '#ffffff', 'Тоннель «Горный», 220 м', 46],
   ...Object.fromEntries([['toWest', '↗  Проспект Мира\nЦентр, Новостройки'], ['toEast', '↗  Проспект Мира\nТорговый район'], ['toNorth', '↗  пр. Космонавтов\nАвтосалоны, Центр'], ['toSouth', '↗  пр. Космонавтов\nЦентр, Аэродром']]
     .map(([name, text], i) => [name, [(i % 2) * 512, 896 + (i >> 1) * 192, 512, 192, '#1f7a46', '#ffffff', text, 52]])),
+  ...Object.fromEntries([['Дрифт на аэродроме\nплощадка открыта', '#c2321f', '#ffffff'], ['Автомойка «Блеск»\nчисто за минуту', '#1a7fc0', '#ffffff'], ['Авторынок\nМостовая улица', '#f1c531', '#1b1d20'], ['Шины пяти видов\nспросите в гараже', '#23282e', '#f1c531']]
+    .map(([text, back, front], i) => [`bill${i}`, [(i % 2) * 512, 1280 + (i >> 1) * 192, 512, 192, back, front, text, 54]])),
 };
 /** Colour of a floor, for the walls and columns. */
 export const TONES = [0x2f6fb0, 0xc2571b, 0x2f7d4a, 0x8a3a76, 0xa3322a];

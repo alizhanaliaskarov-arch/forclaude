@@ -30,7 +30,8 @@ const { RAPIER, solids, shapes, site } = await loadMetro();
 setHere(site);
 const parked = site.cars(1);
 const free = site.free(parked);
-const physics = new PhysicsWorld(RAPIER, [...solids, ...carSolids(parked, shapes)]);
+const physics = new PhysicsWorld(RAPIER);
+for (const s of [...solids, ...carSolids(parked, shapes)]) physics.addNear(s); // as the game does
 physics.ground = site.groundAt;
 const types = [...shapes.map((s) => ({ ...s, weight: 4 })), { length: 11.6, halfWidth: 1.25, weight: 1, bus: true }];
 const bodies = new TrafficBodies(physics);

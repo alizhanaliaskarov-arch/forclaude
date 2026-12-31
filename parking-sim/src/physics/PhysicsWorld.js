@@ -3,6 +3,23 @@ export const STEP = 1 / 60;
 export const GRASS_Y = -0.06;
 export const CONE = { height: 0.7, radius: 0.17 };
 
+/** Side of a square of the map whose solids are built and taken away together. */
+const CELL = 32;
+const SPREAD = 3 * CELL; // larger things always stay
+const AHEAD = 24; // solids built per step in the squares further on
+const STALE = 240; // calls of follow() after which a square nobody is near is dropped
+
+/** Half the width of what a solid covers, roughly. */
+const reach = (s) => {
+  if (s.type === 'pole') return s.r;
+  if (s.type === 'hull') {
+    let r = 0;
+    for (let i = 0; i < s.points.length; i += 3) r = Math.max(r, Math.hypot(s.points[i], s.points[i + 2]));
+    return r;
+  }
+  return s.type === 'box' ? Math.hypot(s.w, s.d) / 2 : Infinity;
+};
+
 export class PhysicsWorld {
   /**
    * @param RAPIER the initialised module
@@ -25,6 +42,10 @@ export class PhysicsWorld {
     this.walls = new Set(); // colliders that a camera must not look through
     this.low = new Set(); // ground, kerbs and wheel stops: touching them is not a crash
     this.kinds = new Map(); // collider handle -> name of the thing
+    this.cells = new Map(); // 'i,j' -> {items, seen, live}
+    this.things = new Map(); // collider handle -> what addNear() returned
+    this.live = new Set(); // the squares that are built
+    this.calls = 0;
     this.fixed = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     this.add({ type: 'box', x: 0, z: 0, w: 5000, d: 5000, h: 1, y: GRASS_Y - 1 });
     solids.forEach((s) => this.add(s));
@@ -71,6 +92,80 @@ export class PhysicsWorld {
     return collider;
   }
 
+  /**
+   * Like add(), but the solid takes part only while a car is near: every step costs time for each
+   * solid there is, and a city has tens of thousands. @returns what remove() takes
+   */
+  addNear(solid) {
+    const item = { solid, users: 0, collider: null, cells: [] };
+    const r = reach(solid);
+    if (r > SPREAD) {
+      this.build(item);
+      return item;
+    }
+    const [x0, x1, z0, z1] = [solid.x - r, solid.x + r, solid.z - r, solid.z + r].map((v) => Math.floor(v / CELL));
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+      const key = `${i},${j}`;
+      if (!this.cells.has(key)) this.cells.set(key, { items: new Set(), seen: 0, waiting: null });
+      const cell = this.cells.get(key);
+      cell.items.add(item);
+      item.cells.push(cell);
+      if (this.live.has(cell)) cell.waiting ? cell.waiting.push(item) : this.use(item);
+    }
+    return item;
+  }
+
+  build(item) {
+    item.collider = this.add(item.solid);
+    this.things.set(item.collider.handle, item);
+  }
+
+  use(item) {
+    if (!item.users++) this.build(item);
+  }
+
+  unuse(item) {
+    if (--item.users) return;
+    this.things.delete(item.collider.handle);
+    this.remove([item.collider]);
+    item.collider = null;
+  }
+
+  /** Builds what stands round a car, and drops what no car has been near for a while. */
+  follow(x, z) {
+    if (!this.cells.size) return;
+    const now = ++this.calls;
+    const [ci, cj] = [Math.floor(x / CELL), Math.floor(z / CELL)];
+    let left = AHEAD;
+    for (let ring = 0; ring <= 2; ring++) {
+      for (let i = -ring; i <= ring; i++) for (let j = -ring; j <= ring; j++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+        const cell = this.cells.get(`${ci + i},${cj + j}`);
+        if (!cell) continue;
+        cell.seen = now;
+        if (!this.live.has(cell)) {
+          this.live.add(cell);
+          cell.waiting = [...cell.items];
+        }
+        if (!cell.waiting) continue;
+        for (let n = ring < 2 ? Infinity : left; n > 0 && cell.waiting.length; n--) {
+          this.use(cell.waiting.pop());
+          if (ring === 2) left--;
+        }
+        if (!cell.waiting.length) cell.waiting = null;
+      }
+    }
+    if (now % 30) return;
+    for (const cell of this.live) {
+      if (now - cell.seen < STALE) continue;
+      const waiting = new Set(cell.waiting);
+      for (const item of cell.items) if (!waiting.has(item)) this.unuse(item);
+      cell.waiting = null;
+      this.live.delete(cell);
+      break; // one at a time
+    }
+  }
+
   /** A traffic cone that can be knocked over. Its body tells where it is. */
   addCone(x, z) {
     const R = this.R;
@@ -80,9 +175,20 @@ export class PhysicsWorld {
     return body;
   }
 
-  /** Takes away what add() returned. */
+  /** Takes away what add() or addNear() returned. */
   remove(colliders) {
     for (const c of colliders) {
+      if (c.solid) {
+        for (const cell of c.cells) cell.items.delete(c);
+        for (const cell of c.cells) if (cell.waiting) cell.waiting = cell.waiting.filter((i) => i !== c);
+        if (c.collider) {
+          this.things.delete(c.collider.handle);
+          this.remove([c.collider]);
+        }
+        c.collider = null;
+        c.users = 0;
+        continue;
+      }
       for (const list of [this.walls, this.low, this.kinds]) list.delete(c.handle);
       this.world.removeCollider(c, false);
     }

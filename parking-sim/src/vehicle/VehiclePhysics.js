@@ -88,6 +88,7 @@ export class VehiclePhysics {
   }
 
   place(x, y, z, yaw) {
+    this.physics.follow(x, z);
     this.body.setTranslation({ x, y, z }, true);
     this.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -126,6 +127,8 @@ export class VehiclePhysics {
    */
   step(dt, input) {
     const { spec, body } = this;
+    const at = body.translation();
+    this.physics.follow(at.x, at.z);
     let { throttle, brake } = input;
     const q = body.rotation();
     const v = body.linvel();

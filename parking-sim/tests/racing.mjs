@@ -71,7 +71,8 @@ export function race(site, event, o = {}) {
   const grip = o.wet ? WET_GRIP : 1;
   if (o.wet) event = inRain(event);
   const parked = townCars(130);
-  const physics = new PhysicsWorld(site.RAPIER, [...site.solids, ...carSolids(parked, site.shapes)]);
+  const physics = new PhysicsWorld(site.RAPIER);
+  for (const s of [...site.solids, ...carSolids(parked, site.shapes)]) physics.addNear(s);
   const layout = layoutOf(event);
   for (const [x, z, rot] of layout.barriers) physics.add({ type: 'box', x, z, w: BARRIER.length, d: BARRIER.width, h: BARRIER.height, rot, kind: 'barrier' });
   for (const s of boardSolids(boardsOf(layout))) physics.add(s);

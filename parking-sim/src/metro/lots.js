@@ -120,7 +120,7 @@ export function layLots({ nodes, edges }) {
   const rnd = mulberry32(2027);
   const room = new Room();
   const taken = new Taken();
-  const out = { room, houses: [], pads: [], aprons: [], spots: [], trees: [], lamps: [], fences: [], signs: [], signals: [], humps: [], yards: [], stations: [], washes: [], decks: [], salons: [], sale: [], things: [], hedges: [], guards: [], gantries: [], missing: [] };
+  const out = { room, houses: [], pads: [], aprons: [], spots: [], trees: [], lamps: [], fences: [], signs: [], signals: [], humps: [], yards: [], stations: [], washes: [], decks: [], salons: [], sale: [], things: [], hedges: [], guards: [], gantries: [], bills: [], missing: [] };
   const { houses, pads, spots, trees, lamps, fences } = out;
   for (const r of ROADS) Object.assign(r, { pockets: { 1: [], [-1]: [] }, gaps: { 1: [], [-1]: [] } });
 
@@ -646,6 +646,116 @@ export function layLots({ nodes, edges }) {
   // which way in leads to a place that does not lie by the kerb
   for (const s of spots) if (s.kind !== 'bay') s.yard = out.yards.find((l) => overlap({ ...s, w: 0.5, d: 0.5 }, l)) || null;
 
+  // ---------------------------------------------------------------- the river: a walk along both banks, a bridge with arches
+  const bridges = ROADS.filter((r) => r.high || r.path.near(RIVER.path.at(RIVER.path.length / 2).x, 0).d < 900);
+  for (const k of [-1, 1]) {
+    const { path, half } = RIVER;
+    for (let s = 0; s < path.length; s += 8) {
+      const p = path.at(s, k * (half + 4.6));
+      if (p.z < -760 || p.z > 780) continue;
+      const near = (x, z, d) => bridges.some((r) => r.path.near(x, z).d < r.edge + r.walk + d);
+      if (near(p.x, p.z, 5)) continue;
+      const lot = { x: p.x, z: p.z, yaw: p.yaw, w: 5.6, d: 8.3 };
+      if (taken.hits({ ...lot, d: 7 }, 0)) continue;
+      pads.push({ ...lot, kind: 'path' });
+      const n = Math.round(s / 8);
+      if (n % 3 === 0) lamps.push({ ...path.at(s, k * (half + 7)), y: 0, yaw: p.yaw + (k > 0 ? Math.PI / 2 : -Math.PI / 2), h: 5 });
+      if (n % 3 === 1) out.things.push({ kind: 'bench', ...path.at(s, k * (half + 6.6)), yaw: p.yaw + (k > 0 ? Math.PI / 2 : -Math.PI / 2), y: 0 });
+      const o = path.at(s + 3, k * (half + 10 + rnd()));
+      if (!near(o.x, o.z, 3) && !taken.hits({ x: o.x, z: o.z, yaw: 0, w: 1, d: 1 }, 2)) trees.push({ x: o.x, z: o.z, y: -0.06, h: 3 + rnd(), crown: 1.9 + rnd() * 0.7 });
+      taken.add(lot);
+    }
+  }
+  {
+    const { path } = road('east');
+    let best = null;
+    for (let s = 200; s < 1000; s += 2) {
+      const p = path.at(s);
+      const d = Math.abs(RIVER.path.near(p.x, p.z).q);
+      if (!best || d < best.d) best = { d, s };
+    }
+    const p = path.at(best.s);
+    out.things.push({ kind: 'archBridge', x: p.x, z: p.z, y: p.y, yaw: p.yaw });
+  }
+
+  // ---------------------------------------------------------------- stores: asphalt to the street, yards with containers
+  for (const h of houses) {
+    if (!/^(shed|depot|mill)/.test(h.name)) continue;
+    let b = h.d / 2;
+    const clear = (d) => [-0.48, 0, 0.48].every((a) => {
+      const p = from(h, a * h.w, d);
+      return room.at(p.x, p.z) > 0.15;
+    });
+    while (b < h.d / 2 + 16 && clear(b + 0.4)) b += 0.4;
+    const yard = { ...from(h, 0, (h.d / 2 + b) / 2), yaw: h.yaw, w: h.w, d: b - h.d / 2 + 0.3 };
+    if (yard.d < 3 || yard.d > 15.5 || taken.hits({ ...yard, w: yard.w - 1, d: yard.d - 1.6 }, 0)) continue;
+    pads.push({ ...yard, kind: 'asphalt' });
+    taken.add({ ...yard, d: yard.d - 1 });
+  }
+  for (const [w, d] of [[60, 40], [44, 30], [30, 22], [22, 30], [18, 18]]) for (const [x0, z0, x1, z1] of [[720, 385, 1330, 935], [770, -895, 1320, -478]]) {
+    for (let z = z0 + d / 2; z < z1 - d / 2; z += 8) for (let x = x0 + w / 2; x < x1 - w / 2; x += 8) {
+      const lot = { x, z, yaw: 0, w, d };
+      if (!free(lot, 2.5, 1.5)) continue;
+      taken.add(lot);
+      pads.push({ ...lot, kind: 'asphalt' });
+      for (let b = -d / 2 + 9; b < d / 2 - 7; b += 16) for (let a = -w / 2 + 6; a < w / 2 - 5; a += 10.5) {
+        const pick = rnd();
+        if (pick > 0.75) continue;
+        out.things.push({ kind: pick < 0.3 ? 'stackA' : pick < 0.55 ? 'stackB' : 'trailer', x: x + a, z: z + b, yaw: rnd() < 0.5 ? 0 : Math.PI, y: 0 });
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- advertisements
+  {
+    let n = 0;
+    for (const r of ROADS) {
+      if (!['avenue', 'motorway'].includes(r.kind) && !['k1', 'k2', 'k3', 'k4', 'p0', 'h1', 'w1', 'm1'].includes(r.id)) continue;
+      const step = r.kind === 'motorway' ? 640 : 330;
+      for (let s = 150; s < r.path.length - 60; s += step) for (const by of [0, 14, -14, 28, -28]) {
+        const k = n % 2 ? 1 : -1;
+        const p = r.path.at(s + by, k * (r.edge + r.walk + 6.5));
+        const lot = { x: p.x, z: p.z, yaw: p.yaw + k * 0.12, w: 7.8, d: 1.5 };
+        if (r.path.y(s + by) > 0.2 || room.at(p.x, p.z) < 2.4 || taken.hits(lot, 1.2) || overlap(lot, HILL_GROUND) || ['core', 'centre'].includes(zoneAt(p.x, p.z))) continue;
+        out.bills.push({ ...lot, y: -0.06, style: n++ % 4 });
+        taken.add(lot);
+        for (let i = trees.length - 1; i >= 0; i--) if (Math.hypot(trees[i].x - p.x, trees[i].z - p.z) < 6) trees.splice(i, 1);
+        break;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- out of town: wind turbines, the power line
+  for (const [x, z] of [[-1960, 1480], [-1900, 1690], [-1640, 1740], [1960, 1240], [1880, 1500], [1650, 1720], [-1980, -1500], [-1700, -1720]]) {
+    if (room.at(x, z) > 12 && !taken.hits({ x, z, yaw: 0, w: 8, d: 8 }, 3)) {
+      out.things.push({ kind: 'windmill', x, z, yaw: 0.6 + rnd() * 0.3 });
+      taken.add({ x, z, yaw: 0, w: 9, d: 9 });
+    }
+  }
+  {
+    const line = [[1290, 905], [1600, 1030], [1960, 420], [1960, -1000], [1420, -1620], [-500, -1730], [-1500, -1690]];
+    const at = [];
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]];
+      const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 125));
+      for (let j = i > 1 ? 1 : 0; j <= n; j++) at.push([[0, 0], [0, 18], [0, -18], [18, 0], [-18, 0], [30, 30], [-30, -30]].map(([dx, dz]) => [a[0] + ((b[0] - a[0]) * j) / n + dx, a[1] + ((b[1] - a[1]) * j) / n + dz]).find(([x, z]) => room.at(x, z) > 5 && !taken.hits({ x, z, yaw: 0, w: 7, d: 7 }, 1)));
+    }
+    const posts = at.filter(Boolean);
+    posts.forEach(([x, z], i) => {
+      const [p, q] = [posts[Math.max(0, i - 1)], posts[Math.min(posts.length - 1, i + 1)]];
+      out.things.push({ kind: 'pylon', x, z, yaw: Math.atan2(q[0] - p[0], q[1] - p[1]), y: -0.06 });
+      taken.add({ x, z, yaw: 0, w: 7, d: 7 });
+    });
+  }
+
+  // ---------------------------------------------------------------- vegetables behind the houses
+  for (let z = -840; z < -70; z += 13) for (let x = -1270; x < -460; x += 15) {
+    const lot = { x: x + rnd() * 4, z: z + rnd() * 3, yaw: 0, w: 8.6, d: 8.4 };
+    if (rnd() < 0.5 || !free(lot, 14, 1)) continue;
+    taken.add(lot);
+    out.things.push({ kind: 'beds', x: lot.x, z: lot.z, yaw: 0, y: -0.06 });
+  }
+
   // ---------------------------------------------------------------- yards: paths to the doors, benches, hedges
   for (const h of houses) {
     if (!/^(flats|five)/.test(h.name)) continue;
@@ -691,6 +801,9 @@ export function layLots({ nodes, edges }) {
   plant(900, -430, 424, 580, 930, 3, 3, 'park');
   plant(620, -1290, 90, -430, 930, 4, 5, 'flats');
   plant(260, -430, -390, 430, 400, 5, 4);
+  plant(420, -1290, -860, -454, -60, 7, 2.5, 'gardens');
+  plant(230, 450, -790, 640, 760, 5, 5);
+  plant(130, 640, -800, 860, 800, 5, 5);
   plant(120, 740, -470, 1300, 940, 5, 5);
   // fields along the country roads
   out.fields = [];
@@ -770,6 +883,12 @@ const SOLID = {
   control: [{ w: 11, d: 9, h: 15, wall: true }],
   tyres: [{ w: 2, d: 0.75, h: 0.9 }],
   stele: [{ r: 9, h: 1 }],
+  stackA: [{ w: 8.2, d: 12.9, h: 2.7 }],
+  stackB: [{ w: 8.2, d: 12.9, h: 2.7 }],
+  trailer: [{ w: 2.5, d: 13.3, h: 3.9 }],
+  archBridge: [-1, 1].flatMap((a) => [-1, 1].map((b) => ({ x: a * 18.1, z: b * 50, w: 1.9, d: 3.4, y: 0, h: 4 }))),
+  windmill: [{ r: 2.1, h: 20 }],
+  pylon: [-1, 1].flatMap((a) => [-1, 1].map((b) => ({ x: a * 3.1, z: b * 3.1, r: 0.22, h: 6 }))),
   plane: [{ z: -0.5, w: 2.4, d: 14, h: 3 }, { z: -1.6, w: 19, d: 2.4, h: 3 }],
   bench: [{ w: 1.8, d: 0.5, h: 0.8 }],
   pond: Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i / 8) * Math.PI) * 38, z: Math.sin((i / 8) * Math.PI) * 24, r: 6.5, h: 0.7 })),
@@ -798,7 +917,8 @@ export function lotSolids(l) {
   for (const s of l.signs) out.push(put(s, SOLID.sign[0]));
   for (const s of l.signals) out.push(put(s, SOLID.signal[0]));
   for (const g of l.guards) out.push({ ...put(g, { w: 0.3, d: 4, h: 0.85 }), kind: 'rail' });
+  for (const b of l.bills) for (const x of [-1.9, 1.9]) out.push(put(b, { x, r: 0.15, h: 5 }));
   for (const g of l.gantries) out.push(put(g, { r: 0.22, h: 6 }));
-  for (const s of l.salons) out.push(put(s, { w: 38, d: 40, h: 8.4, wall: true }), put(s, { x: 42.4, z: 25.2, w: 0.5, d: 2.4, h: 6.2 }));
+  for (const s of l.salons) out.push(put(s, { w: 38, d: 40, h: 8.4, wall: true }), put(s, { x: 42.4, z: 35.7, w: 0.5, d: 2.4, h: 6.2 }));
   return out;
 }

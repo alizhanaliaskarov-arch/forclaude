@@ -9,7 +9,7 @@ const FLOOR = 0.12;
 
 export class Showroom {
   /** @param hall its place and size @param stands where the cars stand */
-  constructor(matte, metal, boards, { hall = SALON, stands = SHOW_STANDS } = {}) {
+  constructor(matte, metal, boards, { hall = SALON, stands = SHOW_STANDS, along = 25.2 } = {}) {
     const { x, z, w, d, h } = hall; // w along z, the front looks east
     this.group = new THREE.Group();
     this.group.name = 'showroom';
@@ -67,7 +67,7 @@ export class Showroom {
     m.box(0x14181d, east + 0.75, 4.1, z, 0.3, 2.2, 13.4);
     boards.add('salon', east + 0.92, 4.2, z, 10, 2, Math.PI / 2);
     // a pylon by the street
-    const [px, pz] = [x + 42.4, z + 25.2];
+    const [px, pz] = [x + 42.4, z + along];
     m.box(0x14181d, px, 0, pz, 0.5, 6.2, 2.4);
     boards.add('p', px + 0.27, 0.7, pz, 1.6, 1.6, Math.PI / 2);
     for (const k of [-1, 1]) boards.add('salon', px + k * 0.27, 5, pz, 2.3, 0.6, (k * Math.PI) / 2);

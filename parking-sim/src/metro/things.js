@@ -240,6 +240,84 @@ export const THINGS = {
     for (const s of [-1, 1]) metal.pole(0x33373b, s * 1.4, 0.3, -2, 0.08, 1.6, 6);
   },
 
+  /** Two arches of steel that carry a bridge; the road runs along z, its deck at the origin. */
+  archBridge(t) {
+    const { metal } = t.b;
+    const [half, tall, side] = [50, 17, 18.1];
+    const N = 24;
+    const at = (i, s) => {
+      const u = (i / N) * 2 - 1;
+      return [s * (side - (1 - u * u) * 2.2), -1 + tall * (1 - u * u), u * half];
+    };
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < N; i++) metal.bar(0xe8ebec, at(i, s), at(i + 1, s), 0.5, 10);
+      for (let i = 2; i < N - 1; i += 2) {
+        const p = at(i, s);
+        metal.bar(0xaab2b8, p, [s * side, -0.6, p[2]], 0.07, 6);
+      }
+      metal.box(0xc9ced2, s * side, -1.1, 0, 0.7, 0.7, 2 * half);
+    }
+    for (const s of [-1, 1]) for (const z of [-half, half]) t.b.matte.box(0xb9b5ab, s * side, -5.4, z, 1.9, 5.3, 3.4).box(0xcfcabd, s * side, -0.3, z, 2.2, 0.35, 3.8);
+    for (const i of [8, 10, 12, 14, 16]) metal.bar(0xe8ebec, at(i, -1), at(i, 1), 0.28, 8);
+    for (const z of [-30, -10, 10, 30]) for (const s of [-1, 1]) shine(s * 15, z, { power: 0.5, h: 9, color: [0.8, 0.88, 1] });
+  },
+
+  /** Containers on a yard, some on top of each other. */
+  stackA: (t) => stack(t, [[0, 0, 0, 0], [0, 1, 0, 1], [2.7, 0, 0, 2], [5.4, 0, 0.6, 3], [2.7, 1, 0, 4]]),
+  stackB: (t) => stack(t, [[0, 0, 0, 3], [2.7, 0, -0.4, 1], [5.4, 0, 0, 0], [5.4, 1, 0, 2]]),
+
+  /** A trailer without its lorry. */
+  trailer(t) {
+    const { matte, metal } = t.b;
+    matte.box(0xe9ecee, 0, 1.25, 0, 2.5, 2.7, 13.2).box(0x1f6fb0, 0, 2, 0, 2.53, 0.5, 13.22);
+    metal.box(0x33383c, 0, 1.02, 0, 1.1, 0.24, 13);
+    for (const z of [-5.2, -3.9, -2.6]) for (const s of [-1, 1]) matte.add(new THREE.CylinderGeometry(0.5, 0.5, 0.34, 18).rotateZ(Math.PI / 2), 0x1a1b1d, s * 1.05, 0.5, z);
+    for (const s of [-0.8, 0.8]) metal.box(0x4a5056, s, 0, 4.2, 0.12, 1.05, 0.12);
+    metal.box(0x4a5056, 0, 0.45, -6.5, 2.4, 0.14, 0.12);
+    for (const s of [-1, 1]) matte.box(0xb3202a, s * 0.95, 0.85, -6.62, 0.4, 0.14, 0.04);
+  },
+
+  /** Rows of vegetables behind a house. */
+  beds(t) {
+    const { matte } = t.b;
+    for (let i = 0; i < 4; i++) {
+      matte.box(0x4a3422, -3.3 + i * 2.2, 0, 0, 1.4, 0.14, 8);
+      for (let k = 0; k < 9; k++) matte.add(new THREE.IcosahedronGeometry(0.3, 0), [0x4c7a2f, 0x3e6a30, 0x6a8f3a, 0x55803a][i], -3.3 + i * 2.2 + (k % 2 ? 0.22 : -0.22), 0.26, -3.6 + k * 0.9);
+    }
+  },
+
+  /** Mast of a wind turbine; the blades turn, see bladesOf. */
+  windmill(t) {
+    const { matte } = t.b;
+    matte.pole(0xeef0f1, 0, -0.5, 0, 2.1, 72, 20, 1.15);
+    matte.box(0xe6e9ea, 0, 71, -0.6, 2.8, 2.9, 8.4);
+    matte.box(0xb9b5ab, 0, -0.2, 0, 7, 0.5, 7);
+    t.beacons.push([0, 74.4, -2]);
+  },
+
+  /** A mast of the power line; the wires run along z. */
+  pylon(t) {
+    const { metal } = t.b;
+    const G = 0x8b9399;
+    const leg = (y) => 3.2 - (y / 26) * 2.6;
+    const ys = [0, 6, 11, 15.5, 19.5, 23, 26];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) metal.bar(G, [sx * leg(0), 0, sz * leg(0)], [sx * leg(26), 26, sz * leg(26)], 0.1, 5);
+    for (let i = 1; i < ys.length; i++) {
+      const [a, b, la, lb] = [ys[i - 1], ys[i], leg(ys[i - 1]), leg(ys[i])];
+      for (const s of [-1, 1]) {
+        metal.bar(G, [-la, a, s * la], [lb, b, s * lb], 0.05, 4);
+        metal.bar(G, [la, a, s * la], [-lb, b, s * lb], 0.05, 4);
+        metal.bar(G, [s * la, a, -la], [s * lb, b, lb], 0.05, 4);
+      }
+    }
+    metal.bar(G, [0, 26, 0], [0, 30, 0], 0.12, 5);
+    for (const [y, w] of ARMS) for (const s of [-1, 1]) {
+      metal.bar(G, [0, y, 0], [s * w, y, 0], 0.1, 5);
+      metal.bar(G, [0, y + 1.8, 0], [s * w, y, 0], 0.07, 4);
+      metal.bar(0x6a4a3a, [s * w, y, 0], [s * w, y - 1.5, 0], 0.1, 5);
+    }
+  },
+
   /** What stands in the middle of the roundabouts at the edge of the city. */
   stele(t) {
     const { matte, metal } = t.b;
@@ -275,6 +353,39 @@ export const lampPost = (h, two) => (t) => {
     metal.box(0x4b5056, 0, h + 0.09, s * 1.95, 0.32, 0.08, 0.95);
     matte.box(0xfff6e2, 0, h + 0.07, s * 2, 0.25, 0.022, 0.75);
   }
+};
+
+/** Arms of a mast of the power line: height and reach. */
+export const ARMS = [[18.5, 5.4], [22.5, 6.6], [26, 4.6]];
+
+/** Containers: [x, layer, z, colour]. */
+function stack({ b: { matte, metal } }, list) {
+  for (const [x, layer, z, c] of list) {
+    const tone = [0xa3402c, 0x2a5f94, 0x3f7a4c, 0xb9862c, 0x8a9197][c];
+    const y = layer * 2.62;
+    matte.box(tone, x - 2.7, y + 0.06, z, 2.44, 2.54, 12.1);
+    const dark = new THREE.Color(tone).multiplyScalar(0.72).getHex();
+    for (let i = 0; i < 13; i++) for (const s of [-1, 1]) matte.box(dark, x - 2.7 + s * 1.225, y + 0.2, z - 5.4 + i * 0.9, 0.03, 2.2, 0.34);
+    for (const s of [-1, 1]) for (const k of [-0.75, -0.25, 0.25, 0.75]) metal.box(0xc4c8ca, x - 2.7 + k, y + 0.25, z + s * 6.07, 0.04, 2.1, 0.04);
+  }
+}
+
+/** Three blades round the z axis. */
+export function bladesOf(b) {
+  b.add(new THREE.ConeGeometry(1.4, 2.6, 18).rotateX(Math.PI / 2), 0xe6e9ea, 0, 0, 1);
+  for (let i = 0; i < 3; i++) {
+    const g = new THREE.CylinderGeometry(0.3, 1.5, 34, 8).scale(1, 1, 0.34).translate(0, 17.8, 0).rotateZ((i * Math.PI * 2) / 3);
+    b.add(g, 0xf1f3f4, 0, 0, 0);
+  }
+}
+
+/** An advertisement on two posts, seen from both sides. */
+export const billboard = (i) => ({ b: { matte, metal }, boards }) => {
+  for (const s of [-1.9, 1.9]) metal.pole(0x5b6167, s, -0.1, 0, 0.13, 6, 10, 0.13);
+  matte.box(0x3a4046, 0, 2.95, 0, 7.5, 3, 0.3);
+  boards.add(`bill${i}`, 0, 3.07, 0.17, 7.3, 2.76, 0);
+  boards.add(`bill${(i + 1) % 4}`, 0, 3.07, -0.17, 7.3, 2.76, Math.PI);
+  for (const s of [-1, 1]) shine(0, s * 1.6, { power: 0.5, h: 4 });
 };
 
 /** Four metres of steel rail beside a fast road, along z; its face to -x. */

@@ -278,7 +278,7 @@ export class Game {
       loader.loadAsync(PARKED_CARS),
     ]);
     this.physics = new PhysicsWorld(rapier);
-    this.world.colliders = this.world.solids.map((s) => this.physics.add(s));
+    this.world.colliders = this.world.solids.map((s) => this.physics.addNear(s));
     this.physics.ground = here.groundAt;
     this.parked = new ParkedCars(others.scene, 2400, { detail: this.quality.name });
     this.obstacles = new Obstacles(this.physics);
@@ -320,7 +320,7 @@ export class Game {
     if (from === to) return;
     this.world = to;
     this.physics.remove(from.colliders);
-    to.colliders = to.solids.map((s) => this.physics.add(s));
+    to.colliders = to.solids.map((s) => this.physics.addNear(s));
     from.group.visible = false;
     to.group.visible = true;
     release(from.group); // it comes back from the main memory when it is needed again
@@ -350,8 +350,8 @@ export class Game {
     this.physics.remove(this.placed || []);
     const cars = level ? [...scene.cars, ...more] : scene.cars;
     this.shownCars = cars;
-    this.placed = [...this.parked.setCars(cars), ...scene.solids].map((s) => this.physics.add(s));
-    this.standing = new Map(cars.map((c, i) => [this.placed[i].handle, c])); // whose collider is it?
+    this.placed = [...this.parked.setCars(cars), ...scene.solids].map((s) => this.physics.addNear(s));
+    this.standing = new Map(cars.map((c, i) => [this.placed[i], c])); // whose solid is it?
     this.obstacles.set(scene.cones, scene.barriers);
   }
 
@@ -1182,7 +1182,7 @@ export class Game {
 
   /** Everything a hit does besides the car itself: the other car, bits on the road, the noise of glass. */
   crumple({ v, other, world }) {
-    const parked = this.standing.get(other);
+    const parked = this.standing.get(this.physics.things.get(other));
     const has = (c) => c.body && Array.from({ length: c.body.numColliders() }, (_, i) => c.body.collider(i).handle).includes(other);
     const moving = [...this.rivals.cars, ...this.city.traffic.cars].find(has);
     const theirs = parked || (moving && !moving.bus ? moving : null);

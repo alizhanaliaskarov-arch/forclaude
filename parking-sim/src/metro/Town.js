@@ -21,7 +21,7 @@ import { metroLight } from './network.js';
 import { Prefabs } from './Prefabs.js';
 import { STANDS } from './stands.js';
 import { STOCK } from './stock.js';
-import { THINGS, fencePiece, gantry, guard, lampPost, wheelParts } from './things.js';
+import { THINGS, ARMS, billboard, bladesOf, fencePiece, gantry, guard, lampPost, wheelParts } from './things.js';
 import { ribbon } from './Streets.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -105,7 +105,7 @@ export class Town {
   }
 
   things() {
-    const reach = { monument: 1500, stadium: 1700, wheel: 1700, control: 1300, stele: 1000, plane: 900, arch: 700, fountain: 420, play: 320, court: 340, kiosk: 380, tyres: 340, bench: 160 };
+    const reach = { monument: 1500, stadium: 1700, wheel: 1700, archBridge: 1500, stackA: 420, stackB: 420, trailer: 340, beds: 150, windmill: 3600, pylon: 1300, control: 1300, stele: 1000, plane: 900, arch: 700, fountain: 420, play: 320, court: 340, kiosk: 380, tyres: 340, bench: 160 };
     for (const t of this.lots.things) {
       if (t.kind === 'bush') continue;
       if (t.kind === 'pond') {
@@ -138,6 +138,13 @@ export class Town {
         this.group.add(this.wheel);
       }
     }
+    this.blades();
+    this.wires();
+    for (const b of this.lots.bills) {
+      const name = `board${b.style}`;
+      if (!this.herd.has(name)) this.prefabs.make(name, 520, billboard(b.style), 300);
+      this.place(name, b);
+    }
     this.prefabs.make('guard', 330, guard, 330);
     for (const g of this.lots.guards) this.herd.put('guard', g.x, g.y, g.z, g.yaw);
     for (const g of this.lots.gantries) {
@@ -152,6 +159,35 @@ export class Town {
         this.herd.put(`fence${f.style}`, p.x, -0.06, p.z, f.yaw);
       }
     }
+  }
+
+  /** The wind turbines turn slowly, each a little out of step. */
+  blades() {
+    const mills = this.lots.things.filter((t) => t.kind === 'windmill');
+    const b = new Batch();
+    bladesOf(b);
+    const mesh = new THREE.InstancedMesh(mergeGeometries(b.parts), this.prefabs.materials.matte, mills.length);
+    mesh.frustumCulled = false;
+    const [m, spin] = [new THREE.Matrix4(), new THREE.Matrix4()];
+    this.wind = (a) => {
+      mills.forEach((t, i) => mesh.setMatrixAt(i, m.makeRotationY(t.yaw).setPosition(t.x + Math.sin(t.yaw) * 4.6, 72.4, t.z + Math.cos(t.yaw) * 4.6).multiply(spin.makeRotationZ(-a - i * 0.8))));
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+    this.wind(0);
+    this.group.add(mesh);
+  }
+
+  /** The wires of the power line hang from mast to mast. */
+  wires() {
+    const list = this.lots.things.filter((t) => t.kind === 'pylon');
+    const pos = [];
+    for (let i = 1; i < list.length; i++) for (const [y, w] of ARMS) for (const s of [-w, w]) {
+      const [p, q] = [from(list[i - 1], s, 0), from(list[i], s, 0)];
+      const at = (k) => [p.x + (q.x - p.x) * k, y - 1.5 - 4 * 3.2 * k * (1 - k), p.z + (q.z - p.z) * k];
+      for (let k = 0; k < 8; k++) pos.push(...at(k / 8), ...at((k + 1) / 8));
+    }
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    this.group.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2b3034, transparent: true, opacity: 0.6 })));
   }
 
   pond({ x, z }) {
@@ -281,7 +317,7 @@ export class Town {
     boards.parts = [];
 
     let hall = null;
-    const glow = lightsOf(() => (hall = new Showroom(matte, metal, boards, { hall: { x: 0, z: 0, w: 40, d: 38, h: 7.6 }, stands: STANDS.map(([x, z]) => ({ x, z })) })));
+    const glow = lightsOf(() => (hall = new Showroom(matte, metal, boards, { hall: { x: 0, z: 0, w: 40, d: 38, h: 7.6 }, stands: STANDS.map(([x, z]) => ({ x, z })), along: 35.7 })));
     hall.group.add(boards.mesh());
     boards.parts = []; // or the next thing built gets them too
     this.halls = this.lots.salons.map((s) => {
@@ -371,6 +407,7 @@ export class Town {
   update(eye, look, time = 0) {
     this.herd.update(eye, look);
     this.turn?.(time * 0.045);
+    this.wind(time * 0.9);
     this.clock(time);
   }
 }
