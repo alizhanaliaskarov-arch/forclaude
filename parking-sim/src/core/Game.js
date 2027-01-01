@@ -932,7 +932,9 @@ export class Game {
     this.mode = 'task';
     this.prepare();
     const t = this.session.next;
-    this.cameraController.showcase({ x: t.x, z: t.z, yaw: this.session.target.yaw + Math.PI + 0.5, distance: 12, pitch: 0.62 });
+    const { start } = level;
+    // under the floors of a car park there is no room for a look from above: then the car at the entrance
+    this.cameraController.showcase(level.deck ? { x: start.x, z: start.z, yaw: start.yaw + Math.PI - 0.5, distance: 11, pitch: 0.2 } : { x: t.x, z: t.z, yaw: this.session.target.yaw + Math.PI + 0.5, distance: 12, pitch: 0.62 });
     this.menu.intro(forCar(level, this.car.spec.length));
   }
 
@@ -1332,7 +1334,7 @@ export class Game {
       else if (city.on) {
         const pose = sim.pose();
         this.hud.updateTrip(dt, session, view, pose, city.guide(pose), city);
-      } else this.hud.updateTask(session, view, this.car.position);
+      } else this.hud.updateTask(session, view, sim.pose());
     }
     if (!this.firstFrame) {
       this.firstFrame = true;

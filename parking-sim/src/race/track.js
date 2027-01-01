@@ -6,7 +6,7 @@ import { legPoint } from '../metro/shape.js';
 const EDGE = 1.55; // from the line to the kerb: half a car and a little
 const COARSE = 8; // metres between the points while the line is being bent
 export const FINE = 1.5; // and in the finished line
-const LEAD = 30;
+const LEAD = 30; // or what the route says
 const RUNOFF = 25;
 /** Half of the asphalt of a street, and the radius in which its middle turns at a junction: round the kerb of the corner. */
 export const STREET = 7.4;
@@ -15,7 +15,8 @@ const CORNER = 16.4;
 /**
  * The middle of the streets that are driven through.
  * @param route {id, points: [[x, z, radius?], ...] from the start to the finish, round: back to the start,
- *   edge: half of the width, runoff: metres behind the finish}
+ *   edge: half of the width, runoff: metres behind the finish,
+ *   every: metres between the gates, closed: more barriers [[x, z, yaw], ...]}
  */
 export function pathOf(route) {
   if (!route.path) {
@@ -24,11 +25,12 @@ export function pathOf(route) {
       // room for the grid in front of the line, and to slow down behind the other one
       const [a, b] = [unit(pts[0], pts[1]), unit(pts.at(-2), pts.at(-1))];
       const after = route.runoff || RUNOFF;
-      pts[0] = [pts[0][0] - a[0] * LEAD, pts[0][1] - a[1] * LEAD];
+      const lead = route.lead || LEAD;
+      pts[0] = [pts[0][0] - a[0] * lead, pts[0][1] - a[1] * lead];
       pts[pts.length - 1] = [pts.at(-1)[0] + b[0] * after, pts.at(-1)[1] + b[1] * after];
     }
     route.path = new Path(pts, { closed: !!route.round, radius: route.radius ?? CORNER, share: true });
-    route.from = route.round ? 0 : LEAD; // where the start and the finish are on it
+    route.from = route.round ? 0 : route.lead || LEAD; // where the start and the finish are on it
     route.to = route.path.length - (route.round ? 0 : route.runoff || RUNOFF);
   }
   return route.path;
@@ -225,7 +227,7 @@ export function junctionsOf(route, graph) {
 /** Barriers across every street that is not part of the course, where the rounded kerbs end: [[x, z, rot], ...] */
 export function fencesOf(route, graph) {
   const path = pathOf(route);
-  return junctionsOf(route, graph).flatMap(({ node }) => node.legs.flatMap((leg) => {
+  return [...(route.closed || []), ...junctionsOf(route, graph).flatMap(({ node }) => node.legs.flatMap((leg) => {
     const d = Math.min(leg.cut + 0.7, (leg.edge.s1 - leg.edge.s0) * 0.49);
     const far = legPoint(leg, Math.min(d + 12, leg.edge.s1 - leg.edge.s0), 0);
     if (path.near(far.x, far.z).d < 3.5) return [];
@@ -234,7 +236,7 @@ export function fencesOf(route, graph) {
       const p = legPoint(leg, d, (i - (n - 1) / 2) * 1.47);
       return [p.x, p.z, p.yaw];
     });
-  }));
+  }))];
 }
 
 /** The sharp corners of the course: {x, z, from, to, right}: unit vectors of the ways in and out. */

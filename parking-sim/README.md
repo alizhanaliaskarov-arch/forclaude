@@ -7,7 +7,7 @@ stage 5 (a city with traffic, trips from address to address and a map),
 stage 6 (damage: dents, scuffs, broken lamps, a weaker engine, and a workshop),
 stage 7 (money and tuning), stage 8 (driving trials and races), stage 9 (night and weather),
 stage 10 (petrol, a car wash, doors, bonnet and boot that open), stage 11 (gears by hand),
-stage 12 (four plain domestic cars), stage 13 (60 tasks, a living view from the cabin),
+stage 12 (four plain domestic cars), stage 13 (more tasks, a living view from the cabin),
 stage 14 (styling), stage 15 (fourteen cars), stage 16 (duels, a knockout, a race against the clock, a cup),
 stage 17 (better graphics: soft shade, glow, a colour grade, new trees, blades of grass, woods and hills)
 stage 18 (finer car bodies, lamps and paint; free tuning), stage 19 (free styling, rims and tints)
@@ -79,7 +79,7 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 
 ## The game
 
-- 60 tasks in ten chapters: nose first, tail first, cones, along the kerb, rush hour, in the city, night and bad weather, narrow yards between concrete blocks, from the cabin only, final exams. A finished task opens the next one. Some tasks bring their own hour and weather (`sky`); afterwards the player's choice comes back.
+- 72 tasks in twelve chapters: nose first, tail first, cones, along the kerb, rush hour, in the city, night and bad weather, narrow yards between concrete blocks, from the cabin only, final exams, errands (car wash, market, up to the roof of a multi-storey car park), unfamiliar places at night and in the rain. A finished task opens the next one. Some tasks bring their own hour and weather (`sky`); afterwards the player's choice comes back.
 - Parked means: all of the car inside the lines, facing the right way, standing still for 1.2 seconds.
 - Touching a car, post, wall, barrier or cone ends the attempt. Kerbs and wheel stops may be touched.
 - Three stars: one for parking, one for standing straight (20 cm, 3 degrees), one for the time.
@@ -95,8 +95,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - Crashes dent the car where it was hit. In the city the damage stays: a hard frontal crash weakens the engine, a hit at a
   front wheel makes the car pull to one side. The workshop next to the filling station repairs it: drive there and stop, or
   call the tow truck from the pause screen. Tasks always start with a whole car.
-- «Испытания и гонки»: eighteen contests on closed streets. Four trials against the clock (slalom, stop box, reversing, figure of eight),
-  a drift for points, seven races against three to five rivals (one in the rain, one at night, one through the country and the village), and a drive through open traffic.
+- «Испытания и гонки»: nineteen contests on closed streets. Four trials against the clock (slalom, stop box, reversing, figure of eight),
+  a drift for points, eight races against three to five rivals (one in the rain, one at night, one through the country and the village, one over four kilometres of motorway), and a drive through open traffic.
   With rules of their own: a quarter mile and a duel against one rival, a knockout where the last of every lap is out, gates that add
   seconds to a clock. The rivals of the first three are matched to the player's car. A cup adds up the points of three races. Gold, silver and bronze pay a prize once,
   a better medal pays the difference. A cone costs 2 s, a touched car 5 s. Afterwards the car is repaired for free.
@@ -209,7 +209,7 @@ src/city/Skyscrapers.js        glass towers with lit windows
 src/city/                     ways (lanes, lights), Traffic (who drives how), TrafficBodies (physics), TrafficCars (looks),
                               CityDrive (trips and faults), trip, Buildings, Village, SpeedBumps,
                               CarWash (building and gantry), Hose (from the pump to the car)
-src/race/events.js            the eighteen contests: courses, medals, prizes, rivals. Add one here
+src/race/events.js            the nineteen contests: courses, medals, prizes, rivals. Add one here
 src/race/                     track (racing line), Pilot (drives along it), Rivals, Contest (rules), Course, boards, cones
 src/audio/Sound.js            starter, turbine, tyres, wind, sensors, crash, other cars; all synthesised
 src/audio/engines.js          works out loops of every engine, cylinder by cylinder; EngineVoice.js plays and blends them

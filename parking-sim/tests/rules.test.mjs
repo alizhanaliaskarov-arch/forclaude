@@ -114,7 +114,7 @@ check('a save with a car that is gone opens with the BMW, the stars turn into mo
 check('rims and tints are free', [...RIMS, ...TINTS].every((x) => veteran.has(x)));
 veteran.save();
 check('that happens once', new Progress(LEVELS.length).money === 61400);
-check('ten chapters of six, every title once', CHAPTERS.length === 10 && CHAPTERS.every((c) => c.levels.length === 6) && new Set(LEVELS.map((l) => l.title)).size === LEVELS.length);
+check('twelve chapters of six, every title once', CHAPTERS.length === 12 && CHAPTERS.every((c) => c.levels.length === 6) && new Set(LEVELS.map((l) => l.title)).size === LEVELS.length);
 check('no more cones and barriers than the game can show', LEVELS.every((l) => { const s = sceneryOf(l, 0); return s.cones.length <= 60 && s.barriers.filter((_, i) => i % 2).length <= 60 && s.barriers.length <= 120; }));
 check('the weather of a task exists', LEVELS.every((l) => !l.sky || (TIMES.some((t) => t.id === l.sky.time) && WEATHERS.some((w) => w.id === l.sky.weather))));
 const streets = site.cars(1);
@@ -123,7 +123,7 @@ check('every task has the cars of the city around it, none of them in the way', 
   const { cars } = sceneryOf(l, 96, streets);
   const t = targetOf(l);
   const near = cars.filter((c) => Math.hypot(c.x - t.x, c.z - t.z) < 60);
-  return cars.length > 300 && near.every((c, i) => Math.hypot(c.x - t.x, c.z - t.z) > 2 && near.every((d, j) => j <= i || Math.hypot(c.x - d.x, c.z - d.z, (c.y || 0) - (d.y || 0)) > 2));
+  return cars.length > 300 && near.every((c, i) => Math.hypot(c.x - t.x, c.z - t.z, (c.y || 0) - (t.y || 0)) > 2 && near.every((d, j) => j <= i || Math.hypot(c.x - d.x, c.z - d.z, (c.y || 0) - (d.y || 0)) > 2));
 }));
 const id = (c) => [c.x, c.z, c.type].join();
 check('weaker devices see a part of the same cars', LEVELS.every((l) => { const all = new Set(sceneryOf(l, 96).cars.map(id)); return sceneryOf(l, 60).cars.every((c) => all.has(id(c))); }));

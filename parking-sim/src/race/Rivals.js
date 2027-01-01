@@ -45,6 +45,7 @@ export class Rivals {
       const own = tune(match(carById(id), FORM[id]), { ...stock(), ...work });
       const spec = event.match && me ? match(own, me, event.pull) : own;
       // a soft car cannot use all of its tyres in a bend: then neither does the rival
+      const room = event.route?.wide ? event.route.edge - 1.6 : 2.6;
       const tyres = event.match && me ? Math.min(1.15, me.grip.front, me.steer.lateralLimit / 10.35) : 1;
       const spot = layout.grid[i];
       const sim = new VehiclePhysics(this.physics, spec, spot);
@@ -54,7 +55,7 @@ export class Rivals {
       sim.stable = true; // the player's car has no such thing
       const s = this.line.locate(spot.x, spot.z, this.line.from - 10, 25).s;
       const car = {
-        id: i, type: TYPES.indexOf(id), sim, body: sim.body, spec, pilot: new Pilot(this.line, spec, { pace, s, top: event.side ? 70 : 36, wet: grip * tyres, base: event.side ? LANES : 0, gas: event.gas, soft: 0 }),
+        id: i, type: TYPES.indexOf(id), sim, body: sim.body, spec, pilot: new Pilot(this.line, spec, { pace, s, top: event.top ?? (event.side ? 70 : 36), wet: grip * tyres, base: event.side ? LANES : 0, gas: event.gas, soft: 0, room }),
         length: spec.length, halfWidth: Math.max(...spec.outline.map(([, w]) => w)), paint: PAINT[i], path: {}, left: 0, right: 0, stuck: 0, done: null, v: 0, state: 'race',
       };
       this.show(car);

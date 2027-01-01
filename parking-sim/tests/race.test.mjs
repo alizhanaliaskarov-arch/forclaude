@@ -7,7 +7,7 @@ import { CARS } from '../src/vehicle/specs.js';
 const parts = process.argv.slice(2);
 if (!parts.length) {
   // the longest first, four at a time
-  const jobs = ['ring', 'night', 'country', 'knockout', 'cup1', 'cup2', 'quarters', 'across', 'storm', 'cup0', 'duel', 'clock', 'straight', 'rush', 'drift', 'park', 'trials', 'rules', 'wet', 'wetpark'];
+  const jobs = ['motorway', 'ring', 'night', 'country', 'knockout', 'cup1', 'cup2', 'quarters', 'across', 'storm', 'cup0', 'duel', 'clock', 'straight', 'rush', 'drift', 'park', 'trials', 'rules', 'wet', 'wetpark'];
   let bad = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (jobs.length) {

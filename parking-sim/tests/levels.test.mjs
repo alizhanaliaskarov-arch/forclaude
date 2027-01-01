@@ -34,12 +34,13 @@ const { loadMetro } = await import('./site.mjs');
 const { PhysicsWorld, STEP } = await import('../src/physics/PhysicsWorld.js');
 const { VehiclePhysics } = await import('../src/vehicle/VehiclePhysics.js');
 const { carSolids } = await import('../src/world/ParkedCars.js');
+const { follow, waysOf } = await import('./ramps.mjs');
 const { Driver, useCar, legsOf, makeProbe, plan } = await import('./autopilot.mjs');
 useCar(spec);
 const site = await loadMetro();
 const streets = site.site.cars(1);
 /** What stands near the task: the rest of the city plays no part. */
-const around = (l, reach) => (o) => Math.hypot(o.x - l.start.x, o.z - l.start.z) < reach + Math.max(o.w || 0, o.d || 0) || o.w > 400 || o.d > 400;
+const around = (l, reach) => (o) => Math.hypot(o.x - l.start.x, o.z - l.start.z) < reach + Math.max(o.w || 0, o.d || 0) || o.w > 400 || o.d > 400 || (o.points && !o.x && o.low); // the ramps of the car parks lie where their points are
 let failed = 0;
 
 /** One drive. The route keeps `margin` metres from everything. @param haste see Driver */
@@ -64,7 +65,19 @@ function attempt(task, margin, haste) {
     const still = { throttle: 0, brake: 1, steer: 0, handbrake: false, autoReverse: false, reverse: false };
     for (let i = 0; i < 30; i++) tick(still);
     if (car.touching()) return { verdict: `touches ${car.touching()} at the start` };
-    const way = plan(makeProbe(physics, car.body, margin), level.start, session.gates, target, level.mode, margin > 0.2 ? 1 : 1.6);
+    let from = level.start;
+    if (target.y) { // up the ramps first; the search knows one floor only
+      const way = waysOf(spec);
+      const up = follow(car, spec, level.deck, [...way.up(level.deck.levelOf(target.y), true), ...way.round(-1, way.lane, way.front)], (input) => {
+        tick({ ...input, autoReverse: false, reverse: false });
+        session.update(STEP, car.pose(), car.touching());
+        return car.touching();
+      });
+      if (up !== true) return { verdict: `${up} on the way up, height ${car.pose().up.toFixed(1)}` };
+      while (Math.abs(car.pose().speed) > 0.05) tick(still);
+      from = car.pose();
+    }
+    const way = plan(makeProbe(physics, car.body, margin, target.y), from, session.gates, target, level.mode, margin > 0.2 ? 1 : 1.6);
     if (!way) return { verdict: 'no way found' };
     const driver = new Driver(way, haste);
     for (let t = 0; t < 240 && session.state === 'drive'; t += STEP) {

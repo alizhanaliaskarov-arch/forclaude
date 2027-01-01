@@ -9,6 +9,7 @@ const EAST = Math.PI / 2;
 const WEST = -Math.PI / 2;
 const NORTH = Math.PI;
 const SOUTH = 0;
+const FIELD = { x: -420, z: 1716 }; // the free part of the airfield
 export const LENGTH = [4.794, 4.99, 4.879]; // see TYPES in ParkedCars; the tests compare them with the models
 
 /** The tasks on the car park are written in its own numbers; this is where its places are in the city. */
@@ -38,6 +39,13 @@ const slalom = (xs, z) => ({
   cones: xs.map((x) => [x, z]),
   gates: xs.map((x, i) => ({ x, z: z + (i % 2 ? -1 : 1) * 2.1, yaw: EAST, w: 3.6 })),
 });
+/** A quarter of a circle between cones to go back through, from a start that looks away from it. @param r radius of its middle @param w half its width */
+const bow = (r, w) => {
+  const at = (deg, q) => [-Math.cos((deg * Math.PI) / 180) * (r + q) + r, -Math.sin((deg * Math.PI) / 180) * (r + q)];
+  const cones = [0, 18, 36, 54, 72, 90].flatMap((deg) => [at(deg, -w), at(deg, w)]);
+  const end = r + 6.4; // the box lies behind the bend
+  return { start: { x: 0, z: 6, yaw: SOUTH }, cones: [...cones, [end - 2.5, -r - 1.65], [end - 2.5, -r + 1.65], [end, -r - 1.65], [end, -r + 1.65], [end + 3, -r - 1.65], [end + 3, -r + 1.65], [end + 3.4, -r]], target: { x: end, z: -r, yaw: EAST, w: 2.9, l: 5.8 } };
+};
 /**
  * Parallel parking between two cars, `gap` metres from bumper to bumper. Which street, which side and which of its
  * pockets: the nearest one to (x, z). `works` closes the other half of the street.
@@ -45,9 +53,12 @@ const slalom = (xs, z) => ({
 const kerbside = (road, side, x, z, gap, types, more = [], works = false) => ({ kerb: { road, side, x, z, gap, types, more, works } });
 /**
  * A place in the city: the nearest one of its kind to (x, z). `full` of its neighbours have a car, `clear` stay empty.
+ * `level`: on this floor of a car park.
  * @param from where the car starts: a street with its side and a point on it, or how far back in the street of a pocket
  */
-const town = (kind, x, z, { full = 0, clear = 0 }, from) => ({ spot: { kind, x, z, full, clear }, from });
+const town = (kind, x, z, { full = 0, clear = 0, level }, from) => ({ spot: { kind, x, z, full, clear, level }, from });
+/** In front of the entrance of a car park; its frame: see city/decks.js. */
+const FOOT = { a: -17.2, d: -6 };
 
 export const CHAPTERS = [
   {
@@ -118,7 +129,7 @@ export const CHAPTERS = [
       { title: 'Между двумя', tip: 'Проедьте мимо места, встаньте рядом с передней машиной и сдавайте назад.', ...town('bay', -206, 285, { full: 2 }, 32), mode: 'nose', par: 45 },
       { title: 'Стоянка у офисов', tip: 'С улицы направо во двор, дальше вдоль ряда. Место справа, у газона.', ...town('stall', -165, -520, { full: 5 }, ['n2', 1, -215, -470]), mode: 'nose', par: 65 },
       { title: 'Торговый центр', tip: 'Въезд справа, потом второй проезд налево. Место справа, встать нужно задом.', ...town('stall', 800, 250, { full: 6 }, ['e2', 1, 840, 138]), mode: 'tail', par: 95 },
-      { title: 'К колонке', tip: 'Подъезжайте к дальней колонке. Стойки навеса твёрдые, а бензин подождёт.', ...town('pump', -720, 350, {}, ['h1', 1, -740, 270]), mode: 'any', par: 50 },
+      { title: 'К колонке', tip: 'Подъезжайте к дальней колонке. Стойки навеса твёрдые, а бензин подождёт.', ...town('pump', -720, 350, {}, ['h1', 1, -740, 270]), mode: 'any', par: 55 },
       { title: 'В автосервис', tip: 'Заезжайте во двор заправки и остановитесь у ворот мастерской за навесом.', ...town('service', 975, 760, {}, ['w1', 1, 975, 690]), mode: 'nose', par: 65 },
     ],
   },
@@ -170,11 +181,35 @@ export const CHAPTERS = [
       { title: 'Водитель года', tip: 'С улицы, ночью, в дождь, в первый ряд у магазина. Задом, между внедорожниками.', target: 'A12', mode: 'tail', sky: { time: 'night', weather: 'rain' }, start: { x: 2.4, z: 84, yaw: NORTH }, cars: [{ at: 'A11', type: 1, dx: 0.12 }, { at: 'A13', type: 1, dx: -0.12 }, 'B11', 'B12', 'B13'], par: 140 },
     ],
   },
+  {
+    title: 'Дела в городе',
+    about: 'Мойка, рынок и многоэтажная парковка',
+    levels: [
+      { title: 'На мойку', tip: 'Заезжайте во двор и ровно встаньте в бокс. Ворота шире машины всего на метр.', ...town('wash', -246, -305, {}, ['c1', 1, -215, -335]), mode: 'nose', par: 50 },
+      { title: 'У автосалона', tip: 'Новые машины за стеклом, а ваше место сбоку от входа. Заезд с улицы.', ...town('salon', -384, -666, {}, ['n1', -1, -335, -640]), mode: 'nose', par: 65 },
+      { title: 'Воскресенье на рынке', tip: 'Покупатели уже приехали. Свободное место в ряду одно.', ...town('stall', 990, -560, { full: 4 }, ['m1', 1, 975, -500]), mode: 'nose', par: 85 },
+      { title: 'Сельский магазин', tip: 'Улица узкая, въезд во двор ещё уже. Не спешите.', ...town('stall', -1470, 455, { full: 3 }, ['v1', -1, -1481, 500]), mode: 'nose', par: 50 },
+      { title: 'Под крышей', tip: 'Первый этаж паркинга. Между рядами колонны, они не видны, пока смотришь на место.', ...town('deck', 311, -243, { full: 2, level: 0 }, FOOT), mode: 'nose', par: 70 },
+      { title: 'На крышу', tip: 'После въезда направо вдоль ряда, потом налево на рампу, и так до самого верха. Стрелка подскажет.', ...town('deck', -785, 532, { full: 2, level: 3 }, FOOT), mode: 'nose', par: 170 },
+    ],
+  },
+  {
+    title: 'Мастер города',
+    about: 'Незнакомые места, ночь и дождь',
+    levels: [
+      { title: 'Задом на мойку', tip: 'Проедьте мимо ворот, выровняйтесь и сдавайте назад. Стены с обеих сторон.', ...town('wash', -511, 465, {}, ['h3', 1, -480, 440]), mode: 'tail', sky: { time: 'sunset', weather: 'clear' }, par: 75 },
+      { title: 'Задом по дуге', tip: 'Взлётная полоса свободна. Ведите машину назад между конусами, смотрите в зеркала.', place: FIELD, ...bow(13, 2.3), mode: 'tail', par: 45 },
+      { title: 'Гостиница «Космос»', tip: 'Ночь, фонари и чужие машины с обеих сторон. Встаньте задом, утром будет проще уехать.', ...town('stall', -32, 340, { full: 4 }, ['south', 1, -8, 285]), mode: 'tail', sky: { time: 'night', weather: 'clear' }, par: 75 },
+      { title: 'Дом культуры', tip: 'Туман над посёлком. Сначала найдите въезд, потом место.', ...town('stall', -1620, 320, { full: 5 }, ['v1', 1, -1668, 306]), mode: 'nose', sky: { time: 'day', weather: 'fog' }, par: 60 },
+      { title: 'Складская улица', tip: 'Промзона, дождь, двор вдоль бордюра занят. Между машинами меньше полутора метров запаса.', ...kerbside('w2', -1, 1157, 701, 6.5, [1, 0]), mode: 'nose', sky: { time: 'day', weather: 'rain' }, par: 60 },
+      { title: 'Последний этаж', tip: 'Ночной дождь, пять этажей вверх и место задом. После этого вам доверят любую машину.', ...town('deck', -311, 248, { full: 2, level: 4 }, FOOT), mode: 'tail', sky: { time: 'night', weather: 'rain' }, par: 230 },
+    ],
+  },
 ];
 
-/** From the numbers of the car park to those of the city. */
+/** From the numbers of the car park, or of the place the task names, to those of the city. */
 function inCity(l) {
-  const [X, Z] = [PLACE.x, PLACE.z];
+  const { x: X, z: Z } = l.place || PLACE;
   const o = (p) => (p?.x === undefined ? p : { ...p, x: p.x + X, z: p.z + Z });
   const list = (all) => all?.map(([x, z, ...rest]) => [x + X, z + Z, ...rest]);
   return { ...l, start: o(l.start), target: o(l.target), gates: l.gates?.map(o), cars: l.cars?.map(o), cones: list(l.cones), moreCones: list(l.moreCones), barriers: list(l.barriers) };
@@ -225,8 +260,8 @@ export function settle(level, site) {
     };
   }
   if (level.spot) {
-    const { kind, x, z, full, clear } = level.spot;
-    const near = (p) => site.spots.filter((o) => o.kind === kind).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    const { kind, x, z, full, clear, level: floor } = level.spot;
+    const near = (p) => site.spots.filter((o) => o.kind === kind && (floor === undefined || o.level === floor)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
     const [t] = near({ x, z });
     const beside = near(t).slice(1, 1 + full + clear);
     const { from } = level;
@@ -235,12 +270,18 @@ export function settle(level, site) {
       const n = road.path.near(t.x, t.z);
       return onStreet(road.id, Math.sign(n.q), t.x, t.z).pose(-from);
     };
+    const foot = () => {
+      const [a, d] = [t.deck.at(FOOT.a, FOOT.d), t.deck.n];
+      return { x: a[0], z: a[1], yaw: Math.atan2(d[0], d[1]) };
+    };
     return {
       ...level,
       gates,
-      start: typeof from === 'number' ? back() : Array.isArray(from) ? onStreet(...from).pose() : from,
-      target: { x: t.x, z: t.z, yaw: kind === 'stall' ? t.yaw + Math.PI : t.yaw, w: t.w, l: t.l }, // in the yards the stalls look at the aisle
-      cars: beside.slice(0, full).map((o, j) => ({ type: [2, 0, 1][(level.number + j) % 3], x: o.x, z: o.z, yaw: o.yaw })),
+      deck: t.deck,
+      way: t.deck && ((pose) => t.deck.way(pose, t)), // from floor to floor
+      start: from.a ? foot() : typeof from === 'number' ? back() : Array.isArray(from) ? onStreet(...from).pose() : from,
+      target: { x: t.x, z: t.z, yaw: kind === 'stall' ? t.yaw + Math.PI : t.yaw, w: t.w, l: t.l, ...(t.deck && { y: t.y }) }, // in the yards the stalls look at the aisle
+      cars: beside.slice(0, full).map((o, j) => ({ type: [2, 0, 1][(level.number + j) % 3], x: o.x, z: o.z, y: o.y || 0, yaw: o.yaw })),
       town: [t, ...beside].map((o) => o.id), // places the city must not fill by itself
     };
   }
@@ -304,7 +345,8 @@ export function forCar(level, length) {
     return { ...c, x, z };
   });
   const list = (all) => all?.map(([x, z, ...rest]) => [...push(x, z), ...rest]);
-  return { ...level, start, longer, par, target: { ...t, l: t.l + room }, cars, cones: list(level.cones), barriers: list(level.barriers) };
+  const back = level.deck ? room / 2 : 0; // there is a wall at the closed end
+  return { ...level, start, longer, par, target: { ...t, l: t.l + room, x: t.x - dx * back, z: t.z - dz * back }, cars, cones: list(level.cones), barriers: list(level.barriers) };
 }
 
 /**

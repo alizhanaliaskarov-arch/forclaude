@@ -44,8 +44,8 @@ class Heap {
   }
 }
 
-/** Is a car-shaped box free at this pose (rear axle)? */
-export function makeProbe(physics, body, margin) {
+/** Is a car-shaped box free at this pose (rear axle)? @param y height of the floor */
+export function makeProbe(physics, body, margin, y = 0) {
   const R = physics.R;
   const shape = (m) => new R.ConvexPolyhedron(new Float32Array(spec.outline.flatMap(([z, w]) => [-1, 1].flatMap((s) => [spec.levels[0] + 0.03, spec.levels[3] - 0.03].flatMap((y) => [s * (w + m), y, z + Math.sign(z) * m])))));
   const hull = shape(margin);
@@ -56,9 +56,9 @@ export function makeProbe(physics, body, margin) {
   return {
     car: (x, z, a) => {
       const [cx, cz, q] = [x + Math.sin(a) * REAR, z + Math.cos(a) * REAR, { x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }];
-      return !hit({ x: cx, y: 0, z: cz }, q, hull) && !physics.world.intersectionWithShape({ x: cx, y: 0.08, z: cz }, q, wheels, undefined, undefined, undefined, body);
+      return !hit({ x: cx, y, z: cz }, q, hull) && !physics.world.intersectionWithShape({ x: cx, y: y + 0.08, z: cz }, q, wheels, undefined, undefined, undefined, body);
     },
-    point: (x, z) => !physics.world.intersectionWithShape({ x, y: 0.65, z }, { x: 0, y: 0, z: 0, w: 1 }, round, undefined, undefined, undefined, body),
+    point: (x, z) => !physics.world.intersectionWithShape({ x, y: y + 0.65, z }, { x: 0, y: 0, z: 0, w: 1 }, round, undefined, undefined, undefined, body),
   };
 }
 

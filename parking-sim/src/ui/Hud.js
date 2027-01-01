@@ -237,16 +237,17 @@ export class Hud {
     this.countFrames(dt);
   }
 
-  /** @param view {yaw: where the camera looks} @param position of the car */
+  /** @param view {yaw: where the camera looks} @param position of the car: {x, z, up} */
   updateTask(session, view, position) {
     this.set('timer', this.timerEl, 'text', clock(session.time));
     this.set('late', this.timerEl, 'class', session.time > session.level.par ? 'late' : '');
     const { next } = session;
+    const turn = next === session.target && session.level.way?.(position);
     const dx = next.x - position.x;
     const dz = next.z - position.z;
     const d = Math.hypot(dx, dz);
-    const far = d > 7;
-    this.point(view, far && { dx, dz, d });
+    const far = d > 7 || turn;
+    this.point(view, far && { dx: turn ? turn.x - position.x : dx, dz: turn ? turn.z - position.z : dz, d });
     this.showFit(session);
   }
 

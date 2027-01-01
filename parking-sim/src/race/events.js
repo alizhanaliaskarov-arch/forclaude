@@ -1,6 +1,7 @@
 // The contests: what they are called, where they are held, what has to be done, what the medals take.
 // Plain data and the positions that follow from it; no rendering here.
 import { WET_TIME } from '../world/atmosphere.js';
+import { RAMPS, RING } from '../metro/map.js';
 import { COURSE } from '../metro/course.js';
 import { edgeOf, fencesOf, junctionsOf, lineOf, lineThrough, pathOf, turnsOf } from './track.js';
 
@@ -57,6 +58,22 @@ const STRAIGHT = { id: 'straight', points: [[-560, 1701], [-158, 1701]], edge: 9
 /** The track on the airfield; whoever leaves it is still on the runway. */
 const DRIFT = { id: 'drift', round: true, radius: 0.5, edge: COURSE.half + 0.6, points: Array.from({ length: 180 }, (_, i) => COURSE.at(((i + 4) / 180) * COURSE.length)).map(({ x, z }) => [x, z]), open: true };
 /** Through the village and along the fields. */
+// The western half of the motorway: one carriageway without bridges, from behind the southern interchange to the northern one.
+const [FROM, TILL, MID] = [6530, 1740, 6.5]; // metres along it, and from its middle to the middle of the carriageway
+const MOTORWAY = {
+  id: 'motorway', edge: 4.8, runoff: 160, radius: 0.5, every: 240, wide: 15, apart: 9, lead: 60,
+  points: Array.from({ length: 300 }, (_, i) => RING.path.at((FROM + (i * (RING.path.length - FROM + TILL)) / 299) % RING.path.length, MID)).map((p) => [p.x, p.z]),
+  // barriers on the ramps, where they have left the motorway
+  closed: RAMPS.flatMap((r) => {
+    const [n, sgn] = [r.path.length, r.exit ? 1 : -1];
+    let s = r.exit ? 0 : n;
+    while (RING.path.near(r.path.at(s).x, r.path.at(s).z).q < RING.edge + r.edge + 1.5) {
+      s += sgn * 2;
+      if (s < 0 || s > n || RING.path.near(r.path.at(s).x, r.path.at(s).z).q < 0) return []; // of the other carriageway
+    }
+    return [-2.2, -0.73, 0.73, 2.2].map((q) => r.path.at(s, q)).map((p) => [p.x, p.z, p.yaw]);
+  }),
+};
 const COUNTRY = { id: 'country', edge: 4.1, points: [[-1744, 170], [-1750, 300, 10.5], [-1500, 310, 40], [-1480, 620, 40], [-1802, 640, 10.5], [-1880, 900, 150], [-1700, 1350, 150], [-1400, 1385]] };
 
 /**
@@ -155,6 +172,11 @@ export const EVENTS = [
     rivals: [['bmw', 0.88, { engine: 2, chassis: 2 }], ['mercedes', 0.85, { engine: 2, chassis: 1 }], ['bmw', 0.81, { engine: 1, chassis: 1 }], ['landcruiser', 0.78, { engine: 1, chassis: 1 }]], // the quickest in front: there is little room for a queue
   },
   {
+    id: 'motorway', kind: 'race', title: 'По кольцевой', where: 'Кольцевая автодорога', prize: 18000, route: MOTORWAY, laps: 1, match: true, pull: 0.77, top: 70,
+    tip: 'Четыре километра скоростной дороги, съезды закрыты. Две длинные дуги: чуть сбросьте газ до поворота, а не в нём.',
+    rivals: [['mercedes', 0.88], ['bmw', 0.85], ['landcruiser', 0.81], ['bmw', 0.77], ['mercedes', 0.73]],
+  },
+  {
     id: 'cup', kind: 'cup', title: 'Кубок города', where: 'Три гонки подряд', prize: 20000,
     tip: 'За места дают 5, 3, 2 и 1 очко. У кого после трёх этапов больше, тот забирает кубок.',
     stages: [
@@ -179,10 +201,10 @@ export const stageOf = (cup, i) => ({ id: cup.id, kind: 'race', prize: cup.prize
 export const score = (table, order) =>
   order.map((id, i) => ({ id, points: (table.find((r) => r.id === id)?.points || 0) + CUP_POINTS[i], won: CUP_POINTS[i], last: i })).sort((a, b) => b.points - a.points || a.last - b.last);
 
-/** Gates across the streets of a route, about every 90 m and never on a junction; the last is the finish. */
+/** Gates across the streets of a route, about every 90 m (or as the route says) and never on a junction; the last is the finish. */
 function gatesOf(route, graph) {
   const path = pathOf(route);
-  const w = 2 * edgeOf(route) + 1;
+  const w = route.wide || 2 * edgeOf(route) + 1;
   const busy = route.open ? [] : junctionsOf(route, graph);
   const gates = [];
   const gate = (s, more) => {
@@ -196,7 +218,7 @@ function gatesOf(route, graph) {
       if (s >= route.to - 40) break;
     }
     gate(s);
-    s += 90;
+    s += route.every || 90;
   }
   gate(route.to, { finish: true });
   return gates;
@@ -208,7 +230,7 @@ function gridOf(route, count, side) {
   const path = pathOf(route);
   const wide = Math.min(2.6, edgeOf(route) - 2.1);
   return Array.from({ length: count }, (_, i) => {
-    const [back, q] = side ? [3.4, i ? LANES : -LANES] : [3.4 + i * 4.6, i % 2 ? wide : -wide];
+    const [back, q] = side ? [3.4, i ? LANES : -LANES] : [3.4 + i * (route.apart || 4.6), i % 2 ? wide : -wide];
     const { x, z, yaw } = path.at(route.from - back, q);
     return { x, z, yaw };
   });
