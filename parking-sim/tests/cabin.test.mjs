@@ -68,7 +68,7 @@ const crash = (v) => {
 };
 {
   const [soft, hard, mad] = [1, 8, 40].map(crash);
-  check('a crash throws the head forward and stuns', hard.max('z') > 0.06 && hard.max('stun') > 0.2 && soft.max('stun') === 0, `${cm(hard.max('z'))}, ${hard.max('stun').toFixed(2)}`);
+  check('a crash throws the head forward and stuns', hard.max('z') > 0.04 && hard.max('stun') > 0.2 && soft.max('stun') === 0, `${cm(hard.max('z'))}, ${hard.max('stun').toFixed(2)}`);
   check('even a mad one leaves it in the cabin', inside(mad) && inside(hard) && [mad, hard].every((r) => ['pitch', 'yaw', 'roll'].every((k) => Math.max(r.max(k), -r.min(k)) < 0.35)), `pitch ${((mad.max('pitch') * 180) / Math.PI).toFixed(0)} deg`);
   check('the picture is clear again soon', hard.last.stun < 0.02 && mad.last.stun < 0.05);
 }

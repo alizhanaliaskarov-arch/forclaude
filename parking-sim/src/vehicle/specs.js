@@ -618,8 +618,170 @@ export const GALLARDO = car({
   drag: 0.45,
 });
 
+export const MALIBU = car({
+  id: 'malibu',
+  tank: 60, // litres
+  range: 11, // kilometres with a full tank, scaled to a small town
+  flap: [3.9, 0.88], // fuel door on the right: metres behind the front bumper, height
+  name: 'Chevrolet Malibu',
+  about: 'Большой седан 2021 года, в Узбекистане его знают все. Турбомотор 2.0 на 250 сил, передний привод и мягкий, тихий ход.',
+  credit: credit('2021 Chevrolet Malibu 2LZ Premier', '2021-chevrolet-malibu-2lz-premier-c1e8e127ce114b14a166e93100642424', 'twr422', 'twr422'),
+  price: 0,
+  zeroToHundred: 6.9,
+  mass: 1530,
+  comHeight: 0.53,
+  comForward: 0.2,
+  wheelbase: 2.87,
+  axles: 0.007,
+  trackHalf: 0.811,
+  wheelRadius: 0.348,
+  length: 4.935,
+  outline: [[2.457, 0.26], [2.255, 0.648], [2.146, 0.795], [2.11, 0.824], [2.012, 0.871], [1.795, 0.918], [-1.119, 0.928], [-1.832, 0.913], [-2.15, 0.834], [-2.345, 0.761], [-2.372, 0.737], [-2.404, 0.673], [-2.431, 0.572], [-2.461, 0.28]],
+  levels: [0.22, 0.32, 0.84, 1.0],
+  roof: { y: 1.206, z: -0.49, half: [0.55, 0.17, 1.023] },
+  glass: [1.168, 0.378, -1.308, -2.038],
+  springs: { hz: [1.4, 1.55], bump: 0.32, rebound: 0.54, bar: [1.1, 0.65], up: 0.09, down: 0.095, centre: [0.06, 0.11], anti: 0.36, unsprung: [44, 40], tyre: 240000 },
+  grip: { front: 1.05, rear: 1.05 },
+  steer: { max: 35 * deg, wheelTurns: 1.25, lateralLimit: 10 },
+  brakes: { max: 15200, handbrake: 8600 },
+  drive: 'front',
+  engine: { idle: 750, redline: 6400, torque: [[750, 160], [1300, 290], [1700, 350], [4400, 353], [5300, 335], [6000, 285], [6400, 245], [6600, 190]], braking: 46, shake: 0.65 },
+  gearbox: { ratios: [4.69, 3.31, 3.01, 2.45, 1.92, 1.45, 1, 0.75, 0.62], reverse: 2.96, final: 3.17, shiftTime: 0.18, share: [0.7, 0.82] },
+  drag: 0.44,
+});
+
+export const GENTRA = car({
+  id: 'gentra',
+  tank: 60, // litres
+  range: 11, // kilometres with a full tank, scaled to a small town
+  flap: [3.6, 0.82], // fuel door on the right: metres behind the front bumper, height
+  name: 'Chevrolet Gentra',
+  about: 'Самая народная машина Узбекистана. Мотор 1.5 на 105 сил, передний привод: едет спокойно, зато проходит везде и прощает ошибки.',
+  credit: credit('Gentra', 'gentra-99f158337e2741ac9af2848675f9128a', 'uzb_rx7', 'uzbek_supra').replace('</a>, лицензия', '</a>, шины из <a href="https://sketchfab.com/3d-models/chevrolet-cobalt-ltz-2014-f91cbef731444f939e263041400216ca" target="_blank" rel="noopener">Chevrolet Cobalt LTZ 2014</a>, автор <a href="https://sketchfab.com/qsardor57913" target="_blank" rel="noopener">Q.SARDOR</a>, эмблема из <a href="https://sketchfab.com/3d-models/2021-chevrolet-malibu-2lz-premier-c1e8e127ce114b14a166e93100642424" target="_blank" rel="noopener">2021 Chevrolet Malibu 2LZ Premier</a>, автор <a href="https://sketchfab.com/twr422" target="_blank" rel="noopener">twr422</a>, лицензия'),
+  price: 0,
+  zeroToHundred: 12.0,
+  mass: 1245,
+  comHeight: 0.5,
+  comForward: 0.26,
+  wheelbase: 2.612,
+  axles: 0.106,
+  trackHalf: 0.728,
+  wheelRadius: 0.306,
+  length: 4.515,
+  outline: [[2.256, 0.26], [2.186, 0.496], [2.144, 0.605], [2.112, 0.656], [2.062, 0.701], [1.949, 0.766], [1.754, 0.817], [1.347, 0.852], [-1.184, 0.847], [-1.43, 0.838], [-1.924, 0.747], [-2.065, 0.703], [-2.119, 0.667], [-2.139, 0.636], [-2.204, 0.446], [-2.227, 0.275]],
+  levels: [0.2, 0.3, 0.76, 0.93],
+  roof: { y: 1.122, z: -0.372, half: [0.45, 0.17, 0.86] },
+  glass: [1.078, 0.378, -1.088, -1.698],
+  springs: { hz: [1.45, 1.6], bump: 0.33, rebound: 0.55, bar: [0.9, 0.45], up: 0.085, down: 0.09, centre: [0.06, 0.11], anti: 0.35, unsprung: [36, 34], tyre: 200000 },
+  grip: { front: 0.97, rear: 1.03 },
+  steer: { max: 34 * deg, wheelTurns: 1.35, lateralLimit: 8.8 },
+  brakes: { max: 11800, handbrake: 6200 },
+  drive: 'front',
+  engine: { idle: 800, redline: 6300, torque: [[800, 85], [1500, 118], [2500, 133], [3800, 141], [5000, 134], [5800, 127], [6300, 108], [6500, 80]], braking: 34, shake: 0.9 },
+  gearbox: { ratios: [4.449, 2.908, 1.893, 1.446, 1, 0.742], reverse: 2.871, final: 3.94, shiftTime: 0.28, share: [0.66, 0.88] },
+  drag: 0.4,
+});
+
+export const COBALT = car({
+  id: 'cobalt',
+  tank: 54, // litres
+  range: 11, // kilometres with a full tank, scaled to a small town
+  flap: [3.55, 0.84], // fuel door on the right: metres behind the front bumper, height
+  name: 'Chevrolet Cobalt',
+  about: 'Седан из Асаки на каждый день. Мотор 1.5 на 106 сил, автомат на шесть передач и мягкая подвеска: ямы проходит спокойно.',
+  credit: credit('Chevrolet Cobalt LTZ 2014', 'chevrolet-cobalt-ltz-2014-f91cbef731444f939e263041400216ca', 'Q.SARDOR', 'qsardor57913').replace('</a>, лицензия', '</a>, салон и эмблема из <a href="https://sketchfab.com/3d-models/2021-chevrolet-malibu-2lz-premier-c1e8e127ce114b14a166e93100642424" target="_blank" rel="noopener">2021 Chevrolet Malibu 2LZ Premier</a>, автор <a href="https://sketchfab.com/twr422" target="_blank" rel="noopener">twr422</a>, лицензия'),
+  price: 0,
+  zeroToHundred: 11.7,
+  mass: 1146,
+  comHeight: 0.52,
+  comForward: 0.24,
+  wheelbase: 2.688,
+  axles: 0.018,
+  trackHalf: 0.743,
+  wheelRadius: 0.322,
+  length: 4.479,
+  outline: [[2.249, 0.26], [2.208, 0.438], [2.148, 0.575], [2.036, 0.716], [1.95, 0.775], [1.764, 0.841], [-1.648, 0.846], [-1.875, 0.825], [-2.034, 0.799], [-2.083, 0.782], [-2.147, 0.736], [-2.182, 0.675], [-2.199, 0.615], [-2.238, 0.26]],
+  levels: [0.22, 0.31, 0.76, 0.93],
+  roof: { y: 1.155, z: -0.342, half: [0.41, 0.17, 0.963] },
+  glass: [1.28, 0.44, -1.18, -1.75],
+  springs: { hz: [1.42, 1.58], bump: 0.33, rebound: 0.55, bar: [0.9, 0.45], up: 0.09, down: 0.09, centre: [0.07, 0.12], anti: 0.35, unsprung: [36, 34], tyre: 200000 },
+  grip: { front: 0.97, rear: 1.03 },
+  steer: { max: 34 * deg, wheelTurns: 1.35, lateralLimit: 8.8 },
+  brakes: { max: 10900, handbrake: 5700 },
+  drive: 'front',
+  engine: { idle: 800, redline: 6300, torque: [[800, 80], [1500, 110], [2500, 123], [4000, 129], [5000, 126], [5800, 122], [6300, 103], [6500, 76]], braking: 33, shake: 0.9 },
+  gearbox: { ratios: [4.449, 2.908, 1.893, 1.446, 1, 0.742], reverse: 2.871, final: 3.94, shiftTime: 0.28, share: [0.66, 0.88] },
+  drag: 0.41,
+});
+
+export const M8 = car({
+  id: 'm8',
+  tank: 68, // litres
+  range: 9, // kilometres with a full tank, scaled to a small town
+  flap: [3.8, 0.9], // fuel door on the right: metres behind the front bumper, height
+  name: 'BMW M8 Competition',
+  about: 'Большое купе с мотором V8 на 625 сил. Полный привод отдаёт больше силы назад, поэтому разгон мощный, а корму можно повести.',
+  credit: credit('BMW M8 F92 Coupé Competition', 'bmw-m8-f92-coupe-competition-25d5b4f6d13e4217afa09bbf89f8d993', 'kevin (ケビン)', 'sohyalebret'),
+  price: 0,
+  zeroToHundred: 3.3,
+  mass: 1960,
+  comHeight: 0.47,
+  comForward: 0.1,
+  wheelbase: 2.811,
+  axles: 0.078,
+  trackHalf: 0.788,
+  wheelRadius: 0.348,
+  length: 4.867,
+  outline: [[2.446, 0.26], [2.204, 0.787], [2.146, 0.835], [1.966, 0.906], [1.887, 0.925], [1.717, 0.94], [-1.39, 0.944], [-1.616, 0.935], [-2.14, 0.841], [-2.165, 0.83], [-2.316, 0.663], [-2.334, 0.629], [-2.38, 0.374], [-2.39, 0.268]],
+  levels: [0.22, 0.31, 0.78, 0.94],
+  roof: { y: 1.089, z: -0.485, half: [0.52, 0.17, 0.849] },
+  glass: [0.814, 0.394, -1.164, -1.824],
+  springs: { hz: [1.7, 1.8], bump: 0.4, rebound: 0.62, bar: [1.05, 0.65], up: 0.07, down: 0.075, centre: [0.05, 0.1], anti: 0.4, unsprung: [48, 48], tyre: 310000 },
+  grip: { front: 1.12, rear: 1.2 },
+  steer: { max: 35 * deg, wheelTurns: 1.15, lateralLimit: 11.7 },
+  brakes: { max: 22800, handbrake: 9600 },
+  drive: 'all',
+  split: 0.4, // of the engine that goes to the front
+  engine: { idle: 750, redline: 7000, torque: [[750, 260], [1300, 560], [1800, 750], [5600, 750], [6000, 728], [6600, 640], [7000, 560], [7200, 400]], braking: 70, shake: 0.7 },
+  gearbox: { ratios: [5, 3.2, 2.143, 1.72, 1.313, 1, 0.823, 0.64], reverse: 3.478, final: 3.154, shiftTime: 0.1, share: [0.8, 0.95] },
+  drag: 0.48,
+});
+
+export const HILUX = car({
+  id: 'hilux',
+  tank: 80, // litres
+  range: 11, // kilometres with a full tank, scaled to a small town
+  flap: [3.9, 1.05], // fuel door on the right: metres behind the front bumper, height
+  name: 'Toyota Hilux',
+  about: 'Рамный пикап 2022 года с открывающимся кузовом. Дизель 2.8 на 204 силы и полный привод: бордюры и просёлок ему нипочём.',
+  credit: credit('2022 Toyota Hilux', '2022-toyota-hilux-82bd37c5065040098fb0b86e07fcb959', 'BHP3D', 'BHP3D'),
+  price: 0,
+  zeroToHundred: 10.4,
+  mass: 2110,
+  comHeight: 0.7,
+  comForward: 0.25,
+  wheelbase: 3.083,
+  axles: 0.134,
+  trackHalf: 0.79,
+  wheelRadius: 0.382,
+  length: 5.325,
+  outline: [[2.671, 0.26], [2.638, 0.405], [2.615, 0.458], [2.372, 0.804], [2.119, 0.94], [1.894, 0.959], [-1.74, 0.958], [-2.513, 0.873], [-2.549, 0.858], [-2.578, 0.834], [-2.609, 0.779], [-2.629, 0.696], [-2.668, 0.26]],
+  levels: [0.42, 0.52, 1.06, 1.26],
+  roof: { y: 1.505, z: 0.028, half: [0.52, 0.17, 0.761] },
+  glass: [1.353, 0.703, -0.883, -0.903],
+  springs: { hz: [1.45, 1.7], bump: 0.36, rebound: 0.58, bar: [1.2, 0.5], up: 0.11, down: 0.115, centre: [0.09, 0.2], anti: 0.4, unsprung: [58, 66], tyre: 260000 },
+  grip: { front: 0.95, rear: 0.99 },
+  steer: { max: 36 * deg, wheelTurns: 1.5, lateralLimit: 8 },
+  brakes: { max: 18600, handbrake: 12800 },
+  drive: 'all',
+  split: 0.4, // of the engine that goes to the front
+  engine: { idle: 750, redline: 4400, torque: [[750, 190], [1200, 320], [1600, 435], [2800, 438], [3400, 378], [4000, 300], [4400, 240], [4600, 170]], braking: 78, shake: 1.1 },
+  gearbox: { ratios: [3.6, 2.09, 1.488, 1, 0.687, 0.58], reverse: 3.732, final: 3.91, shiftTime: 0.25, share: [0.74, 0.9] },
+  drag: 0.78,
+});
+
 // the garage: the first one is where everybody starts. A new car goes in here
-export const CARS = [BMW, MERCEDES, LANDCRUISER, PORSCHE, AUDI, GT86, CLS, ETRON, GHOST, PHANTOM, INNOVA, R8, MUSTANG, SUPRA, GALLARDO];
+export const CARS = [BMW, COBALT, GENTRA, MALIBU, M8, HILUX, MERCEDES, LANDCRUISER, PORSCHE, AUDI, GT86, CLS, ETRON, GHOST, PHANTOM, INNOVA, R8, MUSTANG, SUPRA, GALLARDO];
 // what the others drive in the races: only numbers, they look like the cars in the car park
 const RIVALS = [SEDAN, HATCH, SUV];
 export const carById = (id) => [...CARS, ...RIVALS].find((c) => c.id === id);
@@ -662,6 +824,11 @@ export const RIMS = [
   ['magnum', 'Заводские', 'mustang'],
   ['supra', 'Заводские', 'supra'],
   ['cross', 'Заводские', 'gallardo'],
+  ['facet', 'Заводские', 'malibu'],
+  ['fan', 'Заводские', 'gentra'],
+  ['twelve', 'Заводские', 'cobalt'],
+  ['blade', 'Заводские', 'm8'],
+  ['duo', 'Заводские', 'hilux'],
   ['twin', 'Двойные спицы'],
   ['star', 'Пять лучей'],
   ['steel', 'Штампованные'],
@@ -703,6 +870,11 @@ const FIRST_LOOK = {
   mustang: { paint: 'blue', rim: 'magnum', rimColor: 'silver' },
   supra: { paint: 'cherry', rim: 'supra', rimColor: 'silver' },
   gallardo: { paint: 'orange', rim: 'cross', rimColor: 'black' },
+  malibu: { paint: 'navy', rim: 'facet', rimColor: 'silver' },
+  gentra: { paint: 'white', rim: 'fan', rimColor: 'silver' },
+  cobalt: { paint: 'silver', rim: 'twelve', rimColor: 'silver' },
+  m8: { paint: 'navy', rim: 'blade', rimColor: 'black' },
+  hilux: { paint: 'cherry', rim: 'duo', rimColor: 'silver' },
 };
 export const firstLook = (id) => ({ ...FIRST_LOOK[id], tint: 'factory', ...PLAIN_STYLE });
 

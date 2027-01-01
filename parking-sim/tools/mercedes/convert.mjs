@@ -167,7 +167,7 @@ function surfaces(mat, g, panel) {
       return out;
     }
     case 'salon':
-      return sorted(g, 'salon', ({ colour, y, z, ny }) => (lum(colour) < 42 ? 'm_belt' : y > 1.16 || (y > 1.0 && z < -0.6) ? 'headliner' : y < 0.36 && ny > 0.3 ? 'carpet' : y < 0.62 ? 'lower' : 'interior'));
+      return sorted(g, 'salon', ({ colour, x, y, z, ny }) => (lum(colour) < 42 ? 'm_belt' : y > 1.16 || (y > 1.0 && z < -0.6) || (y > 0.94 && z > 0.44 && Math.abs(x) > 0.6) ? 'headliner' : y < 0.36 && ny > 0.3 ? 'carpet' : y < 0.62 ? 'lower' : 'interior'));
     case 'inside_gauges': {
       const out = [];
       for (const i of islands(g)) {

@@ -563,7 +563,7 @@ body:not(.race-mode) .race-only { display: none; }
 .pickcar i { position: absolute; top: 4px; right: 6px; font: 700 13px/1 var(--sign-font); }
 .pickcar[aria-pressed='true'] { border-color: #ffc928; background: linear-gradient(#7a6a35, #574c2a); }
 .pickcar.locked img { opacity: 0.55; }
-.touch .cars { grid-template-columns: none; grid-template-rows: auto auto; grid-auto-flow: column; grid-auto-columns: 118px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
+.touch .cars { grid-template-columns: none; grid-template-rows: auto auto; grid-auto-flow: column; grid-auto-columns: 130px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
 .touch .pickcar b { font-size: 16px; }
 .touch .cars::-webkit-scrollbar { display: none; }
 .need { display: inline-flex; align-items: center; gap: 3px; font: 800 17px/1 var(--sign-font); }

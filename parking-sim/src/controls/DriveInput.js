@@ -24,6 +24,7 @@ export class DriveInput {
     this.lever = false; // on-screen selector: true = reverse
     this.throttle = 0;
     this.brake = 0;
+    this.keys = 0; // the wheel as the keys have turned it, -1..1
 
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -146,8 +147,8 @@ export class DriveInput {
     }
   }
 
-  /** @param manual gears are changed by hand: then S only brakes @param quick how fast the gas key goes down, by the mode @returns the input for VehiclePhysics.step */
-  read(dt, reversing, manual, quick = 1) {
+  /** @param manual gears are changed by hand: then S only brakes @param mode of driving: how fast the keys press the gas and turn the wheel @returns the input for VehiclePhysics.step */
+  read(dt, reversing, manual, { quick, steer: { hands } }) {
     const carReverse = reversing && !manual;
     const h = this.held;
     const ease = (v, goal, up) => v + clamp(goal - v, -6 * dt, up * dt);
@@ -163,11 +164,16 @@ export class DriveInput {
     const brk = this.touch ? this.pedals.brake : +h.has('down');
     this.throttle = ease(this.throttle, gas, swapped ? 3.2 : dose(this.throttle));
     this.brake = ease(this.brake, brk, swapped ? dose(this.brake) : 3.2);
+    // a key turns the wheel the way two hands do: not at once, and a short tap is a small correction
+    const wanted = +h.has('left') - +h.has('right');
+    const on = wanted * this.keys >= 0 && wanted;
+    this.keys += clamp(wanted - this.keys, -hands[on ? 0 : 1] * dt, hands[on ? 0 : 1] * dt);
+    if (this.touch) this.keys = this.wheel;
     if (!this.touch) this.lever = reversing; // hand the current gear over when switching devices
     return {
       throttle: this.throttle,
       brake: this.brake,
-      steer: this.touch ? this.wheel : +h.has('left') - +h.has('right'),
+      steer: this.keys,
       handbrake: this.touch ? this.pedals.hand : h.has('hand'),
       autoReverse: !this.touch && !manual,
       reverse: this.lever,

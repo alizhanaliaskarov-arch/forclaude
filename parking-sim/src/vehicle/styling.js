@@ -57,6 +57,11 @@ export const FITTING = {
   mustang: { brand: 'Mustang', number: '69', own: true, side: [0.44, 0.74, 0.4], heights: [-5, 4], seat: { z: -2.1, y: [0.946, 0.946, 0.946, 0.946, 0.946] }, front: [1.227, 1.223, 0.934, 0.36], rear: [1.255, 1.017, 1.018, 0.87] },
   supra: { brand: 'Supra', number: '94', own: true, side: [0.42, 0.7, 0.36], heights: [-7, 3], seat: { z: -1.94, y: [0.975, 0.966, 0.954, 0.954, 0.911] }, front: [1.21, 1.169, 0.883, 0.71], rear: [1.196, 0.985, 0.963, 0.86] },
   gallardo: { brand: 'Gallardo', number: '10', side: [0.36, 0.58, 0.32], heights: [-3, 3], seat: { z: -1.91, y: [0.898, 0.897, 0.89, 0.882, 0.87] }, front: [1.1, 1.079, 0.782, 1.05], rear: [0.905, 0.88, 0.88, 0.64] },
+  malibu: { brand: 'Malibu', number: '21', side: [0.42, 0.8, 0.36], heights: [-6, 4], seat: { z: -2.117, y: [1.114, 1.109, 1.094, 1.082, 1.074] }, front: [1.381, 1.366, 0.994, 0.79], rear: [1.37, 1.122, 1.105, 0.73] },
+  gentra: { brand: 'Gentra', number: '15', side: [0.38, 0.74, 0.32], heights: [-6, 4], seat: { z: -1.907, y: [1, 0.995, 0.987, 0.982, 0.964] }, front: [1.308, 1.286, 0.944, 0.7], rear: [1.327, 1.027, 1.016, 0.61] },
+  cobalt: { brand: 'Cobalt', number: '24', side: [0.38, 0.74, 0.32], heights: [-6, 4], seat: { z: -1.939, y: [1.079, 1.078, 1.075, 1.071, 1.066] }, front: [1.352, 1.33, 0.929, 0.84], rear: [1.366, 1.091, 1.087, 0.57] },
+  m8: { brand: 'BMW', number: '8', side: [0.42, 0.7, 0.34], heights: [-5, 4], seat: { z: -2.083, y: [1.037, 1.035, 1.024, 1.01, 0.991] }, front: [1.213, 1.257, 1.012, 0.42], rear: [1.242, 1.066, 1.069, 0.66] },
+  hilux: { brand: 'HILUX', number: '4', side: [0.62, 1.0, 0.36], heights: [-5, 7], seat: { z: -2.312, y: [0.799, 0.789, 0.797, 0.792, 0.793] }, front: [1.692, 1.677, 1.288, 0.65], rear: [1.666, 1.533, 1.533, 0.02] },
 };
 /** What to call it on this car. */
 export const nameOn = (id, item) => (item.id === 'none' && FITTING[id].own ? 'Заводской' : item.id === 'own' ? FITTING[id].brand : item.id === 'sport' ? `Надпись «${FITTING[id].brand}»` : item.name);

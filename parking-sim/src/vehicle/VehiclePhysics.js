@@ -94,6 +94,7 @@ export class VehiclePhysics {
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.steer = 0; // -1..1, + = left
+    this.rack = 0; // how fast it changes
     this.speed = 0;
     this.lateral = 0;
     this.forward = 0;
@@ -210,7 +211,15 @@ export class VehiclePhysics {
     const { rate, beyond } = mode.steer;
     const out = Math.abs(goal) >= Math.abs(this.steer) && goal * this.steer >= 0;
     const pace = !out ? rate[1] : Math.abs(this.steer) * max > best - 0.005 ? beyond : rate[0];
-    this.steer += clamp(goal - this.steer, -pace * dt, pace * dt);
+    // hands have weight: the rack gets moving and comes to rest smoothly, it never starts or stops dead
+    const gap = goal - this.steer;
+    const force = pace / mode.steer.ease;
+    const speed = Math.sign(gap) * Math.min(pace, Math.sqrt(1.6 * force * Math.abs(gap)), Math.abs(gap) / dt);
+    this.rack += clamp(speed - this.rack, -force * dt, force * dt);
+    if (Math.abs(this.rack * dt) >= Math.abs(gap) && this.rack * gap >= 0) {
+      this.steer = goal;
+      this.rack = speed;
+    } else this.steer += this.rack * dt;
     // Ackermann: the inner wheel turns tighter than the outer one
     const t = Math.tan(this.steer * max + this.pull);
     const ack = (x) => Math.atan((spec.wheelbase * t) / (spec.wheelbase - x * t));

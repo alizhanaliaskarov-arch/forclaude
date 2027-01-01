@@ -158,7 +158,7 @@ export function onScreen(windows, even = false) {
     return ray.intersectObject(screenGlass, true)[0]?.point;
   };
   const found = (x) => {
-    for (let z = 1.2; z > 0; z -= 0.01) if (onGlass(x, z)) return z;
+    for (let z = 2; z > 0; z -= 0.01) if (onGlass(x, z)) return z;
     throw new Error('no windscreen at ' + x);
   };
   const [near, far] = even ? [found(0.05), found(0.55)] : [];

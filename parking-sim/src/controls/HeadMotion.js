@@ -2,8 +2,8 @@
 // really does: braking throws it forward, a bend leans it outwards, bumps make it nod, a crash
 // jerks it. Plain numbers without rendering. Car axes: x = left, y = up, z = forward.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const LIMIT = { x: 0.07, y: 0.035, z: 0.1 }; // metres; keeps the eyes inside the cabin
-const SPRING = { x: [12, 0.55], y: [17, 0.35], z: [12, 0.5] }; // stiffness as rad/s, damping
+const LIMIT = { x: 0.05, y: 0.025, z: 0.09 }; // metres; keeps the eyes inside the cabin
+const SPRING = { x: [12, 0.85], y: [18, 0.6], z: [12, 0.8] }; // stiffness as rad/s, damping
 const TURN = [16, 0.28]; // of the jolt after a crash
 const HARD = 90; // m/s²: more than that in one step is a crash, see hit()
 
@@ -65,7 +65,7 @@ export class HeadMotion {
 
     // eyes go where the road goes; creeping into a parking place they stay on the bonnet
     const eager = clamp((this.speed - 2) / 6, 0, 1) * (vz > 0 ? 1 : 0);
-    this.look += (clamp(turn * 0.2 + steer * 0.12, -0.2, 0.2) * eager - this.look) * (1 - Math.exp(-dt * 3));
+    this.look += (clamp(turn * 0.2 + steer * 0.05, -0.18, 0.18) * eager - this.look) * (1 - Math.exp(-dt * 2.4));
 
     const t = this.time;
     const road = clamp(this.speed / 38, 0, 1) * 0.0004 + clamp(this.speed / 9, 0, 1) * rough * 0.004;
@@ -80,7 +80,7 @@ export class HeadMotion {
       z,
       pitch: z * 0.32 - y * 0.35 + this.jolt.pitch + road * wobble(t * 3.6, 5), // + = down
       yaw: this.jolt.yaw + road * 0.4 * wobble(t * 2.6, 9), // + = to the left
-      roll: -x * 0.55 + this.jolt.roll + road * 0.8 * wobble(t * 3, 3), // + = head tilts to the right
+      roll: -x * 0.42 + this.jolt.roll + road * 0.8 * wobble(t * 3, 3), // + = head tilts to the right
       look: this.look,
     };
   }

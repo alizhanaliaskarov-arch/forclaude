@@ -32,6 +32,8 @@ and stage 37 (a completely new city for free driving, 4 x 4 km; see docs/METRO.m
 a twelfth car, an Audi R8 with the cabin of the Audi A5, a Ford Mustang Mach 1 of 1969, a
 Toyota Supra of 1994 and a Lamborghini Gallardo of 2010, both with the cabin of the Audi A5.
 Stage 37: a new model of tyres and slides (every wheel turns and slides by itself, five kinds of tyres, stability control).
+Five more cars: Chevrolet Malibu, Gentra and Cobalt as they drive in Uzbekistan, a BMW M8 Competition and a Toyota Hilux.
+Stage 38: twenty cars; daylight that falls into the cabins through their windows; a steering wheel that moves the way hands move it.
 
 ## Run
 
@@ -101,7 +103,7 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   With rules of their own: a quarter mile and a duel against one rival, a knockout where the last of every lap is out, gates that add
   seconds to a clock. The rivals of the first three are matched to the player's car. A cup adds up the points of three races. Gold, silver and bronze pay a prize once,
   a better medal pays the difference. A cone costs 2 s, a touched car 5 s. Afterwards the car is repaired for free.
-- The garage («Гараж») has fifteen cars, from a Toyota Innova to a six-metre Rolls-Royce Phantom and an electric Audi RS e-tron GT, all yours from the start. Paint, rims and window tints are free. The «Тюнинг» tab improves the chosen car.
+- The garage («Гараж») has twenty cars, from a Chevrolet Cobalt to a six-metre Rolls-Royce Phantom and an electric Audi RS e-tron GT, all yours from the start. Paint, rims and window tints are free. The «Тюнинг» tab improves the chosen car.
   The «Стайлинг» tab changes its looks: how high they sit, spoilers, stickers and words on the glass. 
 - «Погода» sets the hour (day, sunset, night) and the weather (clear, cloudy, rain, fog), from the start screen or from the pause;
   it can also change before every drive. In the rain ordinary tyres hold 18% less, contests against the clock allow 8% more time.
@@ -235,8 +237,8 @@ src/world/                    what the city is drawn with:
 tools/traffic/make.mjs        makes parked.glb, the light cars of the car park, the traffic and the races, from the player's models
 tools/mercedes/               the same for the Mercedes: pictures.py, then convert.mjs
 tools/landcruiser/convert.mjs the same for the Land Cruiser
-tools/porsche, audi, r8, mustang, supra, gallardo, gt86, cls, etron, ghost, phantom, innova  the same for the other cars
-tools/cars/                   what these share: lists, builder, measuring
+tools/porsche, audi, r8, mustang, supra, gallardo, gt86, cls, etron, ghost, phantom, innova, malibu, gentra, cobalt, m8  the same for the other cars
+tools/cars/                   what these share: lists, builder, measuring (measure, numbers), unpacking a .glb (plain)
 tools/bmw/convert.mjs         turns the downloaded BMW into public/models/bmw.glb
 tools/blender/                make_cars.py: generates wheels.glb (and, by name, the former cars). car_specs (numbers), player_car (the body), cabin (everything inside), panels (doors, bonnet, boot), wheels, carlib
 tools/outline.mjs             measures a model's outline for src/vehicle/specs.js

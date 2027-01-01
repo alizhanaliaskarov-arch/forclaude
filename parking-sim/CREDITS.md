@@ -134,5 +134,47 @@ Changes: scaled, fewer triangles, materials replaced, doors and both lids open. 
 badge replaced. Live instruments, screen, wipers, number plates and a luggage tub added. See `tools/gallardo/convert.mjs`.
 Lamborghini and Gallardo are trademarks of their owner; there is no connection to the company.
 
+## Chevrolet Malibu
+
+This work is based on "2021 Chevrolet Malibu 2LZ Premier"
+(https://sketchfab.com/3d-models/2021-chevrolet-malibu-2lz-premier-c1e8e127ce114b14a166e93100642424)
+by twr422 (https://sketchfab.com/twr422), licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+Changes: scaled, fewer triangles, materials replaced, doors and both lids open. Live instruments, screen, wipers, number plates,
+wheel arches and engine added. See `tools/malibu/`.
+
+## Chevrolet Gentra
+
+This work is based on "Gentra" (https://sketchfab.com/3d-models/gentra-99f158337e2741ac9af2848675f9128a)
+by uzb_rx7 (https://sketchfab.com/uzbek_supra), licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+Changes: scaled, fewer triangles, materials replaced, doors and both lids open, aerials left out. Its tyres are those of
+"Chevrolet Cobalt LTZ 2014" by Q.SARDOR, its badges those of "2021 Chevrolet Malibu 2LZ Premier" by twr422 (both here, CC BY 4.0).
+Live instruments, screen, wipers and number plates added. See `tools/gentra/convert.mjs`.
+
+## Chevrolet Cobalt
+
+This work is based on "Chevrolet Cobalt LTZ 2014"
+(https://sketchfab.com/3d-models/chevrolet-cobalt-ltz-2014-f91cbef731444f939e263041400216ca)
+by Q.SARDOR (https://sketchfab.com/qsardor57913), licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+Changes: scaled, fewer triangles, materials replaced, doors and both lids open. Its cabin gave way to the one of
+"2021 Chevrolet Malibu 2LZ Premier" by twr422 (see above, CC BY 4.0), made narrower; the badges come from there, too.
+Live instruments, wipers and number plates added. See `tools/cobalt/convert.mjs`.
+Chevrolet, Malibu, Gentra and Cobalt are trademarks of their owners; there is no connection to the companies.
+
+## BMW M8
+
+This work is based on "BMW M8 F92 Coupé Competition"
+(https://sketchfab.com/3d-models/bmw-m8-f92-coupe-competition-25d5b4f6d13e4217afa09bbf89f8d993)
+by kevin (ケビン) (https://sketchfab.com/sohyalebret), licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+Changes: one of its equipments chosen, fewer triangles, materials replaced, doors and both lids open. Live instruments, screen,
+wipers, badges and number plates added. See `tools/m8/convert.mjs`.
+
+## Toyota Hilux
+
+This work is based on "2022 Toyota Hilux"
+(https://sketchfab.com/3d-models/2022-toyota-hilux-82bd37c5065040098fb0b86e07fcb959)
+by BHP3D, licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+Changes: scaled, fewer triangles, materials replaced, the dashboard turned round for driving on the right, doors and bonnet open.
+Live instruments, screen, wipers and number plates added. See `tools/hilux/convert.mjs`.
+
 The parked cars, the traffic and the rivals in the races are lighter versions of the BMW, the Mercedes and the Land Cruiser, made by `tools/traffic/make.mjs`.
 The same licences and credits apply to them.

@@ -1,6 +1,7 @@
 // Materials and small painted textures shared by the player's car and the parked cars.
 // Blender exports every surface with a material name; the names below are that contract.
 import * as THREE from 'three';
+import { share } from '../world/ambience.js';
 import { mulberry32, makeCanvas, normalFromHeight } from '../world/textures.js';
 import BMW_PICTURES from './bmwPictures.js';
 import MERCEDES_PICTURES from './mercedesPictures.js';
@@ -207,20 +208,27 @@ function pileNormal() {
   return canvasTexture(normalFromHeight(Float32Array.from({ length: N * N }, () => rnd()), N, 1.1), { srgb: false, repeat: true });
 }
 
-function grainNormal() {
-  const N = 128;
-  const rnd = mulberry32(5);
+/** Hide: small cells with creases between them, no two alike. 27 cells on a tile of 55 mm. */
+function leatherNormal(N) {
+  const rnd = mulberry32(17);
+  const K = 24;
+  const dots = Array.from({ length: K * K }, () => [0.15 + rnd() * 0.7, 0.15 + rnd() * 0.7, rnd()]);
   const h = new Float32Array(N * N);
-  for (let i = 0; i < h.length; i++) h[i] = rnd();
-  const s = new Float32Array(h.length); // blurred once: soft-touch plastic, not sandpaper
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
-      let v = 0;
-      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) v += h[((y + b + N) % N) * N + ((x + a + N) % N)];
-      s[y * N + x] = v / 9;
+      const [u, v] = [(x / N) * K, (y / N) * K];
+      const [i, j] = [Math.floor(u), Math.floor(v)];
+      let [one, two, own] = [9, 9, 0];
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const d = dots[((j + b + K) % K) * K + ((i + a + K) % K)];
+        const r = Math.hypot(i + a + d[0] - u, j + b + d[1] - v);
+        if (r < one) [two, one, own] = [one, r, d[2]];
+        else if (r < two) two = r;
+      }
+      h[y * N + x] = Math.min(1, (two - one) * 2.6) * (0.75 + 0.25 * own);
     }
   }
-  return canvasTexture(normalFromHeight(s, N, 1.4), { srgb: false, repeat: true });
+  return canvasTexture(normalFromHeight(h, N, N > 128 ? 1.5 : 1.1), { srgb: false, repeat: true, anisotropy: 8 });
 }
 
 /** Soft dark spot that sits under a car, where the sky light does not reach. */
@@ -294,6 +302,7 @@ const picture = (name, repeat = false, srgb = true) =>
 function plainMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, emissive: 0xffffff, emissiveIntensity: 0.1 });
   m.onBeforeCompile = (sh) => {
+    share(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aFinish;\nvarying vec2 vFinish;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = aFinish;');
@@ -316,11 +325,11 @@ export function carMaterials(paintColor, { detail, shows = {}, id = '' }) {
   const phys = (o) => new THREE.MeshPhysicalMaterial(o);
   const high = detail === 'high';
   const led = once('led', ledTexture);
-  const grain = high ? once('grain', grainNormal) : null;
   const C = cabinOf(id);
   const fabric = once('fabric' + C.fabric, () => fabricNormal(C.fabric));
   const decor = DECOR[C.decor];
-  const soft = { normalMap: grain, normalScale: new THREE.Vector2(0.3, 0.3), envMapIntensity: 0.75 };
+  const leather = once('leather', () => leatherNormal(high ? 256 : 128));
+  const soft = { normalMap: leather, normalScale: new THREE.Vector2(0.45, 0.45), envMapIntensity: 0.75 };
   const glow = (map, k) => std({ color: 0x000000, roughness: 0.22, emissive: 0xffffff, emissiveMap: map ?? null, emissiveIntensity: k });
   const sidewall = once('sidewall', () => sidewallTexture(high ? 2048 : 1024));
   const paint = () => phys({ color: paintColor, metalness: 0.4, roughness: 0.46, specularIntensity: 0.25, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.9 });
@@ -384,7 +393,7 @@ const OWN = {
     m_leather: std({ color: C.seat, roughness: 0.56, ...soft }),
     m_perforated: std({ color: 0xffffff, map: picture('perforated', true), roughness: 0.62 }),
     m_suede: std({ color: 0xc9ced6, map: picture('suede', true), roughness: 1, envMapIntensity: 0.6 }),
-    m_buttons: std({ color: 0xffffff, map: picture('buttons'), emissive: 0xffffff, emissiveMap: picture('buttons'), emissiveIntensity: 0.25, roughness: 0.3 }),
+    m_buttons: std({ color: 0xffffff, map: picture('bmwButtons'), emissive: 0xffffff, emissiveMap: picture('bmwButtons'), emissiveIntensity: 0.25, roughness: 0.3 }),
     m_laser: phys({ color: 0x16243a, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.55, clearcoat: 1 }),
     m_disc: std({ color: 0xffffff, map: picture('disc'), roughness: 0.32, metalness: 0.75 }),
   }),
@@ -424,6 +433,12 @@ OWN.mustang = (kit) => ({
 
 /** Prepares one exported mesh for its material: uvs and shadow flags. */
 /** The big wing is painted like the body, but gives way to other spoilers: a surface of its own. */
+const BULBS = (kit) => ({
+  taillight: kit.phys({ color: 0x960b0e, roughness: 0.15, clearcoat: 1, emissive: 0xff1a14, emissiveIntensity: 0.55 }),
+  brake_light: kit.phys({ color: 0x8c0a0d, roughness: 0.15, clearcoat: 1, emissive: 0xff1a10, emissiveIntensity: 0 }),
+});
+OWN.gentra = (kit) => ({ ...OWN.landcruiser(kit), ...BULBS(kit) });
+OWN.cobalt = OWN.gentra;
 OWN.supra = (kit) => ({
   ...OWN.landcruiser(kit),
   taillight: kit.phys({ color: 0x960b0e, roughness: 0.15, clearcoat: 1, emissive: 0xff1a14, emissiveIntensity: 0.55 }),

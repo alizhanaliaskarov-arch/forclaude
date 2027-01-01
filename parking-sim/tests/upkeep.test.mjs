@@ -101,7 +101,7 @@ for (const spec of CARS) {
   const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
   const list = JSON.parse(json.nodes.find((n) => n.extras?.panels).extras.panels);
   const panels = new Panels(list);
-  const want = { bmw: 4, mercedes: 6, landcruiser: 6, porsche: 4, audi: 6, gt86: 4, cls: 6, etron: 6, ghost: 6, phantom: 6, innova: 6, r8: 4, mustang: 4, supra: 4, gallardo: 4 }[spec.id]; // two or four doors, bonnet, boot
+  const want = { bmw: 4, mercedes: 6, landcruiser: 6, porsche: 4, audi: 6, gt86: 4, cls: 6, etron: 6, ghost: 6, phantom: 6, innova: 6, r8: 4, mustang: 4, supra: 4, gallardo: 4, malibu: 6, gentra: 6, cobalt: 6, m8: 4, hilux: 6 }[spec.id]; // two or four doors, bonnet, boot
   check(`${spec.id}: ${want} parts open`, panels.names.length === want, panels.names.join(' '));
   const open = run([], spec);
   check(`${spec.id}: all the way in the open`, panels.items.every((p) => roomFor(p, spec, open.sim) === 1), panels.items.map((p) => roomFor(p, spec, open.sim).toFixed(1)).join(' '));

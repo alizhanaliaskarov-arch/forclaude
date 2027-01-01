@@ -26,6 +26,11 @@ const EXPECT = {
   mustang: { hundred: [5.4, 7.2], stop: [32, 48], top: [185, 240], circle: [8, 13], grip: [0.6, 1.2], roll: [1, 7] },
   supra: { hundred: [4.5, 5.9], stop: [30, 44], top: [235, 280], circle: [8, 12], grip: [0.75, 1.35], roll: [0.6, 5] },
   gallardo: { hold: 4.5, hundred: [3.2, 4.3], stop: [28, 42], top: [280, 335], circle: [8, 12.2], grip: [0.85, 1.45], roll: [0.3, 4.5] },
+  malibu: { hundred: [6.2, 8.2], stop: [32, 47], top: [205, 265], circle: [8, 12.6], grip: [0.65, 1.2], roll: [1, 6.5] },
+  gentra: { hundred: [10.5, 14], stop: [33, 48], top: [165, 215], circle: [8, 12], grip: [0.6, 1.1], roll: [0.8, 6.5] },
+  cobalt: { hundred: [10, 14], stop: [33, 48], top: [165, 215], circle: [8, 12], grip: [0.6, 1.1], roll: [0.8, 6.5] },
+  m8: { hundred: [2.9, 3.9], stop: [29, 43], top: [270, 335], circle: [8, 12.6], grip: [0.8, 1.4], roll: [0.5, 5] },
+  hilux: { hundred: [9, 12.5], stop: [34, 50], top: [160, 205], circle: [9, 14], grip: [0.55, 1.05], roll: [1.2, 8] },
 };
 let spec;
 let expect;

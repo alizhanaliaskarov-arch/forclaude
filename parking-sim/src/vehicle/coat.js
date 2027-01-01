@@ -75,6 +75,28 @@ export function coat(material, name, uniforms) {
   material.customProgramCacheKey = () => `${key}-coat${kind}`;
 }
 
+/** Grain that is as fine everywhere: the side from which it is laid on is chosen for each point and not for each corner. @param metres of one tile */
+export function grain(material, metres) {
+  const before = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.onBeforeCompile = (sh, renderer) => {
+    before.call(material, sh, renderer);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGrainAt, vGrainN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainAt = position; vGrainN = normal;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vGrainAt, vGrainN;
+vec2 grainUv() {
+  vec3 a = abs(vGrainN);
+  return (a.x > a.y && a.x > a.z ? vGrainAt.zy : a.y > a.z ? vGrainAt.xz : vGrainAt.xy) / ${metres.toFixed(4)};
+}`)
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('vNormalMapUv', 'grainUv()'))
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replaceAll('vNormalMapUv', 'grainUv()'));
+  };
+  material.customProgramCacheKey = () => `${key}-grain${metres}`;
+}
+
 /** For the shadow, so that an open door casts one of its own. */
 export function shadowCoat(uniforms) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });

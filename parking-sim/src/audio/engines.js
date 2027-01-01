@@ -49,6 +49,16 @@ export const ENGINES = {
   supra: { ...FOUR, at: even(6), pipe: [0, 0, 0, 0, 0, 0], length: [6.9], ring: 0.56, body: [[98, 3, 1.05], [246, 4, 0.9], [700, 4, 0.42]], cut: 2300, uneven: 0.05, tick: 0.04, breath: 0.42, turbo: 1, pops: 0.9, loud: 1.2 },
   // an Italian V10 with an even beat: brighter and rawer than the German one
   gallardo: { ...FOUR, at: even(10), pipe: [0, 0, 0, 0, 0, 1, 1, 1, 1, 1], length: [3.7, 4.0], ring: 0.62, body: [[165, 3, 0.85], [440, 4, 1.05], [1350, 4, 0.75]], cut: 4000, uneven: 0.07, tick: 0.05, breath: 0.55, pops: 1.1, loud: 1.3 },
+  // a quiet turbocharged four in a big saloon
+  malibu: { ...FOUR, length: [7.1], ring: 0.44, body: [[98, 3, 1], [228, 4, 0.65], [640, 4, 0.28]], cut: 1500, uneven: 0.05, tick: 0.025, breath: 0.3, turbo: 0.5, loud: 0.9 },
+  // a small honest four: thin and a little rough
+  gentra: { ...FOUR, length: [5.9], ring: 0.48, body: [[122, 3, 0.9], [284, 4, 0.6], [680, 4, 0.28]], cut: 1650, uneven: 0.1, tick: 0.09, breath: 0.3, loud: 0.95 },
+  // the same small four, a touch smoother
+  cobalt: { ...FOUR, length: [5.7], ring: 0.48, body: [[118, 3, 0.9], [290, 4, 0.55], [700, 4, 0.26]], cut: 1600, uneven: 0.08, tick: 0.08, breath: 0.3, loud: 0.92 },
+  // a V8 with its turbines between the banks: smoother than the AMG, sharper at the top
+  m8: { ...V8, length: [7.4, 8.1], ring: 0.56, body: [[80, 3, 1.05], [196, 3.5, 0.9], [560, 4, 0.5]], cut: 2600, uneven: 0.06, breath: 0.36, turbo: 0.55, pops: 1, loud: 1.2 },
+  // a working diesel
+  hilux: { ...DIESEL, knock: 0.42, loud: 1.05 },
   sedan: FOUR,
   hatch: { ...FOUR, length: [5.3], body: [[136, 3, 0.9], [310, 4, 0.6], [740, 5, 0.28]], cut: 1700 },
   suv: { ...FOUR, at: even(6), pipe: [0, 1, 0, 1, 0, 1], length: [7, 7.9], body: [[104, 3, 1], [236, 4, 0.6], [560, 5, 0.25]], cut: 1500, uneven: 0.06 },

@@ -8,6 +8,7 @@ import { TrafficBodies } from '../src/city/TrafficBodies.js';
 import { setHere } from '../src/city/here.js';
 import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { CARS } from '../src/vehicle/specs.js';
+import { wheelFor } from '../src/vehicle/modes.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 import { carSolids } from '../src/world/ParkedCars.js';
 import { mulberry32 } from '../src/world/random.js';
@@ -84,7 +85,7 @@ function trip(spec, from, spot, count = 0, seed = 1) {
     traffic.step(STEP, p, () => true);
     bodies.watch(traffic, p);
     const gap = Math.max(4, Math.hypot(aim.x - p.x, aim.z - p.z));
-    car.step(STEP, { throttle: want > p.speed ? Math.min(0.75, (want - p.speed) * 0.4) : 0, brake: want < p.speed - 0.4 ? Math.min(1, (p.speed - want) * 0.35) : 0, steer: Math.max(-1, Math.min(1, Math.atan((2 * spec.wheelbase * Math.sin(err)) / gap) / spec.steer.max)), handbrake: false, autoReverse: false, reverse: false });
+    car.step(STEP, { throttle: want > p.speed ? Math.min(0.75, (want - p.speed) * 0.4) : 0, brake: want < p.speed - 0.4 ? Math.min(1, (p.speed - want) * 0.35) : 0, steer: wheelFor(spec, Math.atan((2 * spec.wheelbase * Math.sin(err)) / gap), p.speed, 1, car.mode), handbrake: false, autoReverse: false, reverse: false });
     physics.world.step();
     car.afterStep();
     const hit = car.touching();

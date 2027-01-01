@@ -216,13 +216,15 @@ for (const spec of CARS.filter((s) => !only.length || only.includes(s.id))) {
     const r = drift(spec);
     const info = `thrown to ${r.kick.toFixed(0)}, held ${r.low.toFixed(0)}..${r.high.toFixed(0)} deg for ${r.slid.toFixed(1)} s, ${(r.counter * 100).toFixed(0)}% of the lock the other way, at ${r.fast.toFixed(0)} km/h, straight after ${r.out.toFixed(1)} s`;
     // a van with 100 hp per ton does not keep the wheels spinning: its tail comes out with the handbrake only
-    if (horses(spec) / spec.mass < 0.11) say('DRIFT: too weak to hold a slide with the gas', r.kick > 5, info);
+    // neither does a front-wheel drive: its gas pulls the car straight again
+    const powered = spec.drive !== 'front' && horses(spec) / spec.mass >= 0.11;
+    if (!powered) say('DRIFT: with little power the handbrake or the gas still brings the tail out', r.kick > 5 || (r.slid > 6 && r.low > 6), info);
     else say('DRIFT: hands and gas hold the slide', r.slid > 6 && r.low > 6 && r.high < 45, info);
     say('DRIFT: and take the car out of it', r.out < 4 && r.tilt < 10, info);
     // the three ways it can be set in the garage
     const ways = DRIFTS.map((d) => drift(spec, { mode: modeOf({ mode: 'drift', ...d.set }), tail: d.set.tail, target: 38 }));
     const told = ways.map((w, i) => `${DRIFTS[i].id} ${w.low.toFixed(0)}..${w.high.toFixed(0)} deg at ${w.fast.toFixed(0)} km/h, out in ${w.out.toFixed(1)} s`).join(', ');
-    if (horses(spec) / spec.mass >= 0.11) say('DRIFT: each preset holds a slide and lets go of it, the last one slides deepest', ways.every((w) => w.slid > 6 && w.low > 10 && w.high < 50 && w.out < 4) && ways[2].low + ways[2].high > ways[0].low + ways[0].high, told);
+    if (powered) say('DRIFT: each preset holds a slide and lets go of it, the last one slides deepest', ways.every((w) => w.slid > 6 && w.low > 10 && w.high < 50 && w.out < 4) && ways[2].low + ways[2].high > ways[0].low + ways[0].high, told);
     // who never turns the wheel back is turned round
     const { run, angle, to, done } = drive(spec, { mode: 'drift' });
     to(14);

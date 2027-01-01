@@ -348,6 +348,7 @@ export class Builder {
       if (this.doubled.includes(name)) g = single(g);
       if (name.startsWith('mirror_') || name === 'screen' || name === 'gauges') g = facing(g);
       g = lighter(g, this.error[name] ?? 0.0005, false, BEND[name], this.dense);
+      if (name === 'paint') g = righted(g);
       const r = (this.report[name] ??= [0, 0]);
       r[0] += before;
       r[1] += g.index.count / 3;
@@ -548,4 +549,140 @@ export class Builder {
     this.put('m_dark', pipe([[0.14 - half, y - 0.1, m + 0.05], [0.18 - half, y - 0.06, m - 0.15], [-0.25, y - 0.05, m - 0.27], [-0.05, y - 0.05, m - 0.29]], 0.045, 20));
     this.put('m_black', block(0.05 - half, half - 0.05, floor + 0.03, y - 0.03, z1 - 0.07, z1 - 0.01, 0.02));
   }
+}
+
+/** New normals for a surface whose own are uneven: smooth across edges that bend less than `crease` degrees.
+ * @param keep how much of the original normal stays (0..1) */
+export function smooth(g, crease = 32, keep = 0) {
+  const flat = g.index ? g.toNonIndexed() : g;
+  const { position: p, normal: n } = flat.attributes;
+  const count = p.count / 3;
+  const [a, b, c, e1, e2] = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
+  const face = new Float32Array(count * 3);
+  const corners = new Map(); // place -> [face, weight]
+  const at = new Array(count * 3);
+  for (let f = 0; f < count; f++) {
+    const v = [a, b, c].map((x, k) => x.fromBufferAttribute(p, f * 3 + k));
+    const cross = e1.subVectors(b, a).cross(e2.subVectors(c, a));
+    const area = cross.length();
+    cross.divideScalar(area || 1);
+    // wound the other way round here and there
+    if (cross.x * n.getX(f * 3) + cross.y * n.getY(f * 3) + cross.z * n.getZ(f * 3) < 0) cross.negate();
+    cross.toArray(face, f * 3);
+    v.forEach((x, k) => {
+      const u = e1.subVectors(v[(k + 1) % 3], x);
+      const w = e2.subVectors(v[(k + 2) % 3], x);
+      const key = x.toArray().map((t) => Math.round(t * 5e3)).join();
+      at[f * 3 + k] = key;
+      (corners.get(key) ?? corners.set(key, []).get(key)).push([f, (u.angleTo(w) || 0) * Math.sqrt(area)]);
+    });
+  }
+  // a face that looks the other way than all it touches was turned over by mistake
+  const edges = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const [u, v] = [at[i], at[i % 3 === 2 ? i - 2 : i + 1]].sort();
+    (edges.get(u + '|' + v) ?? edges.set(u + '|' + v, []).get(u + '|' + v)).push(Math.floor(i / 3));
+  }
+  const against = new Int8Array(count).fill(1); // 1 nothing known, 2 all against it, 0 some agree
+  for (const list of edges.values()) for (const f of list) for (const h of list) if (f !== h && against[f]) {
+    const d = face[f * 3] * face[h * 3] + face[f * 3 + 1] * face[h * 3 + 1] + face[f * 3 + 2] * face[h * 3 + 2];
+    against[f] = d < -0.4 && !(list.length > 2) ? 2 : 0;
+  }
+  against.forEach((v, f) => {
+    if (v !== 2) return;
+    for (let k = 0; k < 3; k++) face[f * 3 + k] *= -1;
+    for (let k = 0; k < 3; k++) {
+      const x = p.getComponent(f * 3 + 1, k);
+      p.setComponent(f * 3 + 1, k, p.getComponent(f * 3 + 2, k));
+      p.setComponent(f * 3 + 2, k, x);
+    }
+    [at[f * 3 + 1], at[f * 3 + 2]] = [at[f * 3 + 2], at[f * 3 + 1]];
+  });
+  const limit = Math.cos((crease * Math.PI) / 180);
+  for (let i = 0; i < p.count; i++) {
+    const f = Math.floor(i / 3) * 3;
+    a.set(0, 0, 0);
+    for (const [g2, w] of corners.get(at[i])) {
+      b.fromArray(face, g2 * 3);
+      if (b.x * face[f] + b.y * face[f + 1] + b.z * face[f + 2] > limit) a.addScaledVector(b, w);
+    }
+    a.normalize();
+    if (keep) a.multiplyScalar(1 - keep).addScaledVector(b.fromBufferAttribute(n, i), keep).normalize();
+    n.setXYZ(i, a.x, a.y, a.z);
+  }
+  flat.setIndex([...Array(p.count).keys()]);
+  return flat;
+}
+
+/** Closes holes that up to `most` edges run around, such as a triangle the original lost. @param large longest edge, metres */
+export function patch(g, most = 5, large = 0.25) {
+  const p = g.attributes.position;
+  const key = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((t) => Math.round(t * 5e3)).join();
+  const edges = new Map();
+  for (let i = 0; i < g.index.count; i++) {
+    const [a, b] = [g.index.getX(i), g.index.getX(i % 3 === 2 ? i - 2 : i + 1)];
+    const [u, v] = [key(a), key(b)];
+    const id = u < v ? u + '|' + v : v + '|' + u;
+    edges.set(id, edges.has(id) ? null : [u, v, a, b]);
+  }
+  const from = new Map(); // place -> open edges that start there
+  for (const e of edges.values()) if (e && e[0] !== e[1]) (from.get(e[0]) ?? from.set(e[0], []).get(e[0])).push(e);
+  const index = [...g.index.array];
+  const used = new Set();
+  let closed = 0;
+  const v = (i) => new THREE.Vector3().fromBufferAttribute(p, i);
+  for (const start of [...from.values()].flat()) {
+    if (used.has(start)) continue;
+    // the shortest way round
+    let ways = [[start]];
+    let loop = null;
+    while (ways.length && !loop && ways[0].length < most) {
+      ways = ways.flatMap((w) => (from.get(w[w.length - 1][1]) ?? []).filter((e) => !used.has(e) && !w.includes(e)).map((e) => [...w, e])).slice(0, 60);
+      loop = ways.find((w) => w[w.length - 1][1] === start[0]);
+    }
+    if (!loop || loop.length < 3 || loop.some((e) => v(e[2]).distanceTo(v(e[3])) > large)) continue;
+    loop.forEach((e) => used.add(e));
+    for (let k = 1; k < loop.length - 1; k++) index.push(loop[0][2], loop[k + 1][2], loop[k][2]);
+    closed++;
+  }
+  const out = g.clone();
+  out.setIndex(index);
+  return [out, closed];
+}
+
+/** Turns round triangles that face away from their own normals: making a skin lighter leaves a few, and they look like holes. */
+function righted(g) {
+  const { position: p, normal: n } = g.attributes;
+  const [a, b, c, t] = [0, 1, 2, 3].map(() => new THREE.Vector3());
+  const index = [...g.index.array];
+  for (let i = 0; i < index.length; i += 3) {
+    const at = [index[i], index[i + 1], index[i + 2]];
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, at[k]));
+    b.sub(a).cross(c.sub(a)).normalize();
+    a.set(0, 0, 0);
+    for (const k of at) a.add(t.fromBufferAttribute(n, k));
+    if (b.dot(a) < -0.6) [index[i + 1], index[i + 2]] = [at[2], at[1]];
+  }
+  const out = g.clone();
+  out.setIndex(index);
+  return out;
+}
+
+/** Turns every triangle towards `to`, a point or a function (corner) => point: linings that the original left with their faces any way round. */
+export function towards(g, to) {
+  const flat = g.index ? g.toNonIndexed() : g.clone();
+  const p = flat.attributes.position;
+  const [a, b, c, n] = [0, 1, 2, 3].map(() => new THREE.Vector3());
+  for (let i = 0; i < p.count; i += 3) {
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, i + k));
+    n.copy(b).sub(a).cross(c.clone().sub(a));
+    if (n.dot(a.clone().sub(to.isVector3 ? to : to(a))) > 0) {
+      p.setXYZ(i + 1, c.x, c.y, c.z);
+      p.setXYZ(i + 2, b.x, b.y, b.z);
+    }
+  }
+  flat.deleteAttribute('normal');
+  flat.computeVertexNormals(); // one to a face, which smooth() then goes by
+  flat.setIndex([...Array(p.count).keys()]);
+  return smooth(flat, 50);
 }

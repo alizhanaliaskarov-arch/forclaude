@@ -1270,7 +1270,7 @@ export class Game {
         (h) => {
           if (city.on || city.traffic.cars.length) city.before(h, sim.pose(), this.hiding);
           if (this.event) this.rivals.before(h, sim.pose(), session.state === 'drive', session.s);
-          const input = this.input.read(h, sim.reverse, sim.manual, sim.mode.quick);
+          const input = this.input.read(h, sim.reverse, sim.manual, sim.mode);
           sim.step(h, this.care.washing ? PARKED : session?.state === 'crash' ? WRECKED : session?.state === 'ready' ? { ...PARKED, steer: input.steer } : input);
         },
         (h) => {

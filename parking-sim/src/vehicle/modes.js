@@ -4,7 +4,7 @@
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // steer: wide = angle, in radians, that the whole steering wheel gives even at speed (Infinity: the whole lock always,
-//   one to one); lock: [at least this much, and more], radians, for a car that is made to slide; turn: degrees of the on-screen wheel; limit: of the bend that half the wheel gives; rate: how fast the rack moves; beyond: the same past the
+//   one to one); lock: [at least this much, and more], radians, for a car that is made to slide; turn: degrees of the on-screen wheel; limit: of the bend that half the wheel gives; rate: how fast the rack moves, ease: seconds it takes to get moving and to stop, hands: how fast a key turns the wheel [on, back]; beyond: the same past the
 //   angle at which the tyres hold best
 // gas: how much of the engine the first half of the pedal gives; quick: how fast a key presses the pedal
 // box: hold = the gears are kept as if the pedal were at least this far down, time = of a shift, drag = engine braking
@@ -15,16 +15,16 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 //   (null = as the tyre is); share: of the engine's pull that all-wheel drive leaves to the front
 export const MODES = [
   { id: 'normal', name: 'NORMAL', about: 'Спокойные газ и руль, электроника не даёт колёсам буксовать',
-    steer: { wide: 0.12, limit: 1, rate: [2.1, 3.4], beyond: 0.6 }, gas: 0.55, quick: 1, box: { hold: 0, time: 1, drag: 1 },
+    steer: { wide: 0.12, limit: 1, rate: [1.9, 2.8], beyond: 0.6, ease: 0.12, hands: [2.6, 3.6] }, gas: 0.55, quick: 1, box: { hold: 0, time: 1, drag: 1 },
     spring: [1, 1], damp: [1, 1], slip: 0.12, spin: 0.06, cut: [0.1, 0.25], lock: 0.1, rear: 1, side: [0.96, 1.15], peak: [1, 1], after: null, share: 1, calm: [0.05, 0.13] },
   { id: 'drift', name: 'DRIFT', about: 'Корма скользит легко, руль и угол целиком на вас',
-    steer: { wide: Infinity, lock: [0.68, 0], limit: 1, rate: [5, 6], beyond: 5, turn: 100 }, gas: 0.8, quick: 2.5, box: { hold: 0.55, time: 0.6, drag: 0.8 },
+    steer: { wide: Infinity, lock: [0.68, 0], limit: 1, rate: [5, 6], beyond: 5, ease: 0.05, hands: [6.5, 8], turn: 100 }, gas: 0.8, quick: 2.5, box: { hold: 0.55, time: 0.6, drag: 0.8 },
     spring: [1.1, 0.9], damp: [1.1, 1], slip: 0.2, spin: 1.8, cut: null, lock: 0.1, rear: 0.76, side: [1, 1], peak: [1.8, 0.7], after: 0.96, share: 0.1, calm: null },
   { id: 'sport', name: 'SPORT', about: 'Острый газ, передачи держатся дольше, руль быстрее',
-    steer: { wide: 0.26, limit: 1.08, rate: [2.9, 4.4], beyond: 1.1 }, gas: 0.9, quick: 2, box: { hold: 0.35, time: 0.75, drag: 1.2 },
+    steer: { wide: 0.26, limit: 1.08, rate: [2.9, 4.2], beyond: 1.1, ease: 0.08, hands: [3.8, 5] }, gas: 0.9, quick: 2, box: { hold: 0.35, time: 0.75, drag: 1.2 },
     spring: [1.25, 1.25], damp: [1.12, 1.12], slip: 0.12, spin: 0.5, cut: [0.3, 0.5], lock: 0.1, rear: 1, side: [1, 1.06], peak: [1, 1], after: null, share: 0.85, calm: [0.2, 0.45] },
   { id: 'race', name: 'RACE', about: 'Самые быстрые руль и газ, жёсткая подвеска, электроника почти не вмешивается',
-    steer: { wide: 0.34, limit: 1.15, rate: [4, 6], beyond: 2.2 }, gas: 1.1, quick: 3.5, box: { hold: 0.6, time: 0.5, drag: 1.4 },
+    steer: { wide: 0.34, limit: 1.15, rate: [4, 6], beyond: 2.2, ease: 0.055, hands: [5.5, 7] }, gas: 1.1, quick: 3.5, box: { hold: 0.6, time: 0.5, drag: 1.4 },
     spring: [1.6, 1.6], damp: [1.25, 1.25], slip: 0.13, spin: 1.3, cut: null, lock: 0.12, rear: 1, side: [1, 1], peak: [1, 1], after: null, share: 0.8, calm: null },
 ];
 /** The rivals in a race: plain tyres. The brakes that catch their tail are `stable` in VehiclePhysics. */
@@ -51,7 +51,7 @@ export function modeOf(set) {
   const quick = 1.3 ** set.hand;
   return {
     ...mode,
-    steer: { ...steer, lock: [steer.lock[0], steer.lock[1] + set.lock * 0.09], rate: steer.rate.map((r) => r * quick), beyond: steer.beyond * quick, turn: steer.turn - set.hand * 15 },
+    steer: { ...steer, lock: [steer.lock[0], steer.lock[1] + set.lock * 0.09], rate: steer.rate.map((r) => r * quick), hands: steer.hands.map((r) => r * quick), beyond: steer.beyond * quick, turn: steer.turn - set.hand * 15 },
     gas: mode.gas + set.gas * 0.2,
     quick: mode.quick * 1.4 ** set.gas,
     heft: 1.25 ** -set.swing, // of the car against turning round: more of it gives the driver more time

@@ -24,6 +24,11 @@ const CABINS = {
   mustang: cabin({ roof: 0xcbb591, interior: 0x1d1c1b, lower: 0x1d1c1b, seat: 0xc9ad84, insert: 0xc9ad84, carpet: 0x1e2430, stitch: 0xe6d3b0, decor: 'wood', decorColor: 0x6b3d22, dials: 'classic', ambient: 0xffd9a0, accent: '#ffb45a', revs: 7, speed: 220, red: 5.8 }),
   supra: cabin({ roof: 0x2a2a2c, interior: 0x1f2022, lower: 0x1a1b1d, seat: 0x232325, insert: 0x232325, carpet: 0x131415, stitch: 0x8e9298, decor: 'metal', decorColor: 0x3c3f44, dials: 'trio', ambient: 0xff9a3c, accent: '#ff9a3c', revs: 8, speed: 280, red: 6.8 }),
   gallardo: cabin({ roof: 0x232325, interior: 0x1c1d1f, lower: 0x18191b, seat: 0x232427, insert: 0x232427, carpet: 0x121314, stitch: 0xe0691a, decor: 'carbon', decorColor: 0x666b73, ambient: 0xff7a2a, accent: '#ff7a2a', revs: 9, speed: 340, red: 8.3 }),
+  malibu: cabin({ roof: 0xc9c1b4, interior: 0x232326, lower: 0xcfc6b8, seat: 0xd6cdbf, insert: 0xcbc1b1, carpet: 0x5b554d, stitch: 0x8a7f70, decor: 'wood', decorColor: 0x5b3c26, ambient: 0xbfe0ff, accent: '#58b7ff', revs: 7, speed: 240, red: 6.5 }),
+  gentra: cabin({ roof: 0x9a968f, interior: 0x2b2c2f, lower: 0x77746e, seat: 0x4a4b4f, insert: 0x3b3c40, carpet: 0x232427, stitch: 0x8d9298, decor: 'metal', decorColor: 0x8d9298, fabric: 'cloth', dials: 'classic', ambient: 0x9fd0ff, accent: '#58b7ff', revs: 8, speed: 220, red: 6.3 }),
+  cobalt: cabin({ roof: 0x9d9a94, interior: 0x2a2b2e, lower: 0x6d6a65, seat: 0x45464a, insert: 0x35363a, carpet: 0x232427, stitch: 0x8d9298, decor: 'metal', decorColor: 0x8d9298, fabric: 'cloth', dials: 'classic', ambient: 0x9fd0ff, accent: '#58b7ff', revs: 8, speed: 220, red: 6.3 }),
+  m8: cabin({ roof: 0x1f2023, interior: 0x202124, lower: 0x8f3a22, seat: 0x9a4024, insert: 0x8a3820, carpet: 0x161719, stitch: 0x2a2b2e, decor: 'carbon', decorColor: 0x666b73, ambient: 0x4f9dff, accent: '#ff5a46', revs: 8, speed: 330, red: 7.2 }),
+  hilux: cabin({ roof: 0xa5a29c, interior: 0x242528, lower: 0x2f3034, seat: 0x2a2b2e, insert: 0x2a2b2e, carpet: 0x1c1d1f, stitch: 0x8d9298, decor: 'metal', decorColor: 0x8d9298, fabric: 'cloth', dials: 'classic', ambient: 0x9fd0ff, accent: '#58b7ff', revs: 6, speed: 220, red: 4.4 }),
 };
 
 export const cabinOf = (id) => CABINS[id] || base;

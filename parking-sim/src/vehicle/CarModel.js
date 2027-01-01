@@ -9,18 +9,23 @@ import { TurnLamps } from './TurnSignals.js';
 import { Mirrors } from './Mirrors.js';
 import { Wipers } from './Wipers.js';
 import { Bodywork, wearable } from './bodywork.js';
+import { CabinLight } from './cabinLight.js';
 import { Panels } from './Panels.js';
 import { PlateMount } from './PlateMount.js';
 import { Dice } from './Dice.js';
 import { spoilersFor } from './Spoilers.js';
 import { Stickers } from './Stickers.js';
 import { mirrorsSurroundings } from '../world/Surroundings.js';
-import { coat, shadowCoat, soilUniforms } from './coat.js';
+import { coat, grain, shadowCoat, soilUniforms } from './coat.js';
 import { carMaterials, contactShadowTexture, dress, projectUV } from './materials.js';
 
 const MODEL_RADIUS = 0.335; // the wheels are modelled for this size
 const RIM_RADIUS = 0.242; // and the shared rims for a tyre with a hole of this size
 const WHITE = new THREE.Color(1, 1, 1);
+/** Never in the shade of the cabin: lamps, what shines by itself, the wheels. */
+const OPEN_AIR = new Set(['glass', 'headlight', 'lens', 'lamp_glass', 'drl', 'amber', 'taillight', 'brake_light', 'tail_glass', 'reflector', 'reverse_light', 'gauges', 'screen', 'climate', 'shifter', 'ambient', 'mirror', 'plate', 'grille', 'tire', 'tread', 'rim', 'rim_dark', 'brake_disc', 'caliper', 'wheelwell', 'underbody', 'paint', 'm_wing']);
+/** Surfaces with some light of their own that only stands for daylight thrown back and forth. */
+const LIT = { headliner: 1, plain: 1 };
 let wheels = null; // the same for all cars, loaded once
 
 export class CarModel {
@@ -65,6 +70,10 @@ export class CarModel {
     if (M.m_wing?.userData.painted) mirrorsSurroundings(M.m_wing, 'coat');
     for (const name of ['glass', 'frit', 'chrome', 'lamp_glass', 'tail_glass', 'mirror']) mirrorsSurroundings(M[name], 'outside');
     mirrorsSurroundings(this.rimMaterials.rim, 'face');
+    this.light = new CabinLight(ud.light, ud.screen ?? ud.gauges, this.cabin.ambient);
+    this.ahead = ud.eye[2] + 0.62; // about where the instruments are
+    for (const [name, m] of Object.entries(M)) if (!OPEN_AIR.has(name)) this.light.reach(m, LIT[name]);
+    for (const name of ['interior', 'lower', 'carpet', 'seat', 'm_leather', 'm_saddle']) if (M[name]?.normalMap) grain(M[name], 0.055);
     this.shadowMaterial = shadowCoat(this.panels.uniforms);
     this.dims = {
       length: ud.length,
@@ -169,8 +178,22 @@ export class CarModel {
 
     // from the driver's seat you see the back of the body panels: a grey lining, shown on demand
     // (a little light of its own stands in for what bounces around the cabin)
-    const lining = new THREE.MeshStandardMaterial({ color: this.cabin.roof, roughness: 1, emissive: new THREE.Color(this.cabin.roof).multiplyScalar(0.1), envMapIntensity: 0.8, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+    const lining = new THREE.MeshStandardMaterial({ color: this.cabin.roof, roughness: 1, emissive: new THREE.Color(this.cabin.roof).multiplyScalar(0.1), envMapIntensity: 0.8, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: M.paint.side === THREE.DoubleSide ? -1 : 1, polygonOffsetUnits: M.paint.side === THREE.DoubleSide ? -4 : 8 });
     coat(lining, 'lining', coating);
+    this.light.reach(lining, 1);
+    { // none of it in the housings of the door mirrors
+      const before = lining.onBeforeCompile;
+      const [x, y] = ud.mirror_side;
+      lining.onBeforeCompile = (sh, renderer) => {
+        before.call(lining, sh, renderer);
+        sh.uniforms.uOuter = { value: new THREE.Vector2(x - 0.12, y - 0.16) };
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec2 uOuter;')
+          .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (abs(vInCar.x) > uOuter.x && vInCar.y > uOuter.y) discard;');
+      };
+      const key = lining.customProgramCacheKey();
+      lining.customProgramCacheKey = () => key + '-inner';
+    }
     this.liningMaterial = lining;
     this.lining = [];
     const panels = [];
@@ -248,11 +271,16 @@ export class CarModel {
   showLining() {
     const on = !!this.interior || this.panels.ajar;
     this.lining.forEach((m) => (m.visible = on));
+    // upholstery for who sits inside, bare dark metal under an open bonnet
+    this.liningMaterial.color.set(this.interior ? this.cabin.roof : 0x1d1e20);
+    this.liningMaterial.emissive.copy(this.liningMaterial.color).multiplyScalar(0.1);
   }
 
   /** Every frame: doors on the move. */
   update(dt) {
     this.panels.update(dt);
+    this.root.updateMatrixWorld();
+    this.light.follow(this.root, this.ahead);
     this.showLining();
   }
 
@@ -424,6 +452,7 @@ export class CarModel {
     if (this.well) own.add(this.well.geometry);
     own.forEach((g) => g.dispose());
     for (const m of new Set([...Object.values(this.materials), ...Object.values(this.rimMaterials), this.shadow.material, this.liningMaterial, this.shadowMaterial])) m.dispose();
+    this.light.dispose();
     this.plates.dispose();
     this.instruments.dispose();
     this.rearCamera.dispose();
