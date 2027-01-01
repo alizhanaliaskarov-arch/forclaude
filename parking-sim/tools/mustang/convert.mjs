@@ -113,6 +113,7 @@ parts.forEach((part, n) => {
     if (s === 'paint' && !door) decal(g, 0);
     const one = s === 'glass' ? window(g) : g;
     if (s === 'taillight' && Math.abs(c.x) > 0.68) car.add('amber', g);
+    if (s === 'lens' && c.z > 1.5) car.put('amber', block(b.min.x + 0.01, b.max.x - 0.01, b.min.y + 0.008, b.max.y - 0.008, b.max.z + 0.012, b.max.z + 0.02, 0.003)); // the small lamps in the grille
     if (!door) return car.add(s, one);
     if (n === 9) s = 'm_saddle';
     car.add(s, one, 1);

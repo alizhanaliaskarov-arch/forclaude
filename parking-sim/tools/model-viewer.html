@@ -19,11 +19,11 @@
       import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
       import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
       import { CarModel } from '../src/vehicle/CarModel.js';
-      import { TINTS } from '../src/vehicle/specs.js';
+      import { firstLook, lookOf } from '../src/vehicle/specs.js';
       import { ParkedCars } from '../src/world/ParkedCars.js';
 
       const query = new URLSearchParams(location.search);
-      const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+      const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, alpha: true });
       r.setPixelRatio(devicePixelRatio);
       r.setSize(innerWidth, innerHeight);
       r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -63,7 +63,11 @@
         parked.sort(new THREE.Vector3(0, 0, 97));
         scene.add(parked.group);
       } else {
-        const car = await CarModel.load(new GLTFLoader(), `./../models/${query.get('car') || 'bmw'}.glb`, { paint: Number(query.get('paint') || 0x0b4fc0), rim: query.get('rim') || 'm4', rimColor: Number(query.get('rimColor') || 0xc9cdd2), tint: TINTS[0] });
+        const id = query.get('car') || 'bmw';
+        const look = lookOf(firstLook(id)); // as it comes, unless the address says something else
+        for (const k of ['paint', 'rimColor']) if (query.has(k)) look[k] = Number(query.get(k));
+        if (query.has('rim')) look.rim = query.get('rim');
+        const car = await CarModel.load(new GLTFLoader(), `./../models/${id}.glb`, look);
         car.plates.set(query.get('plate') || '01A123BC');
         window.__car = car;
         if (query.has('inside')) { // from the driver's seat; ?inside=turn in degrees, + = left
@@ -78,8 +82,14 @@
         }
         scene.add(car.root);
         const lights = query.get('lights') || '';
-        car.setLights({ brake: lights.includes('b'), reverse: lights.includes('r') });
+        car.setLights({ brake: lights.includes('b'), reverse: lights.includes('r'), left: lights.includes('l') || lights.includes('h'), right: lights.includes('h') });
       }
+      if (query.has('photo')) { // the car alone, for the garage: see tools/photos.mjs
+        scene.background = null;
+        ground.visible = false;
+      }
+      window.__cam = cam;
+      window.__view = { scene, r, controls };
       window.__ready = true;
       r.setAnimationLoop(() => { controls.update(); r.render(scene, cam); });
     </script>

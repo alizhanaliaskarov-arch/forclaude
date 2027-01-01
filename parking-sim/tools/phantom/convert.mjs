@@ -61,9 +61,12 @@ car.sort(parts, ({ name }) => (b, i, g) => {
     case 'mesh': return ['grille', 0];
     case 'figure': case 'badges': return ['chrome', c.z < -2 ? 6 : 0];
     case 'frames': return ['chrome', 0];
-    case 'tail': return byFace(g, (q) => (i > 1 ? 'brake_light' : q.y < 0.738 ? 'reverse_light' : 'taillight')).forEach(([k, h]) => car.add(k, h, 0));
+    case 'tail': return byFace(g, (q) => (i > 1 ? 'brake_light' : q.y < 0.738 ? 'reverse_light' : 'taillight')).forEach(([k, h]) => {
+      car.add(k, h, 0);
+      if (k === 'reverse_light') car.add('amber', h.clone(), 0); // the clear part turns orange when it indicates
+    });
     case 'tail_lens': return ['tail_glass', 0];
-    case 'strip': return ['drl', 0];
+    case 'strip': return car.add('amber', g.clone(), 0), ['drl', 0];
     case 'plates': case 'rubber': case 'tyres': case 'caps': return null;
     case 'marks': return [Math.abs(c.x) > 0.95 ? 'chrome' : Math.abs(c.x) > 0.85 ? 'amber' : 'trim', 0];
     case 'lenses': return b.max.z < 1 ? [side === 1 ? 'mirror_l' : 'mirror_r', side] : ['headlight', 0];

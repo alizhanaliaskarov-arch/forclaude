@@ -80,6 +80,7 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 ## The game
 
 - 72 tasks in twelve chapters: nose first, tail first, cones, along the kerb, rush hour, in the city, night and bad weather, narrow yards between concrete blocks, from the cabin only, final exams, errands (car wash, market, up to the roof of a multi-storey car park), unfamiliar places at night and in the rain. A finished task opens the next one. Some tasks bring their own hour and weather (`sky`); afterwards the player's choice comes back.
+- Garage: every car stands there with its photo, make and model (`src/ui/photos`, taken by `tools/photos.mjs` from the model viewer; run it again after a model or its first look changes).
 - Parked means: all of the car inside the lines, facing the right way, standing still for 1.2 seconds.
 - Touching a car, post, wall, barrier or cone ends the attempt. Kerbs and wheel stops may be touched.
 - Three stars: one for parking, one for standing straight (20 cm, 3 degrees), one for the time.

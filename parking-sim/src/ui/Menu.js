@@ -47,6 +47,9 @@ const css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const comma = (n, digits = 1) => n.toFixed(digits).replace('.', ',');
 const DRIVE = { rear: 'задний', front: 'передний', all: 'полный' };
 
+/** Pictures of the cars, made by tools/photos.mjs. */
+const PHOTOS = import.meta.glob('./photos/*.webp', { eager: true, query: '?inline', import: 'default' });
+
 /** A rim from the front, drawn with the same number of arms as the 3D one. */
 function rimSvg(id) {
   const arm = (a, d, w) => `<path d="${d}" transform="rotate(${a})" stroke-width="${w}"/>`;
@@ -252,19 +255,21 @@ export class Menu {
     const own = p.has(car);
     const old = this.screen === 'garage' && this.root.querySelector('.panel');
     const scroll = old && this.shownTab === this.tab ? old.scrollTop : 0;
-    const along = (old && old.querySelector('.row')?.scrollLeft) || null;
+    const along = (old && old.querySelector('.cars')?.scrollLeft) || null;
     const focus = old && this.root.contains(document.activeElement) ? document.activeElement.dataset.act : null;
-    const paint = (c) => css(PAINTS.find((x) => x.id === p.looks[c.id].paint).color);
-    const stall = (c) => `<button type="button" class="stall ${c.id === id ? 'next' : ''} ${p.has(c) ? '' : 'locked'}" data-act="car:${c.id}" aria-pressed="${c.id === id}" aria-label="${c.name}${p.has(c) ? '' : `, стоит ${roubles(c.price)}`}">
-        <span class="stop"></span><span class="bay">${carSvg(p.has(c) ? paint(c) : '#6a6e73', c)}</span>
-        <span class="need">${p.has(c) ? '' : `${c.price / 1000} тыс.`}</span></button>`;
+    // who is who at a glance: a photo, the make and the model
+    const card = (c) => {
+      const [make, ...model] = c.name.split(' ');
+      return `<button type="button" class="pickcar ${p.has(c) ? '' : 'locked'}" data-act="car:${c.id}" aria-pressed="${c.id === id}" aria-label="${c.name}${p.has(c) ? '' : `, стоит ${roubles(c.price)}`}">
+        <img src="${PHOTOS[`./photos/${c.id}.webp`]}" alt="" width="320" height="160" draggable="false"><span>${make}</span><b>${model.join(' ')}</b>${p.has(c) ? '' : `<i>${c.price / 1000} тыс.</i>`}</button>`;
+    };
     const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
     const tab = (name, text) => `<button type="button" class="tab" data-act="tab:${name}" aria-pressed="${this.tab === name}">${text}</button>`;
     const spec = p.specOf(id);
     const page = { springs: () => this.springs(car, spec), tuning: () => this.tuning(car), style: () => this.styling(id), look: () => this.wardrobe(id), plate: () => `<div class="plates">${this.plate(id)}</div>` };
     this.show('garage', `<div class="panel">
       <header>${button('home', 'Назад', 'small')}<h1>Гараж</h1><span class="total">${roubles(p.money)}</span></header>
-      ${CARS.length > 1 ? `<div class="row">${CARS.map(stall).join('')}</div>` : ''}
+      ${CARS.length > 1 ? `<div class="cars">${CARS.map(card).join('')}</div>` : ''}
       <h2>${car.name}</h2>
       ${own ? `<div class="tabs">${tab('look', 'Вид')}${tab('style', 'Стайлинг')}${tab('springs', 'Ходовая')}${tab('tuning', 'Тюнинг')}${tab('plate', 'Номер')}</div>${page[this.tab]()}` : `<p class="lead">${car.about}</p>${this.offer(car.price, `buycar:${id}`, 'Купить')}`}
       ${own ? `<p class="lead story">${car.about}</p>` : ''}
@@ -274,10 +279,10 @@ export class Menu {
     this.shownTab = this.tab;
     this.paintPlate();
     this.root.querySelector('.panel').scrollTop = scroll;
-    // on a phone the cars stand in one long row: keep the chosen one in view
-    const row = this.root.querySelector('.row');
+    // on a phone the cars stand in two long rows: keep the chosen one in view
+    const row = this.root.querySelector('.cars');
     if (row) {
-      const { offsetLeft, offsetWidth } = row.querySelector('.next');
+      const { offsetLeft, offsetWidth } = row.querySelector('[aria-pressed="true"]');
       const middle = offsetLeft - row.offsetLeft + offsetWidth / 2 - row.clientWidth / 2;
       row.scrollLeft = along ?? middle;
       if (along !== null) row.scrollTo({ left: middle, behavior: 'smooth' });

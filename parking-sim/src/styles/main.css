@@ -554,13 +554,18 @@ body:not(.race-mode) .race-only { display: none; }
 .garage h2 { margin: 16px 0 0; font-size: 30px; font-weight: 800; line-height: 1; }
 .garage h3 { margin: 18px 0 8px; font: 600 19px/1 var(--sign-font); }
 .garage .lead { margin-top: 6px; font-size: 15px; }
-.garage .row { grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 16px; }
-.garage .stall { grid-template-rows: 14px minmax(0, 1fr) 22px; height: 112px; cursor: pointer; }
-.garage .bay .car { height: 70px; }
-.touch .garage .row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 62px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
-.touch .garage .row::-webkit-scrollbar { display: none; }
-.garage .stall.locked .car { opacity: 0.55; }
-.garage .stall > :last-child { font-size: 14px; letter-spacing: -0.02em; white-space: nowrap; }
+/* the garage: a photo and the name of every car */
+.cars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+.pickcar { position: relative; display: grid; justify-items: center; gap: 1px; min-width: 0; padding: 4px 4px 8px; border: 2px solid transparent; border-radius: 6px; background: linear-gradient(#5b6169, #42474e); color: var(--paint); font: inherit; line-height: 1.1; cursor: pointer; }
+.pickcar img { width: 100%; height: auto; pointer-events: none; }
+.pickcar span { font-size: 12px; letter-spacing: -0.02em; white-space: nowrap; opacity: 0.82; }
+.pickcar b { max-width: 100%; overflow: hidden; font: 700 14px/1.15 var(--sign-font); white-space: nowrap; text-overflow: ellipsis; }
+.pickcar i { position: absolute; top: 4px; right: 6px; font: 700 13px/1 var(--sign-font); }
+.pickcar[aria-pressed='true'] { border-color: #ffc928; background: linear-gradient(#7a6a35, #574c2a); }
+.pickcar.locked img { opacity: 0.55; }
+.touch .cars { grid-template-columns: none; grid-template-rows: auto auto; grid-auto-flow: column; grid-auto-columns: 118px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
+.touch .pickcar b { font-size: 16px; }
+.touch .cars::-webkit-scrollbar { display: none; }
 .need { display: inline-flex; align-items: center; gap: 3px; font: 800 17px/1 var(--sign-font); }
 .facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px 16px; margin: 14px 0 0; }
 .facts dt { color: #cfd2d4; font-size: 13px; line-height: 1.2; }
@@ -734,6 +739,7 @@ body:not(.race-mode) .race-only { display: none; }
   .act:not(.main):hover { background: rgba(242, 240, 232, 0.12); }
   .act.main:hover, .tuning .act:not([aria-disabled]):hover { background: #ffd655; }
   .event:hover { background: #41454a; }
+  .pickcar:hover { border-color: rgba(242, 240, 232, 0.5); }
   .stall:not(.locked):hover { background: rgba(242, 240, 232, 0.1); }
 }
 
@@ -786,8 +792,6 @@ body:not(.race-mode) .race-only { display: none; }
   .panel { width: min(440px, 56%); padding-top: 12px; padding-bottom: 12px; }
   .garage .panel { width: min(440px, 56%); }
   .menu h1 { font-size: 34px; }
-  .garage .stall { height: 104px; }
-  .garage .bay .car { height: 62px; }
   .menu .lead, .goals li { font-size: 14px; }
   .skies.weather { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .skies .tint { min-height: 62px; font-size: 14px; padding: 3px 1px; }
