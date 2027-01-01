@@ -1,10 +1,7 @@
 // Cars that drive around the city by themselves: they keep to their lane and their distance, obey
 // the lights and the right of way, wait for the player, and stop when somebody runs into them.
 // No rendering here; `bodies` connects them to the physics (and may be left out in tests).
-import { humpsOn, road } from './ground.js';
-import { BOX } from './plan.js';
-import { outOfTown } from './highway.js';
-import { buildNetwork, lightAt } from './network.js';
+import { road } from './ground.js';
 import { mulberry32 } from '../world/random.js';
 
 const ACCEL = 1.7;
@@ -14,9 +11,6 @@ const GAP = 2.2; // bumper to bumper when standing
 const HEADWAY = 1.25; // seconds
 const OPEN_ROAD = 420; // out of town one sees further, so the cars come from further away
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-
-/** What the cars need to know about a city: its lanes, its lights, its speed bumps, where one sees far. */
-export const TOWN = { build: buildNetwork, light: lightAt, humps: humpsOn, open: outOfTown };
 
 const SLOWLY = 4.6; // m/s over a speed bump
 
@@ -29,7 +23,7 @@ function follow(v, want, gap, ahead) {
 
 export class Traffic {
   /** @param types [{length, halfWidth, weight, bus?}] @param bodies see TrafficBodies */
-  constructor(types, { count = 36, seed = 1, bodies = null, near = [35, 250], net = TOWN } = {}) {
+  constructor(types, { count = 36, seed = 1, bodies = null, near = [35, 250], net } = {}) {
     this.net = net;
     Object.assign(this, net.build());
     // where a car can be put: a place every 12 m or so
@@ -218,13 +212,15 @@ export class Traffic {
     const node = this.nodes[way.node];
     if (node.lights) {
       const light = this.net.light(node, way.leg, this.time);
-      if (light !== 'green' && !(light === 'yellow' && distance < stopping(car))) return false;
+      if (light !== 'green' && !(light === 'yellow' && distance < tooLate(car))) return false;
     }
     // room behind the junction for everybody who is already on the way there
     const last = (this.on.get(way.to) || []).at(-1);
-    let room = last ? last.s - last.length / 2 + (last.v > 4 ? 12 : 0) : way.to.stop;
+    let room = last ? last.s - last.length / 2 + (last.v > 4 ? 12 : 0) : Math.max(way.to.stop, car.length + GAP + 1); // a bus may stick out of a short piece between two junctions
     const inside = this.cars.filter((o) => o !== car && o.committed && o.way && o.way.node === way.node);
     for (const o of inside) if (o.way.to === way.to) room -= o.length + GAP;
+    // a bus needs the lane beside it too
+    if (inside.some((o) => (o.bus || car.bus) && o.path !== o.way.to && o.way !== way && o.way.to.road === way.to.road && o.way.to.back === way.to.back && o.way.to !== way.to)) return false;
     car.eager = false;
     if (room < car.length + GAP + 0.6) return false;
     car.eager = car.waiting > 22; // has waited long enough: the others let it in
@@ -262,19 +258,19 @@ export class Traffic {
     const node = this.nodes[car.way.node];
     if (!node.lights) return true;
     const d = lane.stop - car.s - car.length / 2;
-    return d < Math.max(0.3, stopping(car)) || this.net.light(node, car.way.leg, this.time) === 'green';
+    return d < Math.max(0.3, tooLate(car)) || this.net.light(node, car.way.leg, this.time) === 'green';
   }
 
   /** The player is crossing the junction, or comes along with the right of way. */
   playerInWay(car, node) {
     const p = this.player;
     const [dx, dz] = [p.x - node.x, p.z - node.z];
-    if (Math.max(Math.abs(dx), Math.abs(dz)) > (node.reach || BOX) + 1 + Math.abs(p.speed) * 1.6) return false;
+    if (Math.max(Math.abs(dx), Math.abs(dz)) > (node.reach) + 1 + Math.abs(p.speed) * 1.6) return false;
     const { way } = car;
     const [fx, fz] = [Math.sin(p.yaw), Math.cos(p.yaw)];
     for (let t = 0; t <= 2.4; t += 0.4) {
       const [x, z] = [p.x + fx * p.speed * t, p.z + fz * p.speed * t];
-      if (Math.max(Math.abs(x - node.x), Math.abs(z - node.z)) > (node.reach || BOX)) continue;
+      if (Math.max(Math.abs(x - node.x), Math.abs(z - node.z)) > (node.reach)) continue;
       for (let s = 0; s <= way.length; s += 2) {
         const q = way.at(s);
         if (Math.hypot(q.x - x, q.z - z) < car.halfWidth + p.halfWidth + 1.4) return true;
@@ -314,6 +310,13 @@ export class Traffic {
         if (first && this.mayEnter(car, Math.max(0, d))) car.committed = true;
         else a = Math.min(a, follow(car.v, want, d + GAP - 0.4, 0));
       }
+    }
+    if (!lane && car.path.to.leg) {
+      // a red light soon after the turn: the piece of street in between can be very short
+      const next = car.path.to;
+      const node = this.nodes[next.node];
+      const d = car.path.length - car.s + next.stop - car.length / 2;
+      if (node.lights && this.net.light(node, next.leg, this.time) !== 'green' && d > 0) a = Math.min(a, follow(car.v, want, d + GAP - 0.4, 0));
     }
     // steady corrections instead of nervous ones
     car.a = Math.max(-HARD, Math.min(ACCEL, a));
@@ -483,6 +486,8 @@ export class Traffic {
 
 /** Metres it takes to stop for a yellow light; coming off the highway one is ready to brake harder. */
 const stopping = (car) => (car.v * car.v) / (2 * (car.way.from.highway ? 5 : 3.2));
+/** So close to a light turning yellow that one drives on: what is further away would get there in the red. */
+const tooLate = (car) => Math.min(stopping(car), car.v * 2.9);
 const LIMIT_START = (rnd) => 6 + rnd() * 4;
 const rankOf = (car) => car.way.rank + (car.eager ? 3 : 0);
 const nearer = (a, b) => (b.gap < a.gap ? b : a);

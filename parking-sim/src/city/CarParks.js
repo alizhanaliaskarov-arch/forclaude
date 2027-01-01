@@ -6,7 +6,7 @@ import { fractalNoise, makeCanvas } from '../world/textures.js';
 import { ARROW, TURN_ARROW } from '../world/Roads.js';
 import { shine } from '../world/ambience.js';
 import { TONES } from './Boards.js';
-import { A, BENDS, COLUMNS, COLUMN_ROWS, D, DECKS, FLOOR, H, OPEN, RAMP, SLAB, STALL, WALL, climb } from './decks.js';
+import { A, BENDS, COLUMNS, COLUMN_ROWS, D, FLOOR, H, OPEN, RAMP, SLAB, STALL, WALL, climb } from './decks.js';
 
 const CONCRETE = 0xb9b6ae;
 const FLOOR_TONE = 0x9d9b95;
@@ -57,7 +57,7 @@ function sloping(deck, y, d0, d1, up, h) {
 }
 
 export class CarParks {
-  constructor(matte, metal, anisotropy, boards, decks = DECKS) {
+  constructor(matte, metal, anisotropy, boards, decks) {
     this.group = new THREE.Group();
     this.group.name = 'car-parks';
     this.solids = decks.flatMap((k) => k.solids());

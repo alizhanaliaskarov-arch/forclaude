@@ -6,10 +6,8 @@ import { CELL, Quads, WALLS, litWindows } from '../world/City.js';
 import { shine } from '../world/ambience.js';
 import { Batch } from '../world/geometry.js';
 import { finish, fractalNoise, makeCanvas, mulberry32 } from '../world/textures.js';
-import { drawWorks } from './Industry.js';
-import { drawVillage } from './Village.js';
 import { Glass, curtainWall, skyscraper } from './Skyscrapers.js';
-import { BLOCK, BUILDINGS, DIR, FENCES, LAWN_Y, STATIONS } from './plan.js';
+import { DIR } from './sides.js';
 
 const SHOPS = [
   ['ХЛЕБ', '#7a3b1d'], ['КОФЕЙНЯ', '#3b2a22'], ['АПТЕКА', '#1c7a48'], ['ЦВЕТЫ', '#8b2f5a'], ['КНИГИ', '#1f3f63'], ['ПРОДУКТЫ', '#a32a22'], ['ОПТИКА', '#22565e'], ['ПЕКАРНЯ', '#8a5a1c'],
@@ -197,43 +195,6 @@ export class TownBuildings {
     this.glassMaterial = glassMaterial();
     this.named = []; // signs for Boards: [x, y, z, w, h, yaw]
     this.beacons = []; // red lights on the highest roofs
-  }
-
-  /** @param batches {matte, metal} of this block, also used by the street furniture */
-  block(id, batches) {
-    this.b = batches;
-    this.sea = BLOCK[id].sea;
-    this.floor = BLOCK[id].rural ? 0 : LAWN_Y;
-    this.walls = new Quads();
-    this.fronts = new Quads();
-    this.glass = new Glass();
-    let n = 0;
-    for (const h of BUILDINGS) {
-      if (h.block !== id || h.kind === 'deck' || h.kind === 'salon') continue; // CarParks.js, Showroom.js
-      if (h.kind === 'flats') this.flats(this.walls, h, WALLS[n++ % WALLS.length], batches);
-      else if (h.round) {
-        drawWorks(this, h);
-        this.solids.push({ type: 'pole', x: h.x, z: h.z, r: h.w / 2 + 0.2, h: h.h });
-      } else {
-        if (h.kind === 'works') drawWorks(this, h);
-        else if (BLOCK[id].rural) drawVillage(this, h);
-        else this[h.kind](h);
-        const [x0, z0, x1, z1] = h.rect;
-        this.solids.push({ type: 'box', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: h.floors * CELL + 1.4, wall: true });
-      }
-    }
-    const b = BLOCK[id];
-    for (const f of FENCES) if (f.x > b.x0 && f.x < b.x1 && f.z > b.z0 && f.z < b.z1) this.fence(f);
-    if (STATIONS[id]) this.filling(STATIONS[id]);
-    for (const [quads, mat, name] of [[this.walls, this.facade, 'facades'], [this.fronts, this.frontMaterial, 'fronts'], [this.glass, this.glassMaterial, 'glass']]) {
-      if (!(quads.pos || quads.data.position).length) continue;
-      const mesh = new THREE.Mesh(quads.geometry(), mat);
-      mesh.name = `${name}-${id}`;
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.matrixAutoUpdate = false;
-      this.group.add(mesh);
-      this.meshes.push({ id, mesh });
-    }
   }
 
   sky(h) {
@@ -469,7 +430,7 @@ export class TownBuildings {
     // porch in front of the door
     const cols = Math.max(2, Math.round(w / 3.2));
     const a = -w / 2 + (Math.floor(cols / 2) + 0.5) * (w / cols);
-    box('matte', 0xa8a49b, a, LAWN_Y, d / 2 + 0.75, 2.4, 0.3, 1.5);
+    box('matte', 0xa8a49b, a, 0.1, d / 2 + 0.75, 2.4, 0.3, 1.5);
     box('matte', tiles, a, base + 2.5, d / 2 + 0.85, 2.7, 0.14, 1.9);
     for (const s of [-1, 1]) box('matte', 0xf0ece2, a + s * 1.1, 0.3, d / 2 + 1.55, 0.13, base + 2.2, 0.13);
     if (rnd() < 0.5) { // garage at the side
@@ -485,24 +446,6 @@ export class TownBuildings {
         this.solids.push({ type: 'box', x: sx, z: sz, w: sideways ? 6 : 3.4, d: sideways ? 3.4 : 6, h: 2.8, wall: true });
       }
     }
-  }
-
-  fence({ x, z, w, d, h, hedge }) {
-    if (hedge) {
-      this.b.matte.box(0x3c5a2c, x, this.floor, z, Math.max(w, 0.6), h, Math.max(d, 0.6));
-      this.solids.push({ type: 'box', x, z, w: Math.max(w, 0.6), d: Math.max(d, 0.6), h });
-      return;
-    }
-    const long = Math.max(w, d);
-    const alongX = w > d;
-    const n = Math.round(long / 0.32);
-    const paint = [0xb9a68a, 0x7c5a3c, 0xd9d4c8][Math.abs(Math.round(x / 22)) % 3];
-    for (const y of [0.3, 0.95]) this.b.matte.box(paint, x, this.floor + y, z, alongX ? long : 0.05, 0.08, alongX ? 0.05 : long);
-    for (let i = 0; i <= n; i += 1) {
-      const k = -long / 2 + (i * long) / n;
-      this.b.matte.box(paint, x + (alongX ? k : 0), this.floor, z + (alongX ? 0 : k), alongX ? 0.13 : 0.03, h, alongX ? 0.03 : 0.13);
-    }
-    this.solids.push({ type: 'box', x, z, w: Math.max(w, 0.15), d: Math.max(d, 0.15), h });
   }
 
   /** The shopping centre: one tall storey behind glass, with a slanted roof over the entrance. */
@@ -559,11 +502,6 @@ export class TownBuildings {
       this.fronts.panel([qx, 0, qz], f.u, 3.6, 4, f.n, FRONT[i === 1 || i === 2 ? 3 : 0], 0xffffff);
     }
     for (const [a, b] of [[-30, -8], [-14, 6], [8, -12], [28, 4], [36, -16]]) box('metal', 0x9aa0a6, a, H, b, 4, 1.8, 3);
-  }
-
-  /** Who looks from above sees the pumps. */
-  update({ x, y, z }) {
-    for (const { at, group } of this.canopies) group.visible = y < 5 || Math.abs(x - at.x) > 24 || Math.abs(z - at.z) > 34;
   }
 
   /** Filling station: canopy, pumps, a shop and a workshop. */
@@ -625,5 +563,3 @@ export class TownBuildings {
     }
   }
 }
-
-export const newBatches = () => ({ matte: new Batch(), metal: new Batch() });

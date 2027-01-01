@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { CELL } from '../world/City.js';
 import { share } from '../world/ambience.js';
-import { DIR } from './plan.js';
+import { DIR } from './sides.js';
 
 const PANE = 1.5; // metres between the frames
 const LOBBY = 6.4; // height of the entrance hall

@@ -6,7 +6,7 @@
 import { FIRST_MODE, modeById } from '../src/vehicle/modes.js';
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
-import { LEVELS, forCar, randomLevel, sceneryOf, targetOf } from '../src/game/levels.js';
+import { LEVELS, forCar, randomLevel, sceneryOf, settle, targetOf } from '../src/game/levels.js';
 import { Session } from '../src/game/Session.js';
 import { carById } from '../src/vehicle/specs.js';
 import { WET_GRIP } from '../src/world/atmosphere.js';
@@ -30,22 +30,23 @@ if (!args.length) {
   process.exit(bad ? 1 : 0);
 }
 
-const { loadSite } = await import('./site.mjs');
+const { loadMetro } = await import('./site.mjs');
 const { PhysicsWorld, STEP } = await import('../src/physics/PhysicsWorld.js');
 const { VehiclePhysics } = await import('../src/vehicle/VehiclePhysics.js');
 const { carSolids } = await import('../src/world/ParkedCars.js');
-const { townCars } = await import('../src/city/places.js');
 const { Driver, useCar, legsOf, makeProbe, plan } = await import('./autopilot.mjs');
 useCar(spec);
-const site = await loadSite();
-const streets = townCars(1000);
+const site = await loadMetro();
+const streets = site.site.cars(1);
+/** What stands near the task: the rest of the city plays no part. */
+const around = (l, reach) => (o) => Math.hypot(o.x - l.start.x, o.z - l.start.z) < reach + Math.max(o.w || 0, o.d || 0) || o.w > 400 || o.d > 400;
 let failed = 0;
 
 /** One drive. The route keeps `margin` metres from everything. @param haste see Driver */
 function attempt(task, margin, haste) {
   const level = forCar(task, spec.length);
   const scene = sceneryOf(level, 96, streets);
-  const physics = new PhysicsWorld(site.RAPIER, [...site.solids, ...scene.solids, ...carSolids(scene.cars, site.shapes)]);
+  const physics = new PhysicsWorld(site.RAPIER, [...site.solids, ...scene.solids, ...carSolids(scene.cars, site.shapes)].filter(around(level, 300)));
   scene.cones.forEach(([x, z]) => physics.addCone(x, z));
   const car = new VehiclePhysics(physics, spec, level.start);
   car.mode = modeById(process.env.MODE || FIRST_MODE); // as the game comes
@@ -81,7 +82,7 @@ function attempt(task, margin, haste) {
 }
 
 for (const arg of args) {
-  const level = arg[0] === 'r' ? randomLevel(+arg.slice(1)) : LEVELS[arg - 1];
+  const level = arg[0] === 'r' ? randomLevel(+arg.slice(1)) : settle(LEVELS[arg - 1], site.site);
   let run;
   const missed = [];
   for (const [margin, haste] of [[0.22, 1], [0.17, 1], [0.12, 1], [0.08, 1], [0.17, 0.6]]) {

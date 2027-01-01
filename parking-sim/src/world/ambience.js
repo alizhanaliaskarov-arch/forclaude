@@ -3,18 +3,10 @@
 // and every standard material reads it at its own place in the world: the road, the houses, and the
 // cars that drive from one pool of light into the next.
 import * as THREE from 'three';
-import { REGIONS, REGION_GLSL, TALL } from './regions.js';
 
-const SIZE = 1024;
 const REACH = 21;
 
 let sources = [];
-const roofs = [];
-
-/** There is a roof above this circle (the tunnel): the sky does not light it. */
-export function roofOver(x, z, r) {
-  roofs.push({ x, z, r });
-}
 
 /** Something that lights up the ground below at night. @param power 1 = a street lamp @param h height above the ground */
 export function shine(x, z, { power = 1, h = 8, color = [1, 0.76, 0.47] } = {}) {
@@ -31,32 +23,29 @@ export function lightsOf(fn) {
 }
 
 /** The light on the ground, stored as its square root: fine steps in the dark. */
-function paintLampMap(sources, roofs, REGIONS, SIZE, rows) {
+function paintLampMap(sources, roofs, { x0, z0, w, d }, SIZE, rows) {
   const light = new Float32Array(SIZE * rows * 3);
   const open = new Uint8Array(SIZE * rows).fill(255);
-  for (const { x0, z0, w, d, v0, v1 } of REGIONS) {
-    const [top, low] = [Math.round(v0 * rows), Math.round(v1 * rows)];
-    const [mx, mz] = [w / SIZE, d / (low - top)];
-    const [rx, rz] = [Math.ceil(REACH / mx), Math.ceil(REACH / mz)];
-    for (const s of roofs) {
-      const [cx, cz] = [(s.x - x0) / mx, (s.z - z0) / mz + top];
-      for (let j = Math.max(top, Math.floor(cz - s.r / mz)); j <= Math.min(low - 1, cz + s.r / mz); j++) {
-        for (let i = Math.max(0, Math.floor(cx - s.r / mx)); i <= Math.min(SIZE - 1, cx + s.r / mx); i++) {
-          const d = Math.hypot((i + 0.5 - cx) * mx, (j + 0.5 - cz) * mz);
-          open[j * SIZE + i] = Math.min(open[j * SIZE + i], 255 * Math.min(1, Math.max(0, d - s.r + 1.2)));
-        }
+  const [mx, mz] = [w / SIZE, d / rows];
+  const [rx, rz] = [Math.ceil(REACH / mx), Math.ceil(REACH / mz)];
+  for (const s of roofs) {
+    const [cx, cz] = [(s.x - x0) / mx, (s.z - z0) / mz];
+    for (let j = Math.max(0, Math.floor(cz - s.r / mz)); j <= Math.min(rows - 1, cz + s.r / mz); j++) {
+      for (let i = Math.max(0, Math.floor(cx - s.r / mx)); i <= Math.min(SIZE - 1, cx + s.r / mx); i++) {
+        const d = Math.hypot((i + 0.5 - cx) * mx, (j + 0.5 - cz) * mz);
+        open[j * SIZE + i] = Math.min(open[j * SIZE + i], 255 * Math.min(1, Math.max(0, d - s.r + 1.2)));
       }
     }
-    for (const s of sources) {
-      const [cx, cz] = [(s.x - x0) / mx, (s.z - z0) / mz + top];
-      for (let j = Math.max(top, Math.floor(cz) - rz); j <= Math.min(low - 1, cz + rz); j++) {
-        for (let i = Math.max(0, Math.floor(cx) - rx); i <= Math.min(SIZE - 1, cx + rx); i++) {
-          const d2 = ((i + 0.5 - cx) * mx) ** 2 + ((j + 0.5 - cz) * mz) ** 2;
-          const edge = 1 - Math.min(1, d2 / REACH ** 2);
-          const v = (s.power * edge * edge) / (1 + d2 / (s.h * s.h * 0.75)) ** 1.6;
-          const k = (j * SIZE + i) * 3;
-          for (let c = 0; c < 3; c++) light[k + c] += v * s.color[c];
-        }
+  }
+  for (const s of sources) {
+    const [cx, cz] = [(s.x - x0) / mx, (s.z - z0) / mz];
+    for (let j = Math.max(0, Math.floor(cz) - rz); j <= Math.min(rows - 1, cz + rz); j++) {
+      for (let i = Math.max(0, Math.floor(cx) - rx); i <= Math.min(SIZE - 1, cx + rx); i++) {
+        const d2 = ((i + 0.5 - cx) * mx) ** 2 + ((j + 0.5 - cz) * mz) ** 2;
+        const edge = 1 - Math.min(1, d2 / REACH ** 2);
+        const v = (s.power * edge * edge) / (1 + d2 / (s.h * s.h * 0.75)) ** 1.6;
+        const k = (j * SIZE + i) * 3;
+        for (let c = 0; c < 3; c++) light[k + c] += v * s.color[c];
       }
     }
   }
@@ -77,7 +66,7 @@ dark.needsUpdate = true;
 /** Shared by reference: a change here reaches every material. */
 export const shared = {
   lampMap: { value: dark },
-  uWorld: { value: new THREE.Vector4() }, // x0, z0, 1/w, 1/d of a world with a picture of its own; z = 0: the first city
+  uWorld: { value: new THREE.Vector4() }, // x0, z0, 1/w, 1/d of the picture
   uLamps: { value: 0 }, // how bright the street lamps are
   uWindows: { value: 0 }, // share of the windows with a light behind them
   uNight: { value: 0 }, // 1 = signs and shop windows are what lights the street
@@ -89,21 +78,14 @@ export const shared = {
   uTunnel: { value: 0 }, // how bright the lamps of the tunnel are; 0 = it is far away
 };
 
-let first = null;
-/** Call this once the town stands; useWorld(null) then switches its lamps on. */
-export function lightTheLamps() {
-  first = { map: paintLampMap(sources, roofs, REGIONS, SIZE, SIZE * TALL), area: new THREE.Vector4() };
-}
-
-/** The same for another world. @param area {x0, z0, w, d} @returns what useWorld() takes */
+/** Paints the light of all lamps. @param area {x0, z0, w, d} @returns what useWorld() takes */
 export function worldLight(lights, covered, { x0, z0, w, d }, size) {
   const rows = Math.round((size * d) / w);
-  return { map: paintLampMap(lights, covered, [{ x0, z0, w, d, v0: 0, v1: 1 }], size, rows), area: new THREE.Vector4(x0, z0, 1 / w, 1 / d) };
+  return { map: paintLampMap(lights, covered, { x0, z0, w, d }, size, rows), area: new THREE.Vector4(x0, z0, 1 / w, 1 / d) };
 }
 
-/** Switches the light to another world, or with null back to the first city. */
-export function useWorld(world) {
-  const { map, area } = world || first;
+/** Switches the light on. @param world from worldLight() */
+export function useWorld({ map, area }) {
   shared.lampMap.value = map;
   shared.uWorld.value.copy(area);
 }
@@ -120,7 +102,14 @@ uniform float uLamps;
 uniform float uTunnel;
 uniform vec4 uDeck;
 uniform float uDeckTop;
-${REGION_GLSL}vec3 lampLight(vec3 p) {
+uniform vec4 uWorld;
+/** Place in the picture for a point (x, z); x < 0 where there is none. */
+vec2 regionAt(vec2 p) {
+  vec2 at = (p - uWorld.xy) * uWorld.zw;
+  if (at.x < 0.0 || at.y < 0.0 || at.x > 1.0 || at.y > 1.0) return vec2(-1.0);
+  return at;
+}
+vec3 lampLight(vec3 p) {
   if (uLamps <= 0.0) return vec3(0.0);
   vec2 at = regionAt(p.xz);
   if (at.x < 0.0) return vec3(0.0);

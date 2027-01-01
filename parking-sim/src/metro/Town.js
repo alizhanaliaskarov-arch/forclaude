@@ -16,6 +16,7 @@ import { mulberry32 } from '../world/random.js';
 import { barkTextures, foliageTexture } from '../world/textures.js';
 import { furnishHill } from './hill.js';
 import { Herd } from './Herd.js';
+import { Market } from './Market.js';
 import { WALK_Y, from } from './lots.js';
 import { metroLight } from './network.js';
 import { Prefabs } from './Prefabs.js';
@@ -40,6 +41,10 @@ export class Town {
     this.prefabs = new Prefabs(quality, anisotropy, this.herd);
     this.solids = [];
     this.boards = this.prefabs.boards = new Boards(anisotropy);
+    this.market = new Market(paving, quality, anisotropy, this.prefabs.materials);
+    this.group.add(this.market.group);
+    this.solids.push(...this.market.solids);
+    this.lights.push(...this.market.lights);
     this.ground(paving);
     this.houses();
     this.things();
@@ -74,9 +79,9 @@ export class Town {
       paving.add(kind === 'asphalt' ? 'asphalt' : 'slabs', g);
       return paving.zone;
     };
-    for (const p of this.lots.pads) area(p, p.kind === 'drive' ? 0.01 : 0, p.kind);
+    for (const p of this.lots.pads) if (p.kind !== 'market') area(p, p.kind === 'drive' ? 0.01 : 0, p.kind);
     for (const p of this.lots.aprons) area(p, WALK_Y, 'slab');
-    for (const s of this.lots.spots) if (s.kind === 'stall') { // lines between the places
+    for (const s of this.lots.spots) if (s.kind === 'stall' && !s.market) { // lines between the places
       for (const k of [-1, 1]) {
         const o = { ...from(s, k * 1.3, 0), yaw: s.yaw, w: 0.1, d: 5 };
         const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => from(o, (-a * o.w) / 2, (b * o.d) / 2)).map((p) => [p.x, 0.012, p.z]);
@@ -208,7 +213,7 @@ export class Town {
 
   /** Lamps, signs, benches. */
   streetFurniture(anisotropy) {
-    const spots = [];
+    const spots = [...this.market.glows];
     for (const l of this.lots.lamps) {
       const h = l.h || 7.5;
       const name = `lamp${h}${l.two ? 'x2' : ''}`;
@@ -290,7 +295,7 @@ export class Town {
     for (const t of this.lots.things) if (t.kind === 'bush') {
       if (rnd() < 0.3) col.setHSL(0.95 + rnd() * 0.12, 0.5, 0.42);
       else col.setHSL(0.22 + rnd() * 0.06, 0.24, 0.32 + rnd() * 0.08);
-      this.herd.put('bush', t.x, t.y, t.z, rnd() * 6.28, { size: 0.85 + rnd() * 0.35, tint: col.getHex() });
+      this.herd.put('bush', t.x, t.y, t.z, rnd() * 6.28, { size: t.size || 0.85 + rnd() * 0.35, tint: col.getHex() });
     }
   }
 
@@ -408,6 +413,7 @@ export class Town {
 
   update(eye, look, time = 0) {
     this.herd.update(eye, look);
+    this.market.update(eye);
     this.turn?.(time * 0.045);
     this.wind(time * 0.9);
     this.clock(time);

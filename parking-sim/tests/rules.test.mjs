@@ -1,6 +1,6 @@
 // The rules of the tasks: what counts as parked, what counts as a crash, when the next task opens.
-import { loadSite } from './site.mjs';
-import { LENGTH, LEVELS, CHAPTERS, sceneryOf, targetOf } from '../src/game/levels.js';
+import { loadMetro } from './site.mjs';
+import { LENGTH, LEVELS, CHAPTERS, sceneryOf, settle, targetOf } from '../src/game/levels.js';
 import { Session, measure } from '../src/game/Session.js';
 import { Progress } from '../src/game/Progress.js';
 import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
@@ -10,14 +10,13 @@ import { STEPS, UPGRADES } from '../src/vehicle/tuning.js';
 import { roubles, tripPay } from '../src/game/money.js';
 import { bodyPoints, loadModel } from './models.mjs';
 import { TIMES, WEATHERS } from '../src/world/atmosphere.js';
-import { townCars } from '../src/city/places.js';
 
 let failed = 0;
 const check = (name, ok, info = '') => {
   if (!ok) failed++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${info}`);
 };
-const { RAPIER, shapes } = await loadSite();
+const { RAPIER, shapes, site } = await loadMetro();
 check('car lengths used for the gaps match the models', shapes.every((s, i) => Math.abs(s.length - LENGTH[i]) < 0.03), shapes.map((s) => s.length).join(', '));
 
 const level = LEVELS[0];
@@ -118,8 +117,14 @@ check('that happens once', new Progress(LEVELS.length).money === 61400);
 check('ten chapters of six, every title once', CHAPTERS.length === 10 && CHAPTERS.every((c) => c.levels.length === 6) && new Set(LEVELS.map((l) => l.title)).size === LEVELS.length);
 check('no more cones and barriers than the game can show', LEVELS.every((l) => { const s = sceneryOf(l, 0); return s.cones.length <= 60 && s.barriers.filter((_, i) => i % 2).length <= 60 && s.barriers.length <= 120; }));
 check('the weather of a task exists', LEVELS.every((l) => !l.sky || (TIMES.some((t) => t.id === l.sky.time) && WEATHERS.some((w) => w.id === l.sky.weather))));
-const streets = townCars(1000);
-check('tasks in the city bring its cars along and leave the place free', LEVELS.every((l) => { const { cars } = sceneryOf(l, 0, streets); const t = targetOf(l); return l.town ? cars.length > 40 && cars.every((c, i) => Math.hypot(c.x - t.x, c.z - t.z) > 2 && cars.every((d, j) => j <= i || Math.hypot(c.x - d.x, c.z - d.z, (c.y || 0) - (d.y || 0)) > 2)) : cars.length < 40; }));
+const streets = site.cars(1);
+const tasks = LEVELS.map((l) => settle(l, site));
+check('every task has the cars of the city around it, none of them in the way', tasks.every((l) => {
+  const { cars } = sceneryOf(l, 96, streets);
+  const t = targetOf(l);
+  const near = cars.filter((c) => Math.hypot(c.x - t.x, c.z - t.z) < 60);
+  return cars.length > 300 && near.every((c, i) => Math.hypot(c.x - t.x, c.z - t.z) > 2 && near.every((d, j) => j <= i || Math.hypot(c.x - d.x, c.z - d.z, (c.y || 0) - (d.y || 0)) > 2));
+}));
 const id = (c) => [c.x, c.z, c.type].join();
 check('weaker devices see a part of the same cars', LEVELS.every((l) => { const all = new Set(sceneryOf(l, 96).cars.map(id)); return sceneryOf(l, 60).cars.every((c) => all.has(id(c))); }));
 console.log(failed ? `${failed} FAILED` : 'all passed');

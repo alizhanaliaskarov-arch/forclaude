@@ -5,7 +5,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 import { CARS, carById } from '../src/vehicle/specs.js';
-import { LOT, PLAN, ROAD, builtUp, perimeterLamps } from '../src/world/layout.js';
+import { LOT, PLAN, ROAD, perimeterLamps } from '../src/world/layout.js';
 import { chooseParked } from '../src/world/ParkedCars.js';
 
 await RAPIER.init();
@@ -179,11 +179,10 @@ spec = null;
 
   // nothing stands where cars park or drive
   const boxes = PLAN.cells.map((s) => [s.x - 1.0, s.z - 2.45, s.x + 1.0, s.z + 2.45]);
-  const lanes = [...PLAN.aisles.map((a) => [PLAN.x0, a.z - 3, PLAN.x1, a.z + 3]), [-ROAD.half, LOT.depth / 2, ROAD.half, LOT.depth / 2 + ROAD.length]];
+  const lanes = [...PLAN.aisles.map((a) => [PLAN.x0, a.z - 3, PLAN.x1, a.z + 3]), [-ROAD.half, LOT.depth / 2, ROAD.half, ROAD.end]];
   const posts = [...PLAN.lamps, ...perimeterLamps()];
   const hits = posts.filter((p) => [...boxes, ...lanes].some(([x0, z0, x1, z1]) => p.x > x0 - 0.2 && p.x < x1 + 0.2 && p.z > z0 - 0.2 && p.z < z1 + 0.2));
   check('lamp posts in the way of cars', hits.length, 0, 0);
-  check('trees may not grow on the road or the car park', [[0, 0], [2, 100], [45, 30], [200, 161]].filter(([x, z]) => !builtUp(x, z)).length, 0, 0);
 
   const cars = chooseParked(PLAN.stalls.map((s) => ({ ...s })), 96);
   let close = 0;

@@ -1,7 +1,7 @@
 // What the game asks the new city: what lies under a point, where one can drive to, how it is called, how to get there.
 import { mulberry32 } from '../world/random.js';
 import { PAINTS } from '../world/ParkedCars.js';
-import { HUMP, waves } from '../city/ground.js';
+import { HUMP, road as paved, waves } from '../city/ground.js';
 import { inTunnel, lowRoof } from './hill.js';
 import { AIRFIELD, DISTRICTS, HUB, ROADS } from './map.js';
 import { Taken, from, zoneAt } from './lots.js';
@@ -28,11 +28,12 @@ const onField = ({ x, z }) => z > 1484 && z < AIRFIELD.z1 && ((x > AIRFIELD.x0 &
 
 export class MetroSite {
   /** @param layout see layOut() in layout.js */
-  constructor({ graph, where, lots }) {
+  constructor({ graph, where, lots, solids = [] }) {
     Object.assign(this, { id: 'metro', graph, where, lots });
     const net = buildLanes(graph);
     this.routes = new Routes(net.lanes);
     this.net = { build: () => net, light: metroLight, humps: (lane) => this.humpsOn(lane), open: (x, z) => this.open(x, z) };
+    this.poles = solids.filter((s) => s.type === 'pole');
     this.hard = new Taken(); // paved ground
     for (const p of [...lots.pads, ...lots.aprons]) this.hard.add(p);
     this.spots = lots.spots;
@@ -62,6 +63,7 @@ export class MetroSite {
   }
 
   humpAt(x, z) {
+    if (!paved.humps) return 0;
     const [u, v] = [Math.floor(x / 20), Math.floor(z / 20)];
     for (let i = u - 1; i <= u + 1; i++) for (let j = v - 1; j <= v + 1; j++) {
       const h = this.humps.get(`${i},${j}`);
@@ -81,6 +83,11 @@ export class MetroSite {
     const { edge: e, back } = lane;
     if (!e || lane.highway) return [];
     return this.lots.humps.filter((h) => h.edge === e).map((h) => (back ? e.to - h.s : h.s - e.from));
+  }
+
+  /** No lamp, tree or sign within `m` metres? */
+  clear(x, z, m = 1.3) {
+    return !this.poles.some((p) => hypot(p.x - x, p.z - z) < m + p.r);
   }
 
   /** Height of the road for a car of the traffic. @param up how high it is about */
@@ -131,7 +138,7 @@ export class MetroSite {
       if (!SHARE[s.kind] || rnd() > SHARE[s.kind] * (FULL[zone] ?? 1) * share) return;
       const bay = s.kind === 'bay';
       const slip = (rnd() - 0.5) * (bay ? 0.7 : 0.3);
-      car({ ...from(s, 0, slip), y: s.y, yaw: s.yaw + (rnd() - 0.5) * 0.04 + (!bay && rnd() < 0.3 ? Math.PI : 0) }, { spot: i });
+      car({ ...from(s, 0, slip), y: s.y, yaw: s.yaw + (rnd() - 0.5) * 0.04 + (!bay && rnd() < 0.3 ? Math.PI : 0) }, { spot: i, market: s.market });
     });
     for (const p of this.lots.sale) if (rnd() < 0.86 * Math.max(share, 0.7)) car({ ...p, yaw: p.yaw + (rnd() - 0.5) * 0.03 });
     this.lots.salons.forEach((salon) => showStands(salon).forEach((p) => car(p, { plate: 254 })));

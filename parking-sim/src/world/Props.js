@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Batch } from './geometry.js';
-import { KERB, LOT, PLAN, ROAD, STREET, WALK, perimeterLamps } from './layout.js';
+import { KERB, LOT, PLAN, ROAD, WALK, perimeterLamps } from './layout.js';
 import { ROUND, SIGN_ROWS, signAtlas, signCell } from './signs.js';
 import { makeCanvas } from './textures.js';
 import { share, shine } from './ambience.js';
@@ -69,7 +69,7 @@ export class Props {
     this.glows = []; // where the lamps are, for the glare at night
     this.signMaterial = new THREE.MeshStandardMaterial({ map: signAtlas(anisotropy), alphaTest: 0.5, roughness: 0.45 });
     this.wireMaterial = new THREE.MeshStandardMaterial({ map: wireTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.35, metalness: 0.7 });
-    if (empty) return; // only the tools, without the things around the first car park
+    if (empty) return; // only the tools, without the things around the supermarket
     this.trolley = this.makeTrolley();
 
     this.lamps();
@@ -113,12 +113,9 @@ export class Props {
     const lamp = (...a) => this.lamp(...a);
     for (const l of perimeterLamps()) lamp(l.x, l.z, TOP, [l.dir]);
     for (const l of PLAN.lamps) lamp(l.x, l.z, 0, [[0, 1], [0, -1]], 8.6);
-    for (let z = LOT.depth / 2 + 18, i = 0; z < STREET.z - 14; z += 26, i++) {
+    for (let z = LOT.depth / 2 + 18, i = 0; z < ROAD.end - 6; z += 26, i++) {
       const s = i % 2 ? 1 : -1;
-      lamp(s * (ROAD.half + 0.9), z, -0.03, [[-s, 0]]);
-    }
-    for (let x = 24; x < 130; x += 32) {
-      for (const s of [-1, 1]) lamp(s * x, STREET.z + STREET.half + KERB.width + 0.6, TOP, [[0, -1]]);
+      lamp(s * (ROAD.half + KERB.width + WALK - 0.5), z, TOP, [[-s, 0]]);
     }
   }
 
@@ -156,18 +153,11 @@ export class Props {
 
   signs() {
     const HD = LOT.depth / 2;
-    const NORTH = STREET.z - STREET.half;
     const r = ROAD.half + KERB.width + 0.45;
-    this.sign(['parking', 'speed10'], r, HD + 14, 0, { y: -0.05 });
-    this.sign('crosswalk', r, HD + 10.4, 0, { y: -0.05 });
+    this.sign(['parking', 'speed10'], r, HD + 14, 0);
+    this.sign('crosswalk', r, HD + 10.4, 0);
     this.sign('crosswalk', -r, HD + 5.2, Math.PI);
-    this.sign('stop', -r, NORTH - 7.5, Math.PI, { y: -0.05 });
-    for (const [x, face] of [[14.8, -Math.PI / 2], [19.2, Math.PI / 2]]) {
-      this.sign('crosswalk', x, face < 0 ? STREET.z + STREET.half + 0.75 : NORTH - 0.75, face);
-    }
-    this.sign('speed40', -34, STREET.z + STREET.half + 0.75, -Math.PI / 2);
-    this.sign('mainroad', 38, NORTH - 0.75, Math.PI / 2);
-    this.sign('mainroad', -26, STREET.z + STREET.half + 0.75, -Math.PI / 2);
+    this.sign('giveway', -r, ROAD.end - 2, Math.PI);
     for (const c of PLAN.cells) if (c.kind === 'accessible') this.sign('wheelchair', c.x, -HD - 0.15, 0, { h: 1.5, size: 0.42 });
 
     // one-way aisles: an arrow where you may turn in, "no entry" where cars come out

@@ -5,8 +5,7 @@ import { nearestOf, within } from '../metro/site.js';
 import { Traffic } from './Traffic.js';
 import { TrafficBodies } from './TrafficBodies.js';
 import { TrafficCars, trafficTypes } from './TrafficCars.js';
-import { roomFor } from './places.js';
-import { along } from './route.js';
+import { along, roomFor } from './trip.js';
 
 const PAUSE = 3.5; // seconds between arriving and the next address
 

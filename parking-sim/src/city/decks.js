@@ -155,8 +155,3 @@ export class Deck {
 
 /** The floors without the hole for the ramps: [a0, a1, d0, d1]. */
 export const FLOOR = [[-A, A, 0, RAMP.d0], [-A, A, RAMP.d1, D], [-A, -RAMP.a, RAMP.d0, RAMP.d1], [RAMP.a, A, RAMP.d0, RAMP.d1]];
-
-export const DECKS = [];
-/** The car park a point lies in, `m` metres of margin included. */
-export const deckOf = (x, z, m = 0) => DECKS.find((k) => k.covers(x, z, m)) || null;
-export const underDeck = (x, z, y) => DECKS.some((k) => k.roofed(x, z, y));

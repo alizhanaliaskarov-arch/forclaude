@@ -1,7 +1,7 @@
 // The parking tasks: plain data plus the code that turns it into positions on the plan.
 // No rendering here, so the tests drive exactly what the player gets.
-import { PLAN, LOT } from '../world/layout.js';
-import { SERVICE, SPOTS } from '../city/plan.js';
+import { LOT, PLACE, PLAN } from '../world/layout.js';
+import { ROADS } from '../metro/map.js';
 import { PAINTS, chooseParked } from '../world/ParkedCars.js';
 import { mulberry32 } from '../world/textures.js';
 
@@ -11,12 +11,15 @@ const NORTH = Math.PI;
 const SOUTH = 0;
 export const LENGTH = [4.794, 4.99, 4.879]; // see TYPES in ParkedCars; the tests compare them with the models
 
-const cell = (id) => PLAN.cells.find((c) => c.id === id);
-const at = (id) => cell(id).x;
+/** The tasks on the car park are written in its own numbers; this is where its places are in the city. */
+const CELLS = PLAN.cells.map((c) => ({ ...c, x: c.x + PLACE.x, z: c.z + PLACE.z }));
+const STALLS = PLAN.stalls.map((c) => CELLS.find((o) => o.id === c.id));
+const cell = (id) => CELLS.find((c) => c.id === id);
+const at = (id) => PLAN.cells.find((c) => c.id === id).x;
+const deep = (id) => PLAN.cells.find((c) => c.id === id).z;
 const [A1, A2, A3] = PLAN.aisles.map((a) => a.z);
 const LANE = 29.2; // middle of the wide lane at the entrance
-const KERB_S = 164.85; // cars parked along the street stand on these lines
-const KERB_N = 157.15;
+const PARKED = 1.35; // cars by the kerb stand so far outside the edge of the lanes
 
 /** Cones in a line, n of them. */
 const line = (x0, z0, x1, z1, n) => Array.from({ length: n }, (_, i) => [x0 + ((x1 - x0) * i) / Math.max(1, n - 1), z0 + ((z1 - z0) * i) / Math.max(1, n - 1)]);
@@ -35,36 +38,16 @@ const slalom = (xs, z) => ({
   cones: xs.map((x) => [x, z]),
   gates: xs.map((x, i) => ({ x, z: z + (i % 2 ? -1 : 1) * 2.1, yaw: EAST, w: 3.6 })),
 });
-/** Parallel parking on the street between two cars, `gap` metres from bumper to bumper. */
-const kerbside = (x, gap, north, [behind, ahead], more = []) => {
-  const z = north ? KERB_N : KERB_S;
-  const yaw = north ? WEST : EAST;
-  const dir = north ? -1 : 1;
-  const car = (type, d) => ({ type, x: x + dir * d, z, yaw });
-  return {
-    start: { x: x - dir * 13, z: north ? 159.6 : 162.4, yaw },
-    target: { x, z, yaw, w: 2.3, l: gap },
-    cars: [
-      car(behind, -gap / 2 - LENGTH[behind] / 2),
-      car(ahead, gap / 2 + LENGTH[ahead] / 2),
-      ...more.map(([type, d]) => car(type, d)),
-    ],
-  };
-};
-
 /**
- * A place in the city. `side` is a block and one of its sides, `n` counts the places there;
- * `clear` ones beside it stay empty, `full` ones always have a car.
+ * Parallel parking between two cars, `gap` metres from bumper to bumper. Which street, which side and which of its
+ * pockets: the nearest one to (x, z). `works` closes the other half of the street.
  */
-const town = (side, n, clear = [], full = []) => {
-  const list = SPOTS.flatMap((s, i) => (s.block + s.side === side ? [{ ...s, i }] : []));
-  const { x, z, yaw, w, l, i } = list[n];
-  return {
-    target: { x, z, yaw, w, l },
-    town: [n, ...clear, ...full].map((k) => list[k].i), // places the city must not fill by itself
-    cars: full.map((k, j) => ({ type: [2, 0, 1][(n + j) % 3], x: list[k].x, z: list[k].z, yaw: list[k].yaw })),
-  };
-};
+const kerbside = (road, side, x, z, gap, types, more = [], works = false) => ({ kerb: { road, side, x, z, gap, types, more, works } });
+/**
+ * A place in the city: the nearest one of its kind to (x, z). `full` of its neighbours have a car, `clear` stay empty.
+ * @param from where the car starts: a street with its side and a point on it, or how far back in the street of a pocket
+ */
+const town = (kind, x, z, { full = 0, clear = 0 }, from) => ({ spot: { kind, x, z, full, clear }, from });
 
 export const CHAPTERS = [
   {
@@ -88,7 +71,7 @@ export const CHAPTERS = [
       { title: 'Кормой налево', tip: 'То же самое в другую сторону: проехать дальше, руль влево, назад.', target: 'C18', mode: 'tail', start: { x: -7, z: A2, yaw: EAST }, cars: ['C16', 'C20'], clear: ['C17', 'C19'], par: 30 },
       { title: 'Кормой между машинами', tip: 'Следите за парктроником: чем ярче полоска, тем ближе препятствие.', target: 'F20', mode: 'tail', start: { x: 18, z: A3, yaw: WEST }, cars: ['F19', 'F21', 'E19', 'E20', 'E21'], par: 35 },
       { title: 'Рядом с тележками', tip: 'Слева навес с тележками. Его стойки такие же твёрдые, как машины.', target: 'E25', mode: 'tail', start: { x: 31, z: A3, yaw: WEST }, cars: ['E26', 'F24', 'F25', 'F26'], par: 40 },
-      { title: 'Переставить машину', tip: 'Выезжайте со своего места и встаньте в ряд напротив задом.', target: 'C14', mode: 'tail', start: { x: at('D10'), z: cell('D10').z, yaw: SOUTH }, cars: ['D9', 'D11', 'C13', 'C15'], clear: ['D10'], par: 45 },
+      { title: 'Переставить машину', tip: 'Выезжайте со своего места и встаньте в ряд напротив задом.', target: 'C14', mode: 'tail', start: { x: at('D10'), z: deep('D10'), yaw: SOUTH }, cars: ['D9', 'D11', 'C13', 'C15'], clear: ['D10'], par: 45 },
     ],
   },
   {
@@ -105,14 +88,14 @@ export const CHAPTERS = [
   },
   {
     title: 'Вдоль бордюра',
-    about: 'Улица за стоянкой',
+    about: 'Салонная и Выставочная улицы',
     levels: [
-      { title: 'Большой карман', tip: 'Места много: можно заехать и передом, и задом. Встаньте вдоль бордюра.', ...kerbside(-52, 10, false, [0, 2]), mode: 'nose', par: 30 },
-      { title: 'Обычный карман', tip: 'Поравняйтесь с передней машиной, сдавайте назад с рулём вправо, потом влево.', ...kerbside(-70, 8.2, false, [2, 1], [[0, 13.2]]), mode: 'nose', par: 35 },
-      { title: 'Другая сторона улицы', tip: 'Та же парковка, только едете в обратную сторону.', ...kerbside(-60, 7.6, true, [1, 0], [[2, -12.6]]), mode: 'nose', par: 40 },
-      { title: 'Плотно к бордюру', tip: 'Для звезды за точность встаньте ровно и близко к бордюру.', ...kerbside(-92, 7.2, false, [0, 0], [[1, 12]]), mode: 'nose', par: 40 },
-      { title: 'Дорожные работы', tip: 'Встречная полоса закрыта, места для манёвра меньше.', ...kerbside(-76, 7.2, false, [1, 2]), barriers: fence(-92, 159.6, -62, 159.6), mode: 'nose', par: 45 },
-      { title: 'Ювелирная работа', tip: 'Спереди и сзади остаётся меньше метра. Не торопитесь.', ...kerbside(-84, 6.5, false, [2, 1], [[0, 12.4]]), mode: 'nose', par: 60 },
+      { title: 'Большой карман', tip: 'Места много: можно заехать и передом, и задом. Встаньте вдоль бордюра.', ...kerbside('n2', 1, -72, -726, 10, [0, 2]), mode: 'nose', par: 30 },
+      { title: 'Обычный карман', tip: 'Поравняйтесь с передней машиной, сдавайте назад с рулём вправо, потом влево.', ...kerbside('n2', 1, -28, -726, 8.2, [2, 1], [[0, 13.2]]), mode: 'nose', par: 35 },
+      { title: 'Другая сторона улицы', tip: 'Та же парковка, только едете в обратную сторону.', ...kerbside('n2', -1, -102, -743, 7.6, [1, 0], [[2, -12.6]]), mode: 'nose', par: 40 },
+      { title: 'Плотно к бордюру', tip: 'Для звезды за точность встаньте ровно и близко к бордюру.', ...kerbside('n1', 1, -401, -631, 7.2, [0, 0], [[1, 12]]), mode: 'nose', par: 40 },
+      { title: 'Дорожные работы', tip: 'Встречная полоса закрыта, места для манёвра меньше.', ...kerbside('n1', 1, -287, -631, 7.2, [1, 2], [], true), mode: 'nose', par: 45 },
+      { title: 'Ювелирная работа', tip: 'Спереди и сзади остаётся меньше метра. Не торопитесь.', ...kerbside('n1', -1, -297, -648, 6.5, [2, 1], [[0, 12.4]]), mode: 'nose', par: 60 },
     ],
   },
   {
@@ -131,12 +114,12 @@ export const CHAPTERS = [
     title: 'По городу',
     about: 'Улицы, дворы и заправка',
     levels: [
-      { title: 'Свободный карман', tip: 'Рядом никого нет. Заезжайте с улицы в карман и встаньте вдоль бордюра.', ...town('W4n', 1, [0, 2]), mode: 'nose', start: { x: -268, z: 302.5, yaw: EAST }, par: 40 },
-      { title: 'Между двумя', tip: 'Проедьте мимо места, встаньте рядом с передней машиной и сдавайте назад.', ...town('S2n', 3, [], [2, 4]), mode: 'nose', start: { x: -108, z: 302.5, yaw: EAST }, par: 45 },
-      { title: 'Стоянка у офисов', tip: 'С улицы направо во двор, дальше вдоль ряда. Место справа, у газона.', ...town('E2w', 27, [], [26, 28, 8, 9, 10]), mode: 'nose', start: { x: 152.5, z: 122, yaw: NORTH }, par: 65 },
-      { title: 'Торговый центр', tip: 'Въезд сразу справа. Ищите место в дальнем ряду, встать нужно задом.', ...town('E4n', 36, [], [35, 37, 6, 7, 8, 9]), mode: 'tail', start: { x: 166, z: 302.5, yaw: EAST }, par: 55 },
-      { title: 'К колонке', tip: 'Подъезжайте к дальней колонке. Стойки навеса твёрдые, а бензин подождёт.', ...town('W2e', 1), mode: 'any', start: { x: -152.5, z: 26, yaw: SOUTH }, par: 50 },
-      { title: 'В автосервис', tip: 'Заезжайте во двор заправки и остановитесь у ворот мастерской за навесом.', target: { x: SERVICE.x, z: SERVICE.z, yaw: SERVICE.yaw, w: SERVICE.w, l: SERVICE.l }, town: [], mode: 'nose', start: { x: -147.5, z: 128, yaw: NORTH }, par: 50 },
+      { title: 'Свободный карман', tip: 'Рядом никого нет. Заезжайте с улицы в карман и встаньте вдоль бордюра.', ...town('bay', -951, 627, { clear: 4 }, 32), mode: 'nose', par: 40 },
+      { title: 'Между двумя', tip: 'Проедьте мимо места, встаньте рядом с передней машиной и сдавайте назад.', ...town('bay', -206, 285, { full: 2 }, 32), mode: 'nose', par: 45 },
+      { title: 'Стоянка у офисов', tip: 'С улицы направо во двор, дальше вдоль ряда. Место справа, у газона.', ...town('stall', -165, -520, { full: 5 }, ['n2', 1, -215, -470]), mode: 'nose', par: 65 },
+      { title: 'Торговый центр', tip: 'Въезд справа, потом второй проезд налево. Место справа, встать нужно задом.', ...town('stall', 800, 250, { full: 6 }, ['e2', 1, 840, 138]), mode: 'tail', par: 95 },
+      { title: 'К колонке', tip: 'Подъезжайте к дальней колонке. Стойки навеса твёрдые, а бензин подождёт.', ...town('pump', -720, 350, {}, ['h1', 1, -740, 270]), mode: 'any', par: 50 },
+      { title: 'В автосервис', tip: 'Заезжайте во двор заправки и остановитесь у ворот мастерской за навесом.', ...town('service', 975, 760, {}, ['w1', 1, 975, 690]), mode: 'nose', par: 65 },
     ],
   },
   {
@@ -146,8 +129,8 @@ export const CHAPTERS = [
       { title: 'Последний покупатель', tip: 'Магазин закрывается, светят только фонари и ваши фары.', target: 'B12', mode: 'nose', sky: { time: 'night', weather: 'clear' }, start: { x: 14, z: A1, yaw: WEST }, cars: ['B11', 'A11', 'A12'], par: 35 },
       { title: 'Мокрый асфальт', tip: 'В дождь машина останавливается дольше. Тормозите раньше, чем привыкли.', target: 'D24', mode: 'tail', sky: { time: 'day', weather: 'rain' }, start: { x: 0, z: A2, yaw: EAST }, cars: ['D23', 'D25', 'C23', 'C24'], par: 35 },
       { title: 'В тумане', tip: 'Ряды видны, только когда подъедете ближе. Смотрите на жёлтую стрелку.', target: 'E12', mode: 'nose', sky: { time: 'day', weather: 'fog' }, start: { x: 2.4, z: 50, yaw: NORTH }, cars: ['E11', 'E13', 'F11', 'F12'], par: 100 },
-      { title: 'Ночной двор', tip: 'Все вернулись с работы, свободен один карман.', ...town('E3w', 1, [], [0, 2]), mode: 'nose', sky: { time: 'night', weather: 'cloudy' }, start: { x: 152.5, z: 267, yaw: NORTH }, par: 50 },
-      { title: 'Закат в глаза', tip: 'Солнце низко, машины вдоль бордюра стоят плотно.', ...kerbside(-66, 7.2, true, [1, 0], [[2, -12.4]]), mode: 'nose', sky: { time: 'sunset', weather: 'clear' }, par: 45 },
+      { title: 'Ночной двор', tip: 'Все вернулись с работы, свободен один карман.', ...town('bay', -690, 588, { full: 2 }, 32), mode: 'nose', sky: { time: 'night', weather: 'cloudy' }, par: 50 },
+      { title: 'Закат в глаза', tip: 'Солнце низко, машины вдоль бордюра стоят плотно.', ...kerbside('h1', 1, -748, 697, 7.2, [1, 0], [[2, -12.4]]), mode: 'nose', sky: { time: 'sunset', weather: 'clear' }, par: 45 },
       { title: 'Ливень', tip: 'Ночь, дождь и задний ход. Поглядывайте на парктроник.', target: 'F14', mode: 'tail', sky: { time: 'night', weather: 'rain' }, start: { x: 14, z: A3, yaw: WEST }, cars: ['F13', 'F15', 'E13', 'E14', 'E15'], par: 40 },
     ],
   },
@@ -170,7 +153,7 @@ export const CHAPTERS = [
       { title: 'Привыкаем к салону', tip: 'Капот длиннее, чем кажется. Осмотреться можно пальцем или мышью.', target: 'G16', mode: 'nose', view: 'cockpit', start: { x: 8, z: 29, yaw: WEST }, cars: ['G14', 'G18'], clear: ['G15', 'G17'], par: 35 },
       { title: 'Змейка из салона', tip: 'Конус пропадает за стойкой раньше, чем вы его проедете. Досчитайте до двух и поворачивайте.', ...slalom([-22, -12, -2], LANE), target: { x: 13, z: LANE, yaw: EAST, w: 3, l: 6 }, mode: 'nose', view: 'cockpit', start: { x: -34, z: LANE, yaw: EAST }, clear: ['G'], par: 55 },
       { title: 'Левая сторона', tip: 'Поворот налево из салона видно лучше: смотрите в боковое окно.', target: 'C12', mode: 'nose', view: 'cockpit', start: { x: 12, z: A2, yaw: EAST }, cars: ['C11', 'C13', 'D11', 'D12', 'D13'], par: 60 },
-      { title: 'Карман из салона', tip: 'Как только в правом зеркале покажется задняя машина, крутите руль влево.', ...town('S1s', 2, [], [1, 3]), mode: 'nose', view: 'cockpit', start: { x: -58, z: 297.5, yaw: WEST }, par: 55 },
+      { title: 'Карман из салона', tip: 'Как только в правом зеркале покажется задняя машина, крутите руль влево.', ...town('bay', -206, 330, { full: 2 }, 32), mode: 'nose', view: 'cockpit', par: 55 },
       { title: 'Дворники включены', tip: 'Капли, фонари и мокрое стекло. Ряд плотный, место одно.', target: 'E18', mode: 'nose', view: 'cockpit', sky: { time: 'night', weather: 'rain' }, start: { x: 20, z: A3, yaw: WEST }, cars: ['E17', 'E19', 'F17', 'F18', 'F19'], par: 50 },
       { title: 'Задом в гараж', tip: 'Стены видно только в зеркалах. Выровняйте машину до ворот, внутри уже поздно.', target: { x: 0, z: 23.6, yaw: NORTH, w: 2.9, l: 5.8 }, barriers: [...fence(-1.85, 20.4, -1.85, 26.4), ...fence(1.85, 20.4, 1.85, 26.4), ...fence(-1.5, 20, 1.5, 20)], mode: 'tail', view: 'cockpit', start: { x: 11, z: 31, yaw: WEST }, clear: ['G'], par: 60 },
     ],
@@ -181,25 +164,95 @@ export const CHAPTERS = [
     levels: [
       { title: 'Две змейки', tip: 'Сначала широко, потом узко. Между змейками есть место перевести дух.', ...slalom([-26, -17, -8, 3, 10.5], LANE), target: { x: 24, z: LANE, yaw: EAST, w: 2.9, l: 6 }, moreCones: [[21, LANE - 1.65], [21, LANE + 1.65], [27.2, LANE - 1.65], [27.2, LANE], [27.2, LANE + 1.65]], mode: 'nose', start: { x: -38, z: LANE, yaw: EAST }, clear: ['G'], par: 75 },
       { title: 'Кривые внедорожники', tip: 'Соседи заняли часть вашего места. Середина не там, где разметка подсказывает.', target: 'C22', mode: 'tail', sky: { time: 'day', weather: 'rain' }, start: { x: 0, z: A2, yaw: EAST }, cars: [{ at: 'C21', type: 1, dx: 0.14, skew: -3 }, { at: 'C23', type: 1, dx: -0.12, skew: 3 }, 'D21', 'D22', 'D23'], par: 40 },
-      { title: 'Через весь квартал', tip: 'От супермаркета на улицу и направо, на перекрёстке налево. Карман сразу за поворотом.', ...town('W3e', 2, [], [1, 3]), mode: 'nose', start: { x: -2.4, z: 118, yaw: SOUTH }, gates: [{ x: -60, z: 158.5, yaw: WEST, w: 5 }, { x: -152.5, z: 190, yaw: SOUTH, w: 5 }], par: 170 },
-      { title: 'Впритык', tip: 'Ночь, до машин спереди и сзади меньше метра. Двигайтесь по чуть-чуть.', ...kerbside(-80, 6.5, false, [0, 1], [[2, 12.2]]), mode: 'nose', sky: { time: 'night', weather: 'clear' }, par: 60 },
+      { title: 'Через весь квартал', tip: 'От супермаркета на улицу и направо, на перекрёстке налево. Карман сразу за поворотом.', ...town('bay', -165, -631, { full: 2 }, { x: PLACE.x - 2.4, z: PLACE.z + 78, yaw: SOUTH }), mode: 'nose', gates: [['n2', -1, -176, -735], ['n2', -1, -213, -668]], par: 170 },
+      { title: 'Впритык', tip: 'Ночь, до машин спереди и сзади меньше метра. Двигайтесь по чуть-чуть.', ...kerbside('c3', 1, 53, -186, 6.5, [0, 1], [[2, 12.2]]), mode: 'nose', sky: { time: 'night', weather: 'clear' }, par: 60 },
       { title: 'Экзамен в тумане', tip: 'Ворота, змейка и бокс задом. Следующий конус видно не сразу.', gates: [{ x: -30, z: 31, yaw: EAST, w: 2.6 }, ...slalom([-20, -10], LANE).gates], cones: [[-30, 29.7], [-30, 32.3], ...slalom([-20, -10], LANE).cones, ...coneBox(12, 25.6).cones], target: coneBox(12, 25.6).target, mode: 'tail', sky: { time: 'sunset', weather: 'fog' }, start: { x: -40, z: 31, yaw: EAST }, clear: ['G'], par: 65 },
-      { title: 'Водитель года', tip: 'С улицы, ночью, в дождь, в первый ряд у магазина. Задом, между внедорожниками.', target: 'A12', mode: 'tail', sky: { time: 'night', weather: 'rain' }, start: { x: 2.4, z: 92, yaw: NORTH }, cars: [{ at: 'A11', type: 1, dx: 0.12 }, { at: 'A13', type: 1, dx: -0.12 }, 'B11', 'B12', 'B13'], par: 140 },
+      { title: 'Водитель года', tip: 'С улицы, ночью, в дождь, в первый ряд у магазина. Задом, между внедорожниками.', target: 'A12', mode: 'tail', sky: { time: 'night', weather: 'rain' }, start: { x: 2.4, z: 84, yaw: NORTH }, cars: [{ at: 'A11', type: 1, dx: 0.12 }, { at: 'A13', type: 1, dx: -0.12 }, 'B11', 'B12', 'B13'], par: 140 },
     ],
   },
 ];
 
-export const LEVELS = CHAPTERS.flatMap((c, chapter) => c.levels.map((l) => ({ ...l, chapter, chapterTitle: c.title })));
+/** From the numbers of the car park to those of the city. */
+function inCity(l) {
+  const [X, Z] = [PLACE.x, PLACE.z];
+  const o = (p) => (p?.x === undefined ? p : { ...p, x: p.x + X, z: p.z + Z });
+  const list = (all) => all?.map(([x, z, ...rest]) => [x + X, z + Z, ...rest]);
+  return { ...l, start: o(l.start), target: o(l.target), gates: l.gates?.map(o), cars: l.cars?.map(o), cones: list(l.cones), moreCones: list(l.moreCones), barriers: list(l.barriers) };
+}
+
+export const LEVELS = CHAPTERS.flatMap((c, chapter) => c.levels.map((l) => ({ ...(l.kerb || l.spot ? l : inCity(l)), chapter, chapterTitle: c.title })));
 LEVELS.forEach((l, i) => (l.number = i + 1));
 
-export const START = { x: 2.4, z: 62, yaw: NORTH };
+/** A point on a street and the way one drives there. @param side 1: along the street as it is drawn, -1: back */
+const onStreet = (id, side, x, z, q) => {
+  const road = ROADS.find((r) => r.id === id);
+  const { s } = road.path.near(x, z);
+  const pose = (ds = 0, right = q ?? road.lanes.at(-1)) => {
+    const p = road.path.at(s + side * ds, side * right);
+    return { x: p.x, z: p.z, yaw: side > 0 ? p.yaw : p.yaw + Math.PI };
+  };
+  return { road, s, pose };
+};
+
+/**
+ * Fills in what only the finished city knows: where exactly its pockets, stalls and pumps are.
+ * @param site MetroSite
+ */
+export function settle(level, site) {
+  const gates = level.gates?.map((g) => (Array.isArray(g) ? { ...onStreet(...g).pose(), w: 5 } : g));
+  if (level.kerb) {
+    const { road: id, side, x, z, gap, types: [behind, ahead], more, works } = level.kerb;
+    const { road, s } = onStreet(id, side, x, z);
+    const list = road.pockets[side];
+    const [a, b] = list.reduce((p, q) => (Math.abs(q[0] + q[1] - 2 * s) < Math.abs(p[0] + p[1] - 2 * s) ? q : p));
+    const row = [[behind, -gap / 2 - LENGTH[behind] / 2], [ahead, gap / 2 + LENGTH[ahead] / 2], ...more];
+    // the whole row in the middle of the pocket
+    const [lo, hi] = [Math.min(...row.map(([t, d]) => d - LENGTH[t] / 2)), Math.max(...row.map(([t, d]) => d + LENGTH[t] / 2))];
+    const mid = (a + b) / 2 - (side * (lo + hi)) / 2;
+    const pose = (d, q = road.edge + PARKED) => {
+      const p = road.path.at(mid + side * d, side * q);
+      return { x: p.x, z: p.z, yaw: side > 0 ? p.yaw : p.yaw + Math.PI };
+    };
+    const t = pose(0);
+    return {
+      ...level,
+      gates,
+      start: pose(-13, road.edge + PARKED - 2.45),
+      target: { ...t, w: 2.3, l: gap },
+      cars: row.map(([type, d]) => ({ type, ...pose(d) })),
+      barriers: works ? fence(...[-16, 14].flatMap((d) => [pose(d, 3.4).x, pose(d, 3.4).z])) : level.barriers,
+      town: site.spots.filter((o) => o.kind === 'bay' && Math.hypot(o.x - t.x, o.z - t.z) < 22).map((o) => o.id),
+    };
+  }
+  if (level.spot) {
+    const { kind, x, z, full, clear } = level.spot;
+    const near = (p) => site.spots.filter((o) => o.kind === kind).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    const [t] = near({ x, z });
+    const beside = near(t).slice(1, 1 + full + clear);
+    const { from } = level;
+    const back = () => {
+      const road = ROADS.reduce((p, r) => (r.path.near(t.x, t.z).d < p.path.near(t.x, t.z).d ? r : p));
+      const n = road.path.near(t.x, t.z);
+      return onStreet(road.id, Math.sign(n.q), t.x, t.z).pose(-from);
+    };
+    return {
+      ...level,
+      gates,
+      start: typeof from === 'number' ? back() : Array.isArray(from) ? onStreet(...from).pose() : from,
+      target: { x: t.x, z: t.z, yaw: kind === 'stall' ? t.yaw + Math.PI : t.yaw, w: t.w, l: t.l }, // in the yards the stalls look at the aisle
+      cars: beside.slice(0, full).map((o, j) => ({ type: [2, 0, 1][(level.number + j) % 3], x: o.x, z: o.z, yaw: o.yaw })),
+      town: [t, ...beside].map((o) => o.id), // places the city must not fill by itself
+    };
+  }
+  return level;
+}
 
 /** An endless supply: a stall somewhere on the site, neighbours on both sides, from the entrance. */
 export function randomLevel(seed) {
   const rnd = mulberry32(seed);
-  const ok = PLAN.stalls.filter((s) => s.kind === 'normal' && s.col > 1 && s.col < PLAN.count - 2);
+  const ok = STALLS.filter((s) => s.kind === 'normal' && s.col > 1 && s.col < PLAN.count - 2);
   const t = ok[Math.floor(rnd() * ok.length)];
-  const beside = [t.col, t.col + 2].map((n) => t.id[0] + n).filter((id) => PLAN.stalls.some((s) => s.id === id));
+  const beside = [t.col, t.col + 2].map((n) => t.id[0] + n).filter((id) => STALLS.some((s) => s.id === id));
   return {
     random: seed,
     title: `Место ${t.id}`,
@@ -207,9 +260,9 @@ export function randomLevel(seed) {
     tip: 'Найдите своё место по жёлтой стрелке.',
     target: t.id,
     mode: rnd() < 0.5 ? 'nose' : 'tail',
-    start: { x: 2.4, z: 50, yaw: NORTH },
+    start: { x: PLACE.x + 2.4, z: PLACE.z + 50, yaw: NORTH },
     cars: beside,
-    par: 5 * Math.ceil((65 + (36 - t.z) * 0.75 + Math.abs(t.x) / 4) / 5),
+    par: 5 * Math.ceil((65 + (36 + PLACE.z - t.z) * 0.75 + Math.abs(t.x - PLACE.x) / 4) / 5),
   };
 }
 
@@ -231,7 +284,7 @@ const USUAL = 4.99; // metres; places are made for cars up to this length
 export function forCar(level, length) {
   const longer = Math.round((length - USUAL) * 100) / 100;
   if (longer <= 0) return level;
-  const inStall = PLAN.cells.find((c) => Math.hypot(c.x - level.start.x, c.z - level.start.z) < 0.6);
+  const inStall = CELLS.find((c) => Math.hypot(c.x - level.start.x, c.z - level.start.z) < 0.6);
   const start = inStall ? { ...level.start, z: level.start.z - (inStall.nose * longer) / 2 } : level.start;
   const par = Math.ceil(level.par * (1 + 0.25 * longer)); // it also takes longer to turn
   if (typeof level.target === 'string') return { ...level, start, longer, par };
@@ -256,7 +309,7 @@ export function forCar(level, length) {
 
 /**
  * Everything that stands around: cars (the named ones first, then up to `count` in all), cones, barriers.
- * @param city cars parked in the streets; they are there in the tasks that lead to the city
+ * @param city all cars parked in the city; those of the supermarket make room for the ones of the task
  */
 export function sceneryOf(level, count, city = []) {
   const rnd = mulberry32((level.number || level.random || 0) * 97 + 5);
@@ -271,9 +324,9 @@ export function sceneryOf(level, count, city = []) {
     const skew = ((o.skew ?? (rnd() - 0.5) * 2) * Math.PI) / 180;
     return { type, x: s.x + (o.dx ?? (rnd() - 0.5) * 0.12), z: s.z - s.nose * rnd() * 0.15, yaw: s.angle + skew + (rnd() < 0.25 ? Math.PI : 0), ...look() };
   });
-  const free = PLAN.stalls.filter((s) => !taken.has(s.id) && !taken.has(s.id[0]));
+  const free = STALLS.filter((s) => !taken.has(s.id) && !taken.has(s.id[0]));
   cars.push(...chooseParked(free, Math.max(0, count - cars.length), 77 + (level.number || 0)));
-  if (level.town) cars.push(...city.filter((c) => !level.town.includes(c.spot)));
+  cars.push(...city.filter((c) => !c.market && !level.town?.includes(c.spot)));
   const barriers = level.barriers || [];
   return {
     cars,

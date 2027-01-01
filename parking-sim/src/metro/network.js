@@ -1,6 +1,6 @@
 // The lanes of the new city and the ways through its junctions, for the traffic and for finding the way.
-// Lanes and ways look exactly like those of city/network.js, so the same cars can use them.
-import { GREEN, HALF_CYCLE, YELLOW, bend, cross, trail } from '../city/network.js';
+// `at(s)` is the pose after s metres; the cars follow them like rails.
+import { GREEN, HALF_CYCLE, YELLOW, bend, cross, trail } from '../city/ways.js';
 import { RAMPS, RING } from './map.js';
 
 const MOVE = 48; // metres it takes to move over to a ramp

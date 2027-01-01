@@ -1,4 +1,4 @@
-// The new city without a browser: its roads hang together, every address can be reached, the rules know their places.
+// The city without a browser: its roads hang together, every address can be reached, the rules know their places.
 // Run: npm run test:metro
 import { layOut } from '../src/metro/layout.js';
 import { MetroSite, within } from '../src/metro/site.js';
@@ -68,7 +68,7 @@ for (let i = 0; i < 400; i++) {
   for (let k = 1; k < r.points.length; k++) {
     const [p, q] = [r.points[k - 1], r.points[k]];
     const l = Math.hypot(p[0] - q[0], p[1] - q[1]);
-    if (l > 65) {
+    if (l > 65 && !(Math.max(p[1], q[1]) > 1470) && !(Math.hypot(p[0] + 128, p[1] + 800) < 120)) { // the roads to the airfield and to the supermarket are straight pieces
       jumps++;
       if (jumps < 6) console.log(`      jump of ${l | 0} m at ${p.map(Math.round)} -> ${q.map(Math.round)}, way to ${spot.kind} ${spot.x | 0},${spot.z | 0}`);
     }
@@ -77,7 +77,7 @@ for (let i = 0; i < 400; i++) {
   from = { x: spot.x, z: spot.z, yaw: spot.yaw + (i % 2) * Math.PI, up: spot.y || 0 };
 }
 check('routes to 400 addresses', !bad.length, `${((performance.now() - t) / 400).toFixed(1)} ms each, at most ${worst.toFixed(0)} ms, the longest ${long | 0} m ${bad.slice(0, 5).join('; ')}`);
-check('routes do not leap', jumps < 16 /* the airfield road is one straight piece */, `${jumps} jumps`);
+check('routes do not leap', !jumps, `${jumps} jumps`);
 check('every address has a name', free.every((s) => site.describe(s).title && !/undefined/.test(JSON.stringify(site.describe(s).title))), site.describe(free[10]).title);
 check('soft and hard ground', !site.onGrass(site.start.x, site.start.z) && !site.onGrass(300, 5) && site.onGrass(0, 20) && !site.onGrass(0, 1700) && site.onGrass(-1000, 1200));
 check('names of streets', site.streetAt(300, 5) === 'Проспект Мира' && site.streetAt(0, 1700) === 'Аэродром', site.streetAt(300, 5));

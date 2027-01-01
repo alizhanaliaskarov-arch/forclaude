@@ -3,7 +3,6 @@ import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 import { stock, tune } from '../src/vehicle/tuning.js';
 import { carById } from '../src/vehicle/specs.js';
-import { townCars } from '../src/city/places.js';
 import { carSolids } from '../src/world/ParkedCars.js';
 import { BARRIER } from '../src/game/levels.js';
 import { Contest } from '../src/race/Contest.js';
@@ -12,9 +11,8 @@ import { Pilot } from '../src/race/Pilot.js';
 import { boardsOf, boardSolids } from '../src/race/boards.js';
 import { WET_GRIP } from '../src/world/atmosphere.js';
 import { FIRST_MODE, modeById, modeOf } from '../src/vehicle/modes.js';
-import { inRain, LANES, layoutOf, setup } from '../src/race/events.js';
-import { chainOf } from '../src/race/track.js';
-import { along } from '../src/city/route.js';
+import { besideArches, inRain, LANES, layoutOf, setup } from '../src/race/events.js';
+import { pathOf } from '../src/race/track.js';
 import { Traffic } from '../src/city/Traffic.js';
 import { TrafficBodies } from '../src/city/TrafficBodies.js';
 import { fallen } from '../src/race/cones.js';
@@ -22,23 +20,20 @@ import { fallen } from '../src/race/cones.js';
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Drives in its lane through the traffic: overtakes nobody, stops for whoever is in front. */
 function inLane(route, spec, traffic, top) {
-  const pts = chainOf(route);
-  let d = 0;
+  const path = pathOf(route);
+  const end = route.to + 20;
+  let d = route.from - 3;
   const drive = (p) => {
     let aim;
-    for (; ; d += 0.5) {
-      const a = along({ points: pts }, d);
-      const b = along({ points: pts }, d + 1);
-      const l = Math.hypot(b.x - a.x, b.z - a.z);
-      if (!l) break;
-      aim = { x: a.x - ((b.z - a.z) / l) * 2.5, z: a.z + ((b.x - a.x) / l) * 2.5 };
+    for (; d <= end; d += 0.5) {
+      aim = path.at(d, 1.9);
       if (Math.hypot(aim.x - p.x, aim.z - p.z) > 7 + p.speed * 0.4) break;
     }
-    aim ??= { x: pts.at(-1)[0], z: pts.at(-1)[1] };
+    aim ??= path.at(end);
     const err = wrap(Math.atan2(aim.x - p.x, aim.z - p.z) - p.yaw);
     let want = Math.abs(err) > 0.2 ? 6 : top;
-    const next = along({ points: pts }, d + p.speed * 2);
-    if (Math.abs(wrap(Math.atan2(next.x - aim.x, next.z - aim.z) - p.yaw)) > 0.5) want = Math.min(want, 6.5);
+    const next = path.at(d + p.speed * 2.2);
+    if (Math.abs(wrap(next.yaw - p.yaw)) > 0.5) want = Math.min(want, 6.5);
     for (const c of traffic.cars) {
       const [dx, dz] = [c.x - p.x, c.z - p.z];
       const ahead = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
@@ -51,8 +46,8 @@ function inLane(route, spec, traffic, top) {
   /** Put back on the track: the way starts again from the nearest point of it, not far from there. */
   drive.back = (x, z) => {
     let best = Infinity;
-    for (let q = Math.max(0, d - 300), end = d; q <= end; q += 1) {
-      const a = along({ points: pts }, q);
+    for (let q = Math.max(0, d - 300), last = d; q <= last; q += 1) {
+      const a = path.at(q);
       const l = Math.hypot(a.x - x, a.z - z);
       if (l < best) [best, d] = [l, q];
     }
@@ -70,12 +65,15 @@ export function race(site, event, o = {}) {
   o.wet ??= event.sky?.weather === 'rain';
   const grip = o.wet ? WET_GRIP : 1;
   if (o.wet) event = inRain(event);
-  const parked = townCars(130);
   const physics = new PhysicsWorld(site.RAPIER);
-  for (const s of [...site.solids, ...carSolids(parked, site.shapes)]) physics.addNear(s);
-  const layout = layoutOf(event);
+  const layout = layoutOf(event, site.site.graph);
+  const parked = besideArches(layout, site.site.cars(1));
+  // only what stands near the course
+  const cells = new Set((event.route ? layout.line.points : [[layout.start.x, layout.start.z]]).flatMap(([x, z]) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => `${Math.floor(x / 90) + i},${Math.floor(z / 90) + j}`))));
+  const near = (s) => event.kind === 'rush' || Math.max(s.w || 0, s.d || 0) > 60 || cells.has(`${Math.floor((s.x || 0) / 90)},${Math.floor((s.z || 0) / 90)}`) || (s.points && !s.x);
+  for (const s of [...site.solids, ...carSolids(parked, site.shapes)]) if (near(s)) physics.addNear(s);
   for (const [x, z, rot] of layout.barriers) physics.add({ type: 'box', x, z, w: BARRIER.length, d: BARRIER.width, h: BARRIER.height, rot, kind: 'barrier' });
-  for (const s of boardSolids(boardsOf(layout))) physics.add(s);
+  for (const s of boardSolids(boardsOf(layout, (x, z) => site.site.clear(x, z)))) physics.add(s);
   const cones = layout.cones.map(([x, z]) => ({ x, z, body: physics.addCone(x, z) }));
   const spec = setup(tune(carById(o.car || 'bmw'), { ...stock(), ...o.tuning }), event);
   const car = new VehiclePhysics(physics, spec, layout.start);
@@ -94,7 +92,7 @@ export function race(site, event, o = {}) {
     const half = Math.max(...spec.outline.map(([, w]) => w));
     const bodies = new TrafficBodies(physics);
     const types = [...site.shapes.map((s) => ({ ...s, weight: 4 })), { length: 11.6, halfWidth: 1.25, weight: 1, bus: true }];
-    const traffic = new Traffic(types, { count: 40, seed: o.seed || 1, bodies, near: [40, 260] });
+    const traffic = new Traffic(types, { count: 40, seed: o.seed || 1, bodies, near: [40, 260], net: site.site.net });
     const me = (pose) => ({ ...pose, length: spec.length, halfWidth: half });
     town = traffic;
     traffic.start(me(layout.start));

@@ -87,12 +87,11 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
 - In the city a yellow route leads to an address: a place by the kerb, a car park or the filling station. Park there and the next
   address follows; any other place can be picked on the map. Hitting something or running a red light is a fault. The game
   counts the trips without faults in a row.
-- «Сити» is the third town: glass towers up to 200 m, blocks of flats, shops, its own filling station and workshop. «Озёрное шоссе» with a bridge
-  over a lake leads there from «Громов», «Горное шоссе» with a tunnel goes on to «Белая Бухта»: the three towns form a ring;
-- The city is new: 4.1 x 3.7 km without loading screens, a centre with towers round a big roundabout, houses with gardens, blocks of
-  flats, shops, showrooms, a car market, works, a village, a motorway ring with four interchanges, and an airfield for drifting.
-  «В другой район» picks an address far away, «На аэродром, дрифт» leads to the airfield. The plan is in `docs/METRO.md`.
-  Tasks and races still take place on the first map (`docs/CITY.md`), which is built only when one of them starts.
+- One city, 4.1 x 3.7 km without loading screens, for everything: free driving, tasks and races. A centre with towers round a big
+  roundabout, houses with gardens, blocks of flats, shops, showrooms, a car market, works, a village, a motorway ring with four
+  interchanges, and an airfield for drifting. «В другой район» picks an address far away, «На аэродром, дрифт» leads to the airfield.
+  The plan is in `docs/METRO.md`. Tasks start at the supermarket in Северный and then move to real streets, yards and car parks;
+  races run on closed streets, trials and the drift on the airfield.
 - Crashes dent the car where it was hit. In the city the damage stays: a hard frontal crash weakens the engine, a hit at a
   front wheel makes the car pull to one side. The workshop next to the filling station repairs it: drive there and stop, or
   call the tow truck from the pause screen. Tasks always start with a whole car.
@@ -131,10 +130,8 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   and steering wheel turn. Live gauges, a centre screen and three working mirrors. The original wheels or eight other designs.
 - **Parked cars, traffic and rivals.** The same three real cars, made lighter: `tools/traffic/make.mjs` looks at each model from 90 sides, keeps
   what can be seen, and thins it out to 19,000, 4,200 and 1,100 triangles. Rivals have milder engines than the player's cars. The buses are built in code.
-- **New city.** 79 roads (67 km), 130 junctions, 7 bridges, about 2000 houses, 72 pumps, 9 workshops, 4 washes, 4 showrooms, 4 car
+- **City.** 79 roads (67 km), 130 junctions, 7 bridges, about 2000 houses, 72 pumps, 9 workshops, 4 washes, 4 showrooms, 4 car
   parks with floors, 3400 places to park. Everything follows from the roads and districts in `src/metro/map.js` and `lots.js`.
-- **First map.** 600 x 610 m around the supermarket: ten streets, 22 junctions (five with lights), shops, offices, family houses,
-  a park with a pond, a shopping centre, a filling station, 250 places to park. All of it comes from `src/city/plan.js`.
 - **Traffic.** 42 cars and buses (26 on phones) that keep their distance, obey lights and right of way, signal, brake for the player,
   honk, give way when they are hit and then drive on.
 - **Night and weather.** One table (`src/world/atmosphere.js`) gives light, haze and grip for all twelve combinations. Street lamps
@@ -175,16 +172,14 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   carries the number of its part, and the shader turns it, so an open car costs no more draw calls than a shut one.
 - **Dirt and car wash.** Dust, foam and water are painted by the shaders in front of and behind the brushes of a moving gantry.
 - **Suspension.** Every car has its own springs, dampers and anti-roll bars. It squats, dives, leans and nods over speed bumps;
-  the wheels move in their arches and stay on the road. Thirteen speed bumps in the two cities (not in tasks and contests),
+  the wheels move in their arches and stay on the road. Speed bumps in the city (taken away for tasks and contests),
   long gentle waves in the asphalt and rough lawns (`src/city/ground.js`). `src/core/FrameClock.js` evens out the time between
   two pictures, so that the street does not seem to shake. The traffic slows down for the bumps, too.
 - **Physics.** Torque curve and automatic gearbox, reverse, handbrake, tyre slip.
   Kerbs, wheel stops, posts, trees, walls and parked cars are solid.
-- **Car park.** 231 cells in seven rows (228 of them stalls) with one-way aisles, numbers, worn paint, accessible bays, islands,
-  lamps, signs, trolley shelters, and up to 96 parked cars.
-- **Surroundings.** A supermarket with shop windows, streets with crossings, blocks of flats, footpaths, trees, hedges,
-  grass, and hills on the horizon.
-- **Phones.** Fewer trees and parked cars, smaller shadows, lighter models at a distance, and a resolution that adapts to the frame rate.
+- **Supermarket.** The first tasks take place on its car park (`src/world/layout.js`, set into the city by `src/metro/Market.js`): 231 cells in
+  seven rows with one-way aisles, numbers, worn paint, accessible bays, islands, lamps, signs, trolley shelters.
+- **Phones.** Fewer parked cars and less traffic, smaller shadows, lighter models at a distance, and a resolution that adapts to the frame rate.
 
 All textures are generated in code, apart from those of the BMW and the Mercedes. The BMW
 and the Mercedes are downloaded models with a few small pictures of their own (`src/vehicle/*Pictures.js`), the other three are without.
@@ -203,21 +198,16 @@ src/game/levels.js            the tasks: place, start, cars, cones, gates, star 
 src/game/money.js             what tasks and trips pay, what repairs cost
 src/game/upkeep.js            what petrol and washing cost, how fast a car gets dirty; no rendering
 src/game/                     Session (rules), Progress (saved results, wallet, purchases), Marker (what glows), Obstacles (cones, barriers)
-src/metro/map.js, graph.js, shape.js, network.js   the new city as numbers: roads, junctions, lanes
+src/metro/map.js, graph.js, shape.js, network.js   the city as numbers: roads, junctions, lanes
 src/metro/lots.js, layout.js  what stands where; site.js: what the game asks about the city; routes.js: the way from place to place
 src/metro/Metro.js, Streets, Town, Prefabs, things, Herd, countryside   its looks
-src/city/here.js              which map the player is on: site.js of the new city or oldSite.js
-src/city/plan.js              the first map as plain numbers: streets, blocks, buildings, places to park, trees, lamps
-src/city/highway.js           the three highways: curves, places along and across them, heights, the lake and the hill
-src/city/Interchange.js        the flyover, the slip roads, the road to the works
+src/city/here.js              lets the rest of the game ask about the city (site.js)
 src/city/decks.js              the multi-storey car parks as numbers: floors, ramps, places, the way from floor to floor
 src/city/CarParks.js, Showroom.js, Boards.js   their looks, the car showroom, lit signs
 src/city/Industry.js           warehouses, power station, tanks, containers, factory, lorries, steam
-src/city/Skyscrapers.js, LakeAndHill.js   glass towers with lit windows; banks, bridge, slopes, tunnel
-src/city/HighwayScene.js, Coast.js, Palms.js   bridge, barriers, gantries; promenade, pier, sea; palm trees
-src/world/regions.js          the parts of the world that share the lamp map and the lawn map
-src/city/                     network (lanes, lights), Traffic (who drives how), TrafficBodies (physics), TrafficCars (looks),
-                              CityDrive (trips and faults), places, route, TownGround, Buildings, TownProps,
+src/city/Skyscrapers.js        glass towers with lit windows
+src/city/                     ways (lanes, lights), Traffic (who drives how), TrafficBodies (physics), TrafficCars (looks),
+                              CityDrive (trips and faults), trip, Buildings, Village, SpeedBumps,
                               CarWash (building and gantry), Hose (from the pump to the car)
 src/race/events.js            the eighteen contests: courses, medals, prizes, rivals. Add one here
 src/race/                     track (racing line), Pilot (drives along it), Rivals, Contest (rules), Course, boards, cones
@@ -230,11 +220,11 @@ src/vehicle/                  VehiclePhysics + Drivetrain (simulation), CarModel
                               Damage (what a crash does, no rendering), bodywork (shows it), Panels (what opens), coat (shader parts for panels, dirt, foam), Debris (bits, smoke),
                               Instruments, Mirrors, Headlights, Wipers, Sensors, Vehicle (joins both), Suspension (springs, dampers, tyres), tuning (upgrades, settings of the springs), styling (spoilers, stickers: data), Spoilers, Stickers, specs (all numbers of the cars,
                               colours, rims, tints)
-src/world/layout.js           the plan: stalls, aisles, roads, kerbs, buildings. Plain numbers, no rendering
-src/world/World.js            builds everything below from the plan
+src/world/layout.js           the supermarket's car park: stalls, aisles, kerbs. Plain numbers, no rendering
+src/world/                    what the city is drawn with:
   Paving, ParkingLot, Roads     asphalt, kerbs, sidewalks, markings
-  Props, signs, Shop, City      lamps, signs, shelters, the supermarket, the flats
-  Greenery, ParkedCars          lawn, trees, hedges; cars in the stalls (three levels of detail)
+  Props, signs, Shop, City      lamps, signs, shelters, the supermarket, blocks of flats
+  Greenery, ParkedCars          trees, hedges; parked cars (three levels of detail)
   SkyEnvironment, Lighting      sky with clouds, reflections, sun and shadows
   atmosphere                    numbers for every hour and weather, no rendering
   ambience, Glare               light of street lamps and windows, shared by all materials
@@ -256,7 +246,7 @@ tests/suspension.test.mjs     every wheel for itself, squat, dive, lean, no trem
 tests/rules.test.mjs          what counts as parked and as a crash, stars, opening of tasks and cars, models against specs
 tests/traffic.test.mjs        ten minutes of traffic: no touch, no red light, no endless waiting
 tests/decks.test.mjs          every car drives up a car park to the roof, parks and comes down again
-tests/metro.test.mjs, metrodrive.test.mjs   the new city: plan, places, routes; an autopilot drives through it with real physics
+tests/metro.test.mjs, metrodrive.test.mjs   the city: plan, places, routes; an autopilot drives through it with real physics
 tests/city.test.mjs           free lanes and places, routes, drives through the traffic, accidents, trips
 tests/race.test.mjs           every contest is driven with several cars; rules, medals, prizes
 tests/styling.test.mjs        spoilers fit the bodywork, lowered cars drive, the garage keeps the styling

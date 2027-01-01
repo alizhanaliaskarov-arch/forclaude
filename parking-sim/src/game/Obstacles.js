@@ -4,7 +4,7 @@ import { Batch } from '../world/geometry.js';
 import { CONE } from '../physics/PhysicsWorld.js';
 import { BARRIER } from './levels.js';
 
-const MAX = 60; // of each kind
+const MAX = 200; // of each kind
 
 function coneGeometry() {
   const b = new Batch();

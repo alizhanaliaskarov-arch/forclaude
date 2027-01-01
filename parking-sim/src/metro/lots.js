@@ -1,6 +1,7 @@
 // What stands where in the new city, as numbers: houses along the streets, services, car parks, parking
 // pockets, trees, lamps and fences. The picture, the collision world, the trips and the map all read this list.
 import { mulberry32 } from '../world/random.js';
+import { LOT, PLACE, PLAN, ROAD, SHOP, greens } from '../world/layout.js';
 import { Deck } from '../city/decks.js';
 import { HILL, HILL_GROUND, hillAt } from './hill.js';
 import { legPoint } from './shape.js';
@@ -215,6 +216,25 @@ export function layLots({ nodes, edges }) {
     }
   }
 
+  // ---------------------------------------------------------------- the supermarket with the car park of the tasks
+  {
+    const r = road(PLACE.road);
+    const back = SHOP.front - SHOP.depth - 4;
+    const mid = (back + ROAD.end) / 2;
+    const lot = { x: PLACE.x, z: PLACE.z + mid, yaw: SOUTH, w: LOT.width + 12, d: ROAD.end - back, road: r, s: r.path.near(PLACE.x, PLACE.z + ROAD.end).s, k: -1 };
+    if (!free(lot, -0.3)) out.missing.push('market');
+    taken.add(lot);
+    const at = (x0, z0, x1, z1) => pads.push({ x: PLACE.x + (x0 + x1) / 2, z: PLACE.z + (z0 + z1) / 2, yaw: 0, w: x1 - x0, d: z1 - z0, kind: 'market' });
+    at(-LOT.width / 2 - 3.3, -LOT.depth / 2 - 3.3, LOT.width / 2 + 3.3, LOT.depth / 2 + 3.3);
+    at(-SHOP.width / 2 - 5, SHOP.front, SHOP.width / 2 + 5, -LOT.depth / 2);
+    at(-ROAD.half - 3.3, LOT.depth / 2, ROAD.half + 3.3, ROAD.end + 0.6);
+    open(lot, -ROAD.half - 0.5, ROAD.half + 0.5);
+    for (const c of PLAN.stalls) spots.push({ x: PLACE.x + c.x, z: PLACE.z + c.z, yaw: c.angle, w: LOT.stallWidth, l: LOT.stallDepth, kind: 'stall', name: 'Супермаркет', market: true });
+    const { trees: t, bushes } = greens();
+    for (const o of t) trees.push({ ...o, x: PLACE.x + o.x, z: PLACE.z + o.z, y: 0.12 });
+    for (const o of bushes) out.things.push({ kind: 'bush', ...o, x: PLACE.x + o.x, z: PLACE.z + o.z });
+  }
+
   // ---------------------------------------------------------------- services
   const station = (id, x, z, k, name) => {
     const lot = along(id, x, z, k, 60, 46);
@@ -266,7 +286,7 @@ export function layLots({ nodes, edges }) {
     pad(lot, -30.5, 30.5, -33, 7.6, 'slab');
     open(lot, -29, -14);
     open(lot, 14, 29);
-    row(lot, -28, 28, 28.6, 0, { name: 'Автосалон' });
+    row(lot, -13, 13, 28.6, 0, { name: 'Автосалон' }); // between the two ways in
     spot(o, 30.9, 0, SOUTH, 'salon', { w: 3.2, l: 7 });
   };
   salon('n1', -390, -640, -1);

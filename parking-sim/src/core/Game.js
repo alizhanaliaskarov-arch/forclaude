@@ -5,11 +5,9 @@ import { pickQuality, AdaptiveResolution, isMobile } from './Quality.js';
 import { Post } from './Post.js';
 import { SkyEnvironment } from '../world/SkyEnvironment.js';
 import { Lighting } from '../world/Lighting.js';
-import { World } from '../world/World.js';
 import { Metro } from '../metro/Metro.js';
 import { MetroSite, nearestOf } from '../metro/site.js';
 import { here, setHere } from '../city/here.js';
-import { OLD } from '../city/oldSite.js';
 import { ParkedCars, dent } from '../world/ParkedCars.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PhysicsWorld, STEP } from '../physics/PhysicsWorld.js';
@@ -22,7 +20,7 @@ import { Debris } from '../vehicle/Debris.js';
 import { TyreTrails } from '../vehicle/TyreTrails.js';
 import { dentDepth } from '../vehicle/Damage.js';
 import { Sensors, RANGE } from '../vehicle/Sensors.js';
-import { LEVELS, START, randomLevel, forCar, sceneryOf, targetOf } from '../game/levels.js';
+import { LEVELS, randomLevel, forCar, sceneryOf, settle, targetOf } from '../game/levels.js';
 import { presetsOf } from '../vehicle/tuning.js';
 import { BANNERS, SPOILERS, WRAPS } from '../vehicle/styling.js';
 import { Session } from '../game/Session.js';
@@ -44,14 +42,14 @@ import { Course } from '../race/Course.js';
 import { Rivals } from '../race/Rivals.js';
 import { fallen } from '../race/cones.js';
 import { MODES, modeOf } from '../vehicle/modes.js';
-import { RIVAL_NAMES, eventById, inRain, layoutOf, medalOf, score, setup, stageOf } from '../race/events.js';
+import { RIVAL_NAMES, besideArches, eventById, inRain, layoutOf, medalOf, score, setup, stageOf } from '../race/events.js';
 import { standingsOf } from '../ui/races.js';
 import { Hud } from '../ui/Hud.js';
 import { wordsOf } from '../game/upkeep.js';
 import { Care } from './Care.js';
 import { Menu } from '../ui/Menu.js';
 
-const FREE = { number: 0, start: START, cars: [], clear: [] }; // the site without a task
+const FREE = { number: 0, cars: [], clear: [] }; // the site without a task
 const PARKED_CARS = 'models/parked.glb';
 const WRECKED = { throttle: 0, brake: 0.7, steer: 0, handbrake: true, autoReverse: false };
 const PARKED = { throttle: 0, brake: 0, steer: 0, handbrake: true, autoReverse: false };
@@ -106,11 +104,11 @@ export class Game {
       any: () => this.sound.unlock(),
       home: () => this.goHome(),
       levels: () => this.goLevels(),
-      level: (n) => this.onGround(() => this.startLevel(LEVELS[n - 1])),
-      random: () => this.onGround(() => this.startLevel(randomLevel(1 + Math.floor(Math.random() * 1e6)))),
+      level: (n) => this.withCar(() => this.startLevel(LEVELS[n - 1])),
+      random: () => this.withCar(() => this.startLevel(randomLevel(1 + Math.floor(Math.random() * 1e6)))),
       events: () => this.goEvents(),
-      event: (id) => this.onGround(() => this.startEvent(eventById(id))),
-      stage: () => this.onGround(() => this.startEvent(stageOf(this.cup.event, this.cup.stage + 1), this.cup)),
+      event: (id) => this.withCar(() => this.startEvent(eventById(id))),
+      stage: () => this.withCar(() => this.startEvent(stageOf(this.cup.event, this.cup.stage + 1), this.cup)),
       free: () => this.withCar(() => this.startFree()),
       map: () => this.openMap(),
       place: (x, y) => this.choosePlace(x, y),
@@ -224,10 +222,10 @@ export class Game {
     this.sky = new SkyEnvironment(r, this.scene);
     this.lighting = new Lighting(this.scene, this.quality);
     this.anisotropy = anisotropy;
-    this.metro = this.world = new Metro(this.scene, this.quality, anisotropy);
-    this.site = new MetroSite(this.metro);
+    this.world = new Metro(this.scene, this.quality, anisotropy);
+    this.site = new MetroSite(this.world);
     setHere(this.site);
-    useWorld(this.metro.light);
+    useWorld(this.world.light);
     // where the car stands on the start screen and in the garage, and where one looks at it from
     const home = (this.home = this.site.home);
     this.garage = { ...home, yaw: home.yaw + 0.6, distance: 6.4, pitch: 0.2, around: true };
@@ -286,7 +284,6 @@ export class Game {
     this.debris = new Debris();
     this.atWork = 0; // seconds in front of a workshop
     this.trails = new TyreTrails(this.quality.trails, (x, z) => here.onGrass(x, z));
-    OLD.parked = OLD.cars(this.quality.townCars);
     this.city = new CityDrive(this.physics, others.scene, this.parked.shapes, this.quality, this.site);
     this.course = new Course(this.physics);
     this.rivals = new Rivals(this.physics);
@@ -308,47 +305,27 @@ export class Game {
 
   // ---------------------------------------------------------------- what is going on
 
-  /** Is the training ground still to be built? That takes a few seconds, the first time. */
-  get needsGround() {
-    return !this.ground;
-  }
-
-  /** To the city, or to the training ground with the tasks and the races. */
-  enter(city) {
-    const to = city ? this.metro : (this.ground ||= new World(this.scene, this.quality, this.anisotropy));
-    const from = this.world;
-    if (from === to) return;
-    this.world = to;
-    this.physics.remove(from.colliders);
-    to.colliders = to.solids.map((s) => this.physics.addNear(s));
-    from.group.visible = false;
-    to.group.visible = true;
-    release(from.group); // it comes back from the main memory when it is needed again
-    if (!city) road.humps = to.humps.visible = false; // no speed bumps in tasks and races
-    setHere(city ? this.site : OLD);
-    this.physics.ground = here.groundAt;
-    this.city.use(here);
-    useWorld(city ? to.light : null);
-    this.hideInPictures();
-    this.shownSky = null; // light it anew
+  /** Speed bumps are for driving about; in a task or a race they are gone. */
+  setBumps(on) {
+    road.humps = this.world.humps.visible = on;
   }
 
   /** What lies on the ground is not mirrored in it, and thin things are not worth the time. */
   hideInPictures() {
     const { world } = this;
-    this.mirror.hidden = [...world.paving.meshes, ...(world.greenery?.ground || world.ground), this.rain.group];
-    this.surroundings.hidden = [this.rain.group, world.glare.points, ...(world.greenery ? [world.greenery.blades] : [])];
+    this.mirror.hidden = [...world.paving.meshes, ...world.ground, this.rain.group];
+    this.surroundings.hidden = [this.rain.group, world.glare.points];
   }
 
-  /** Puts the cars, cones and barriers of a task on the site and takes away the previous ones. @param level null: the city */
-  setScenery(level = null, more = []) {
+  /** Puts the cars, cones and barriers of a task on the site and takes away the previous ones. @param level null: the city @param stay leaves out some of the parked cars */
+  setScenery(level = null, stay = (cars) => cars) {
     if (!level && this.shownCars === this.city.parked) { // they still stand there
       for (const c of this.shownCars) c.dent = null;
       return;
     }
-    const scene = level ? sceneryOf(level, this.quality.parkedCars, OLD.parked) : { cars: this.city.parked, solids: [], cones: this.site.cones, barriers: [] };
+    const scene = level ? sceneryOf(level, this.quality.parkedCars, this.city.parked) : { cars: this.city.parked, solids: [], cones: this.site.cones, barriers: [] };
     this.physics.remove(this.placed || []);
-    const cars = level ? [...scene.cars, ...more] : scene.cars;
+    const cars = stay(scene.cars);
     this.shownCars = cars;
     this.placed = [...this.parked.setCars(cars), ...scene.solids].map((s) => this.physics.addNear(s));
     this.standing = new Map(cars.map((c, i) => [this.placed[i], c])); // whose solid is it?
@@ -377,7 +354,7 @@ export class Game {
   goHome() {
     const bill = this.mode === 'free' ? this.settleRepair() : null;
     this.leave();
-    this.enter(true);
+    this.setBumps(true);
     this.setScenery();
     this.freshSky();
     this.place(this.home);
@@ -435,7 +412,7 @@ export class Game {
     car.visible = false;
     const rain = this.rain.group.visible;
     this.rain.group.visible = false;
-    const at = this.world === this.metro ? { x: this.home.x, y: 1.1, z: this.home.z } : { x: 0, y: 1.1, z: 8.5 }; // there in the middle aisle
+    const at = { x: this.home.x, y: 1.1, z: this.home.z };
     this._focus.set(at.x, at.y, at.z);
     this.parked.sort(this._focus);
     this.world.update(this._focus, this._look.set(0, -1, 0), this.city.traffic.time);
@@ -705,20 +682,6 @@ export class Game {
     start();
   }
 
-  /** The same for a task or a race; these take place on the training ground. */
-  async onGround(start) {
-    if (this.needsGround) {
-      if (this.starting) return;
-      this.starting = true;
-      this.menu.notice('Готовим площадку…');
-      await new Promise((done) => setTimeout(done, 80)); // until the note is on the screen
-      this.enter(false);
-      this.starting = false;
-      this.menu.notice('');
-    }
-    this.withCar(start);
-  }
-
   // ---------------------------------------------------------------- driving
 
   goLevels() {
@@ -765,7 +728,7 @@ export class Game {
       event = stageOf(event, 0);
     }
     this.leave();
-    this.enter(false);
+    this.setBumps(false);
     if (cup) this.cup = { ...cup, stage: event.stage };
     this.event = event;
     if (!event.sky) this.varySky();
@@ -774,12 +737,12 @@ export class Game {
     if (this.air.rain) event = inRain(event);
     this.mode = 'race';
     this.event = event;
-    this.layout = layoutOf(event);
+    this.layout = layoutOf(event, this.site.graph);
     if (event.kind === 'drift') {
       this.car.retune(setup(this.car.spec, event));
       this.changedSetup = true;
     }
-    this.course.set(this.layout, event.back);
+    this.course.set(this.layout, event.back, (x, z) => this.site.clear(x, z));
     if (event.back) {
       // who drives backwards wants to see what is behind the car
       this.usualView = this.cameraController.view.id;
@@ -798,7 +761,7 @@ export class Game {
   prepareEvent() {
     const { event, layout } = this;
     this.rivals.clear();
-    this.setScenery({ ...FREE, cones: layout.cones, barriers: layout.barriers }, OLD.parked);
+    this.setScenery({ ...FREE, cones: layout.cones, barriers: layout.barriers }, (cars) => besideArches(layout, cars));
     this.cones = layout.cones.map(([x, z], i) => ({ x, z, body: this.obstacles.bodies[i] }));
     this.place(layout.start);
     this.rivals.start(event, layout, this.air.grip, this.car.spec);
@@ -902,7 +865,7 @@ export class Game {
 
   startFree() {
     this.leave();
-    this.enter(true);
+    this.setBumps(true);
     this.setScenery();
     this.varySky();
     this.freshSky();
@@ -962,8 +925,8 @@ export class Game {
 
   startLevel(level) {
     this.leave();
-    this.enter(false);
-    this.level = level;
+    this.setBumps(false);
+    this.level = level = settle(level, this.site);
     if (!level.sky) this.varySky();
     this.freshSky();
     this.mode = 'task';
@@ -1357,6 +1320,7 @@ export class Game {
     this.mirror.update(this.renderer, this.scene, this.camera);
     this.surroundings.update(this.renderer, this.scene, this.car, !!this.car.model.interior);
     this.car.model.mirrors.update(this.renderer, this.scene, this.car);
+    this.adaptive.update(dt); // before drawing: a new resolution empties the canvas
     this.post.render(this.renderer, this.scene, this.camera);
     this.hud.update(dt, this.car, this.input.lever, this.sensors, session);
     this.hud.showCounter(sim, this.progress.settings.counter && !!session && !this.paused);
@@ -1370,7 +1334,6 @@ export class Game {
         this.hud.updateTrip(dt, session, view, pose, city.guide(pose), city);
       } else this.hud.updateTask(session, view, this.car.position);
     }
-    this.adaptive.update(dt);
     if (!this.firstFrame) {
       this.firstFrame = true;
       this.hud.ready();

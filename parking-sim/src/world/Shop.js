@@ -181,7 +181,6 @@ export class Shop {
   constructor(paving, b, props, anisotropy) {
     this.b = b;
     this.solids = [];
-    this.bushes = [];
     this.prints = [];
     this.glass = [];
     this.lit = [];
@@ -378,7 +377,6 @@ export class Shop {
     const { matte } = this.b;
     matte.box(0xaaa59b, x, TOP, z, 2.6, 0.5, 0.9);
     matte.box(0x3b3128, x, TOP + 0.5, z, 2.36, 0.012, 0.66);
-    for (let i = -2; i <= 2; i++) this.bushes.push({ x: x + i * 0.48, y: TOP + 0.48, z, size: 0.34 + 0.05 * ((i + 5) % 3) });
     this.solids.push({ type: 'box', x, z, w: 2.6, d: 0.9, h: 0.95 });
   }
 

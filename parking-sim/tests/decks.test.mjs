@@ -1,11 +1,10 @@
 // The multi-storey car parks with the real physics: every car of the garage drives up all the ramps,
 // parks on the roof, and comes down again without touching anything.
-import { DECKS, D, RAMP } from '../src/city/decks.js';
-import { SPOTS } from '../src/city/plan.js';
-import { freeSpots, describe, roomFor, townCars } from '../src/city/places.js';
+import { D, RAMP } from '../src/city/decks.js';
+import { roomFor } from '../src/city/trip.js';
 import { Session } from '../src/game/Session.js';
 import { CARS } from '../src/vehicle/specs.js';
-import { loadSite } from './site.mjs';
+import { loadMetro } from './site.mjs';
 import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 import { carSolids } from '../src/world/ParkedCars.js';
@@ -17,29 +16,33 @@ const check = (name, ok, info = '') => {
   if (!ok) failed++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${info === '' ? '' : ': ' + info}`);
 };
-const site = await loadSite();
-const parked = townCars(130);
+const world = await loadMetro();
+const { site, solids, shapes, RAPIER } = world;
+const DECKS = site.lots.decks;
+const parked = site.cars(1);
+const open = site.free(parked);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 if (!only.length) {
-  check('there are two car parks', DECKS.length === 2, DECKS.map((k) => `${k.name} ${k.spots.length}`).join());
-  const free = freeSpots(parked);
+  check('there are car parks', DECKS.length >= 4, DECKS.map((k) => `${k.name} ${k.spots.length}`).join());
+  const free = open;
   for (const k of DECKS) {
     const n = free.filter((s) => s.deck === k);
     check(`${k.name}: free places on every floor`, Array.from({ length: k.levels + 1 }, (_, i) => n.filter((s) => s.level === i).length).every((c) => c > 4), n.length);
     check(`${k.name}: the frame turns with the building`, k.spots.every((s) => { const [a, d] = k.local(s.x, s.z); const [x, z] = k.at(a, d); return Math.hypot(x - s.x, z - s.z) < 1e-6 && d > 0 && d < D; }));
   }
-  check('the floor is part of the name', /1 этаж/.test(describe(DECKS[0].spots[0]).title) && /Крыша/.test(describe(DECKS[0].spots.at(-1)).title));
-  check('SPOTS know them', SPOTS.filter((s) => s.kind === 'deck').length === DECKS.reduce((n, k) => n + k.spots.length, 0));
+  check('the floor is part of the name', /1 этаж/.test(site.describe(DECKS[0].spots[0]).title) && /Крыша/.test(site.describe(DECKS[0].spots.at(-1)).title));
+  check('the city knows their places', site.spots.filter((s) => s.kind === 'deck').length === DECKS.reduce((n, k) => n + k.spots.length, 0));
 }
 
 /** Follows points [a, d] of the car park's frame; the ramps follow from where they lie. */
 function tour(spec, deck) {
-  const physics = new PhysicsWorld(site.RAPIER, [...site.solids, ...carSolids(parked.filter((c) => deck.covers(c.x, c.z, 60)), site.shapes)]);
+  const physics = new PhysicsWorld(RAPIER);
+  for (const s of [...solids.filter((s) => s.points ? !s.x : deck.covers(s.x, s.z, 90)), ...carSolids(parked.filter((c) => deck.covers(c.x, c.z, 60)), shapes)]) physics.addNear(s);
   const n = Math.atan2(deck.n[0], deck.n[1]);
   const [x, z] = deck.at(17.2, -6);
   const car = new VehiclePhysics(physics, spec, { x, z, yaw: n });
-  const spot = freeSpots(parked).filter((s) => s.deck === deck && s.level === deck.levels && s.row === 1).map((s) => ({ s, a: deck.local(s.x, s.z)[0] })).filter(({ a }) => a > -8 && a < 9).sort((p, q) => q.a - p.a)[0];
+  const spot = open.filter((s) => s.deck === deck && s.level === deck.levels && s.row === 1).map((s) => ({ s, a: deck.local(s.x, s.z)[0] })).filter(({ a }) => a > -8 && a < 9).sort((p, q) => q.a - p.a)[0];
   const [lane, down] = [RAMP.d1 - 1.8, RAMP.d0 + 1.8];
   const wide = Math.max(0, spec.wheelbase - 2.8);
   const round = (s, from, to) => { // half a turn at one end, from one lane into the other
@@ -138,7 +141,7 @@ function tour(spec, deck) {
 }
 CARS.forEach((spec, i) => {
   if (only.length ? !only.includes(spec.id) : false) return;
-  tour(spec, DECKS[i % 2]);
+  tour(spec, DECKS[i % DECKS.length]);
 });
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

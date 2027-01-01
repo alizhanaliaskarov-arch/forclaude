@@ -16,8 +16,6 @@ export class ParkingLot {
     this.stalls = PLAN.stalls;
     this.solids = [];
     this.soil = []; // planted ground on the islands
-    this.bushes = []; // {x, y, z, size}
-    this.trees = []; // {x, z, h, crown}
 
     const { width, depth } = LOT;
     paving.asphalt([-width / 2, -depth / 2, width / 2, depth / 2], lotUV);
@@ -78,8 +76,8 @@ export class ParkingLot {
     }
 
     // manholes and drains
-    for (const [x, z] of [[-31, -26.4], [9.5, -8.4], [-12, 9.1], [36, 26], [3.1, 47], [-2.8, 88]]) p.symbol(SYMBOL.manhole, x, z, 0.72, 0.72, x);
-    for (const [x, z] of [[-49.6, -20], [-49.6, 12], [49.6, -6], [49.6, 24], [-24, 35.6], [27, 35.6], [-4.7, 60], [4.7, 60], [-4.7, 110], [4.7, 110]]) {
+    for (const [x, z] of [[-31, -26.4], [9.5, -8.4], [-12, 9.1], [36, 26], [3.1, 47], [-2.8, 82]]) p.symbol(SYMBOL.manhole, x, z, 0.72, 0.72, x);
+    for (const [x, z] of [[-49.6, -20], [-49.6, 12], [49.6, -6], [49.6, 24], [-24, 35.6], [27, 35.6], [-4.7, 60], [4.7, 60], [-4.7, 92], [4.7, 92]]) {
       p.symbol(SYMBOL.drain, x, z, 0.55, 0.55, Math.abs(z) > 35 && Math.abs(x) > 6 ? Math.PI / 2 : 0);
     }
     for (const [x, z] of [[-40.4, 8.1], [22, -26.9], [14, 29]]) p.symbol(SYMBOL.hatch, x, z, 0.65, 0.65);
@@ -107,22 +105,8 @@ export class ParkingLot {
       this.soil.push(worldUV(flatShape(inner, top), 5));
       this.solids.push({ type: 'bump', x: i.x, z: i.z, w: 2 * i.halfW, d: 2 * i.halfL, h: KERB.height, slope: 0.12 });
     };
-    PLAN.islands.forEach((i, n) => {
-      island(i, 0.78);
-      for (let k = -3; k <= 3; k++) {
-        if (k === 0) continue;
-        this.bushes.push({ x: i.x + (k % 2 ? 0.05 : -0.05), y: top, z: i.z + k * 1.28, size: 0.36 + 0.07 * ((k * 7 + n * 3 + 21) % 3) });
-      }
-      this.trees.push({ x: i.x, z: i.z, h: 2.5 + (n % 3) * 0.25, crown: 1.35 + (n % 2) * 0.2 });
-    });
-    PLAN.corners.forEach((c) => {
-      island(c, 1.2);
-      for (let k = 0; k < 9; k++) {
-        const a = (k / 9) * 6.28;
-        this.bushes.push({ x: c.x + Math.cos(a) * 2.1, y: top, z: c.z + Math.sin(a) * 1.7, size: 0.4 + 0.08 * (k % 3) });
-      }
-      this.trees.push({ x: c.x, z: c.z, h: 3.2, crown: 1.9 });
-    });
+    for (const i of PLAN.islands) island(i, 0.78);
+    for (const c of PLAN.corners) island(c, 1.2);
   }
 
   /** Black rubber stops with yellow reflectors, bolted to the asphalt. */

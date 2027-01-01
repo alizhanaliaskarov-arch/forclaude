@@ -5,6 +5,8 @@ import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 import { CARS } from '../src/vehicle/specs.js';
 import { Traffic } from '../src/city/Traffic.js';
+import { layOut } from '../src/metro/layout.js';
+import { MetroSite } from '../src/metro/site.js';
 
 await RAPIER.init();
 let failed = 0;
@@ -52,8 +54,8 @@ for (const spec of CARS.filter((c) => !only.length || only.includes(c.id))) {
   check(`${spec.id}: then it is over`, car.tyres.most === 0 && car.drivetrain.rpm < spec.engine.idle + 100, `${Math.round(car.drivetrain.rpm)} rpm`);
 }
 if (!only.length) {
-  const traffic = new Traffic([{ length: 4.4, halfWidth: 0.9, weight: 1 }], { count: 30, seed: 3 });
-  const me = { x: 0, z: 0, yaw: 0, speed: 0, length: 4.7, halfWidth: 0.92 };
+  const traffic = new Traffic([{ length: 4.4, halfWidth: 0.9, weight: 1 }], { count: 30, seed: 3, net: new MetroSite(layOut()).net });
+  const me = { x: 300, z: 0, yaw: 0, speed: 0, length: 4.7, halfWidth: 0.92 };
   traffic.start(me);
   const car = traffic.cars[0];
   const at = (d) => ({ ...me, yaw: car.yaw, x: car.x - Math.sin(car.yaw) * d, z: car.z - Math.cos(car.yaw) * d });

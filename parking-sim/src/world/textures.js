@@ -367,40 +367,6 @@ export function canopyTexture(size) {
   return finish(c, { srgb: true, anisotropy: 4 });
 }
 
-/** A clump of grass blades on a clear background (use with alphaTest). */
-export function bladesTexture(size) {
-  const rnd = mulberry32(88);
-  const c = makeCanvas(size);
-  const g = c.getContext('2d');
-  for (let i = 0; i < 70; i++) {
-    const x = (0.08 + rnd() * 0.84) * size;
-    const h = (0.35 + rnd() * 0.6) * size;
-    const lean = (rnd() - 0.5) * 0.36 * size;
-    const w = (0.01 + rnd() * 0.012) * size;
-    const v = 120 + rnd() * 90;
-    const root = g.createLinearGradient(0, size, 0, size - h); // darker down between the blades
-    root.addColorStop(0, `rgb(${v * 0.64}, ${v * 0.7}, ${v * 0.38})`);
-    root.addColorStop(0.7, `rgb(${v * 0.9}, ${v}, ${v * 0.52})`);
-    g.fillStyle = root;
-    g.beginPath();
-    g.moveTo(x - w, size);
-    g.quadraticCurveTo(x - w * 0.6 + lean * 0.3, size - h * 0.6, x + lean, size - h);
-    g.quadraticCurveTo(x + w * 0.8 + lean * 0.3, size - h * 0.6, x + w, size);
-    g.fill();
-  }
-  const img = g.getImageData(0, 0, size, size);
-  for (let i = 0; i < img.data.length; i += 4) {
-    if (img.data[i + 3] > 8) continue;
-    img.data[i] = 120;
-    img.data[i + 1] = 140;
-    img.data[i + 2] = 74;
-  }
-  g.putImageData(img, 0, 0);
-  const t = finish(c, { srgb: true, anisotropy: 2 });
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-  return t;
-}
-
 /** Soft grey noise, for breaking up large repeated surfaces. */
 export function noiseTexture(size, seed) {
   const n = fractalNoise(size, 5, seed);

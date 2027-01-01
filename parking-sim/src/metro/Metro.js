@@ -102,12 +102,13 @@ export class Metro {
     this.lawns().forEach((g, i) => lay(g, `lawn-${i}`));
     lay(mergeGeometries(streets.banks), 'banks');
     lay(hillSoil(), 'hill');
+    lay(this.town.market.soil, 'market-soil');
 
     this.group.add(buildHills(), buildFields(this.lots.fields));
 
     const rubber = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     rubber.onBeforeCompile = share;
-    const bumps = bumpsMesh(this.lots.humps, rubber);
+    const bumps = (this.humps = bumpsMesh(this.lots.humps, rubber));
     bumps.castShadow = false;
     bumps.receiveShadow = true;
     this.group.add(bumps);
@@ -178,7 +179,7 @@ export class Metro {
     return mesh;
   }
 
-  /** What the game asks of a world, see World. */
+  /** Lights that dazzle the camera. */
   get glare() {
     return this.town.glare;
   }
@@ -193,6 +194,7 @@ export class Metro {
 
   setNight(k, dark) {
     for (const w of this.washes) w.setNight(k);
+    this.town.market.shop.setNight(k);
     this.town.halos.visible = dark;
   }
 

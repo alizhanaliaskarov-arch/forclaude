@@ -1,5 +1,5 @@
 // Builds every kind of house once, standing at the origin with its front to the south (+z), out of the drawing
-// methods of the first city. Small parts are told from big ones, so that a house far away is only its walls.
+// methods of city/. Small parts are told from big ones, so that a house far away is only its walls.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TownBuildings } from '../city/Buildings.js';
@@ -10,7 +10,6 @@ import { City, Quads, WALLS, facadeMaterial } from '../world/City.js';
 import { lightsOf } from '../world/ambience.js';
 import { Batch } from '../world/geometry.js';
 import { propMaterials } from '../world/Props.js';
-import { mulberry32 } from '../world/random.js';
 import { STOCK } from './stock.js';
 
 const SMALL = 3.2; // metres: parts below this are details
@@ -57,7 +56,7 @@ export class Prefabs {
     this.herd = herd;
     this.materials = propMaterials();
     this.facade = facadeMaterial(quality.textureSize, anisotropy);
-    this.flats = Object.assign(Object.create(City.prototype), { solids: [], rnd: mulberry32(555), b: null });
+    this.flats = new City();
     this.town = new TownBuildings(quality, anisotropy, this.facade, (walls, house, colour, batches) => this.flats.blockInto(batches, walls, house, colour), this.materials.matte);
     this.extras = new Map(); // name -> {lights, beacons, solids}
   }

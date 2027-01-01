@@ -1,9 +1,16 @@
 // A road's middle line: straight pieces with rounded corners, and its height along the way. Metres, x east, z south.
 const STEP = 2;
 
-/** Rounds the corners of a polyline. @param pts [{x, z, r}] @returns dense [[x, z], ...] */
-function rounded(pts, closed) {
+/** Rounds the corners of a polyline. @param pts [{x, z, r}] @param share corners share the pieces between them as they need it, not by halves @returns dense [[x, z], ...] */
+function rounded(pts, closed, share) {
   const n = pts.length;
+  /** Metres before and behind a corner that its arc takes. */
+  const needs = (i) => {
+    const [a, p, b] = [pts[(i - 1 + n) % n], pts[i], pts[(i + 1) % n]];
+    if (!closed && (i === 0 || i === n - 1)) return 0;
+    const turn = Math.atan2((p.x - a.x) * (b.z - p.z) - (p.z - a.z) * (b.x - p.x), (p.x - a.x) * (b.x - p.x) + (p.z - a.z) * (b.z - p.z));
+    return p.r * Math.tan(Math.abs(turn) / 2);
+  };
   const out = [];
   const push = (x, z) => {
     const l = out.at(-1);
@@ -23,7 +30,7 @@ function rounded(pts, closed) {
       push(p.x, p.z);
       continue;
     }
-    const room = Math.min(la * (closed || i > 1 ? 0.5 : 1), lb * (closed || i < n - 2 ? 0.5 : 1)) * 0.998;
+    const room = share ? Math.min(la - needs((i - 1 + n) % n), lb - needs((i + 1) % n)) * 0.998 : Math.min(la * (closed || i > 1 ? 0.5 : 1), lb * (closed || i < n - 2 ? 0.5 : 1)) * 0.998;
     const t = Math.min(room, p.r * Math.tan(turn / 2));
     const r = t / Math.tan(turn / 2);
     const [bx, bz] = [ux + vx, uz + vz];
@@ -45,9 +52,9 @@ function rounded(pts, closed) {
 const ease = (t) => t * t * (3 - 2 * t);
 
 export class Path {
-  /** @param pts [[x, z, r?], ...] @param heights [[s, y], ...] @param radius of corners that name none */
-  constructor(pts, { closed = false, heights = [], radius = 60 } = {}) {
-    const line = rounded(pts.map(([x, z, r = radius]) => ({ x, z, r })), closed);
+  /** @param pts [[x, z, r?], ...] @param heights [[s, y], ...] @param radius of corners that name none @param share see rounded() */
+  constructor(pts, { closed = false, heights = [], radius = 60, share = false } = {}) {
+    const line = rounded(pts.map(([x, z, r = radius]) => ({ x, z, r })), closed, share);
     this.closed = closed;
     // walk along it in even steps
     const at = [0];
@@ -113,7 +120,8 @@ export class Path {
       if (d < best) [best, k] = [d, i];
     }
     let out = null;
-    for (let i = Math.max(0, k - 5); i < Math.min(this.n, k + 5); i++) {
+    for (let j = this.closed ? k - 5 : Math.max(0, k - 5); j < (this.closed ? k + 5 : Math.min(this.n, k + 5)); j++) {
+      const i = (j + this.n) % this.n;
       const [dx, dz] = [this.x[i + 1] - this.x[i], this.z[i + 1] - this.z[i]];
       const l = Math.hypot(dx, dz);
       const t = Math.max(0, Math.min(1, ((x - this.x[i]) * dx + (z - this.z[i]) * dz) / (l * l)));

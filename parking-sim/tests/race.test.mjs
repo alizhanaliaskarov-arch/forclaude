@@ -19,19 +19,20 @@ if (!parts.length) {
   process.exit(bad ? 1 : 0);
 }
 
-const { loadSite } = await import('./site.mjs');
+const { loadMetro } = await import('./site.mjs');
 const { ALL, race } = await import('./racing.mjs');
 const { DRIFTS } = await import('../src/vehicle/modes.js');
 const { Contest, COUNTDOWN } = await import('../src/race/Contest.js');
 const { toKerb } = await import('../src/race/track.js');
 const { Progress } = await import('../src/game/Progress.js');
 const { STEP } = await import('../src/physics/PhysicsWorld.js');
+const MINE = CARS.filter((c) => !process.env.CARS || process.env.CARS.split(',').includes(c.id)); // to share the work
 let failed = 0;
 const check = (name, ok, info = '') => {
   if (!ok) failed++;
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${info ? `  (${info})` : ''}`);
 };
-const site = await loadSite();
+const site = await loadMetro();
 const told = (r) => (r.result ? `${r.result.time.toFixed(1)} s, place ${r.result.place}, ${r.log.hits} touches` : `stopped at gate ${r.gate}, lap ${r.contest.lap}`);
 
 for (const part of parts) {
@@ -47,7 +48,7 @@ for (const part of parts) {
     check('the rivals get round', all[0][1].rivals.every((c) => c.done || c.s > 700));
   } else if (part === 'trials') {
     for (const id of ['snake', 'stop', 'reverse', 'loop']) {
-      for (const { id: car } of CARS) {
+      for (const { id: car } of MINE) {
         // so fast that it has to be held back between the cones; a wide car needs a little more patience
         let r = race(site, eventById(id), { car, skill: 0.8 });
         for (const skill of [0.7, 0.6]) if (r.log.hits > 1) r = race(site, eventById(id), { car, skill });
@@ -57,7 +58,7 @@ for (const part of parts) {
       check(`${id}: a calm driver gets a medal too`, calm.result?.medal >= 1, told(calm));
     }
   } else if (part === 'drift') {
-    for (const { id: car } of CARS.filter((c) => !process.env.CARS || process.env.CARS.split(',').includes(c.id))) {
+    for (const { id: car } of MINE) {
       // how deep a slide a car likes, people find out: three are tried
       const attempt = (deep, set, was = 0) => race(site, eventById('drift'), {
         car, skill: 0.7, soft: 0.45, mode: 'drift', set,
@@ -98,14 +99,14 @@ for (const part of parts) {
     check('and nobody gets gold for just rolling along', times.some((t) => t > eventById('rush').medals[0]));
   } else if (part === 'rules') {
     for (const event of EVENTS.flatMap((e) => (e.stages ? e.stages.map((s, i) => ({ ...stageOf(e, i), id: `cup${i}` })) : e.route ? [e] : []))) {
-      const { line, start, gates, grid } = layoutOf(event);
+      const { line, start, gates, grid } = layoutOf(event, site.site.graph);
       let least = Infinity;
       for (let s = line.from; s <= line.to; s += 1) least = Math.min(least, toKerb(line.at(s).x, line.at(s).z, event.route));
       check(`${event.id}: the line stays on the street`, least > 1.1 && toKerb(start.x, start.z, event.route) > 1.2, `${least.toFixed(1)} m to the kerb, ${gates.length} gates`);
       check(`${event.id}: the grid is not crowded`, grid.every((a, i) => grid.every((b, k) => i === k || Math.hypot(a.x - b.x, a.z - b.z) > (event.side ? 4 : 5))));
     }
     const event = eventById('snake');
-    const layout = layoutOf(event);
+    const layout = layoutOf(event, site.site.graph);
     const contest = new Contest(event, layout, CARS[0]);
     const at = (x, z, more) => contest.update(STEP, { x, z, yaw: layout.start.yaw, speed: 5 }, { slip: 0, hit: null, cones: 0, rivals: [], ...more });
     let e;
@@ -145,7 +146,7 @@ for (const part of parts) {
   } else if (part === 'straight' || part === 'duel') {
     // the rival is as quick as the player's car, whatever that is
     const event = eventById(part);
-    for (const { id: car } of CARS) {
+    for (const { id: car } of MINE) {
       const r = race(site, event, { car, skill: 0.8 });
       check(`${part} with the ${car}: a medal for a good driver`, r.result?.medal >= 1, `${told(r)}, ${r.rivals[0].done ? `${r.result.gap.toFixed(1)} s behind` : `ahead`}`);
       const best = r.result?.place === 1 ? r : race(site, event, { car, skill: 0.92 });

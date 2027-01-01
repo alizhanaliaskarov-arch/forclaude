@@ -1,7 +1,7 @@
 // The wooded hill in the north and the tunnel through it: its shape, its walls and what is drawn of it.
 import * as THREE from 'three';
 import { GRASS_Y } from '../physics/PhysicsWorld.js';
-import { beside, strip } from '../city/HighwayScene.js';
+import { beside, strip } from './strips.js';
 import { sweep } from '../world/geometry.js';
 import { ROADS } from './map.js';
 

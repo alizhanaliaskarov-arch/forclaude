@@ -1,15 +1,13 @@
-// The car showroom: a glass hall with cars on lit stands. The cars themselves are drawn by ParkedCars
-// (see showCars in places.js).
+// The car showroom: a glass hall with cars on lit stands. The cars themselves are drawn by ParkedCars (see stands.js).
 import * as THREE from 'three';
 import { Batch } from '../world/geometry.js';
 import { share, shine } from '../world/ambience.js';
-import { SALON, SHOW_STANDS } from './plan.js';
 
 const FLOOR = 0.12;
 
 export class Showroom {
   /** @param hall its place and size @param stands where the cars stand */
-  constructor(matte, metal, boards, { hall = SALON, stands = SHOW_STANDS, along = 25.2 } = {}) {
+  constructor(matte, metal, boards, { hall, stands, along }) {
     const { x, z, w, d, h } = hall; // w along z, the front looks east
     this.group = new THREE.Group();
     this.group.name = 'showroom';

@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { Batch } from '../world/geometry.js';
 import { BOARD, boardSolids, boardsOf } from './boards.js';
 
-const POST = 6.15; // from the middle of the street to the legs of the arch, on the pavement
 const BEAM = { y: 4.7, h: 1.05, d: 0.5 };
 const FONT = '800 118px "Sofia Sans Condensed", "Arial Narrow", Arial, sans-serif';
 
@@ -89,8 +88,8 @@ export class Course {
     this.group.clear();
   }
 
-  /** @param layout from layoutOf(event) @param back the car starts in reverse */
-  set(layout, back = false) {
+  /** @param layout from layoutOf(event) @param back the car starts in reverse @param clear see boardsOf() */
+  set(layout, back = false, clear) {
     this.clear();
     this.sign ??= new THREE.MeshStandardMaterial({ map: boardTexture(), roughness: 0.5 });
     this.stripe ??= new THREE.MeshStandardMaterial({ map: lineTexture(), roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
@@ -99,7 +98,7 @@ export class Course {
     if (arch) this.arch(frame, arch, goal ? 'СТАРТ' : 'СТАРТ И ФИНИШ');
     if (goal) this.arch(frame, goal, 'ФИНИШ');
     if (!arch) this.line(start.x + Math.sin(start.yaw) * (back ? -3.2 : 3.2), start.z, start.yaw, 9.8);
-    this.boards(frame, boardsOf(layout));
+    this.boards(frame, boardsOf(layout, clear));
     if (frame.parts.length) this.group.add(frame.mesh(this.metal, 'course-frame'));
   }
 
@@ -111,15 +110,16 @@ export class Course {
     this.group.add(m);
   }
 
-  arch(frame, { x, z, yaw }, text) {
+  /** @param half from the middle of the street to the legs, on the pavement */
+  arch(frame, { x, z, yaw, half }, text) {
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
     const at = (side, along) => [x + c * side + s * along, z - s * side + c * along];
-    this.line(x, z, yaw, 9.8);
+    this.line(x, z, yaw, half * 2 - 2.5);
     for (const k of [-1, 1]) {
       // a leg of four tubes with braces
       for (const a of [-0.2, 0.2]) {
         for (const b of [-0.2, 0.2]) {
-          const [px, pz] = at(k * POST + a, b);
+          const [px, pz] = at(k * half + a, b);
           frame.pole(0xc9cdd1, px, 0, pz, 0.035, BEAM.y + BEAM.h, 6);
         }
       }
@@ -127,21 +127,21 @@ export class Course {
         const [y0, y1] = [0.25 + i * 0.6, 0.85 + i * 0.6];
         const f = i % 2 ? 1 : -1;
         for (const b of [-0.2, 0.2]) {
-          const [p, q] = [at(k * POST - 0.2 * f, b), at(k * POST + 0.2 * f, b)];
+          const [p, q] = [at(k * half - 0.2 * f, b), at(k * half + 0.2 * f, b)];
           frame.bar(0xc9cdd1, [p[0], y0, p[1]], [q[0], y1, q[1]], 0.02, 5);
         }
-        const [p, q] = [at(k * POST + 0.2, -0.2 * f), at(k * POST + 0.2, 0.2 * f)];
+        const [p, q] = [at(k * half + 0.2, -0.2 * f), at(k * half + 0.2, 0.2 * f)];
         frame.bar(0xc9cdd1, [p[0], y0, p[1]], [q[0], y1, q[1]], 0.02, 5);
       }
-      const [bx, bz] = at(k * POST, 0);
+      const [bx, bz] = at(k * half, 0);
       frame.box(0x33363a, bx, 0.1, bz, 0.9, 0.16, 0.9, yaw);
       this.solids.push(this.physics.add({ type: 'box', x: bx, z: bz, w: 0.55, d: 0.55, h: BEAM.y, rot: yaw, kind: 'pole' }));
     }
     const face = new THREE.MeshStandardMaterial({ map: bannerTexture(text), roughness: 0.65 });
     // two sheets, so that the words read from both directions, around a dark box
-    frame.box(0x14407f, x, BEAM.y, z, POST * 2 + 0.6, BEAM.h, BEAM.d, yaw);
+    frame.box(0x14407f, x, BEAM.y, z, half * 2 + 0.6, BEAM.h, BEAM.d, yaw);
     for (const f of [0, Math.PI]) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(POST * 2 + 0.6, BEAM.h), face);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(half * 2 + 0.6, BEAM.h), face);
       m.position.set(x + Math.sin(yaw + f) * (BEAM.d / 2 + 0.01), BEAM.y + BEAM.h / 2, z + Math.cos(yaw + f) * (BEAM.d / 2 + 0.01));
       m.rotation.y = yaw + f;
       this.group.add(m);

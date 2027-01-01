@@ -1,9 +1,7 @@
 // Apartment blocks around the car park, a hazy skyline further out and hills on the horizon.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BLOCKS } from './layout.js';
-import { DIR, TOWN2, TOWN3, TOWN4, inEast, inWest } from '../city/plan.js';
-import { HIGHWAY } from '../city/highway.js';
+import { DIR } from '../city/sides.js';
 import { share, shine } from './ambience.js';
 import { canopyTexture, finish, fractalNoise, makeCanvas, mulberry32, woodTexture } from './textures.js';
 
@@ -224,33 +222,18 @@ export class Quads {
   }
 }
 
+/** Houses with flats. */
 export class City {
-  constructor(quality, anisotropy, b) {
-    this.group = new THREE.Group();
-    this.group.name = 'city';
+  constructor() {
     this.solids = [];
-    this.b = b;
+    this.b = null;
     this.rnd = mulberry32(555);
-    this.facade = facadeMaterial(quality.textureSize, anisotropy);
-
-    const walls = new Quads();
-    BLOCKS.forEach((k, i) => this.block(walls, k, WALLS[i % WALLS.length]));
-    this.skyline(walls);
-    const mesh = new THREE.Mesh(walls.geometry(), this.facade);
-    mesh.name = 'facades';
-    mesh.receiveShadow = true;
-    mesh.matrixAutoUpdate = false;
-    this.group.add(mesh);
-    this.hills();
-    this.woods(quality);
   }
 
-  /** The same into other batches (of one city block). */
+  /** @param batches where the details go */
   blockInto(batches, ...args) {
-    const own = this.b;
     this.b = batches;
     this.block(...args);
-    this.b = own;
   }
 
   /** A slab of flats with balconies, stairwells, entrances and a roof. */
@@ -337,165 +320,5 @@ export class City {
     }
     const [bw, bd] = dirB[0] ? [d, w] : [w, d];
     this.solids.push({ type: 'box', x, z, w: bw, d: bd, h: H, wall: true });
-  }
-
-  /** Far away a handful of big cells per wall is enough: the haze does the rest. */
-  skyline(walls) {
-    const { rnd } = this;
-    const { matte } = this.b;
-    for (let i = 0; i < 60; i++) {
-      const a = (i / 60) * Math.PI * 2 + rnd() * 0.08;
-      let r = 430 + rnd() * 480;
-      while (inWest(Math.cos(a) * r, Math.sin(a) * r, 45)) r += 30;
-      const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
-      const cols = 7 + Math.floor(rnd() * 10);
-      const ends = 5 + Math.floor(rnd() * 6);
-      const floors = 5 + Math.floor(Math.pow(rnd(), 2) * 24);
-      const [w, d, h] = [cols * CELL, ends * CELL, floors * CELL];
-      const [c, s] = [Math.cos(-a), Math.sin(-a)];
-      const wall = WALLS[Math.floor(rnd() * WALLS.length)];
-      const kind = [0, 1, 2, 4, 5, 8][Math.floor(rnd() * 6)];
-      if (inEast(x, z, 190)) continue;
-      const turn = (px, pz) => [x + px * c + pz * s, z - px * s + pz * c];
-      const dir = (px, pz) => [px * c + pz * s, -px * s + pz * c];
-      for (const [p, u, n, count] of [
-        [[-w / 2, d / 2], [1, 0], [0, 1], cols],
-        [[w / 2, -d / 2], [-1, 0], [0, -1], cols],
-        [[w / 2, d / 2], [0, -1], [1, 0], ends],
-        [[-w / 2, -d / 2], [0, 1], [-1, 0], ends],
-      ]) {
-        const step = 1;
-        for (let k = 0; k < count; k += step) {
-          for (let f = 0; f < floors; f++) {
-            const [px, pz] = turn(p[0] + u[0] * k * CELL, p[1] + u[1] * k * CELL);
-            walls.cell([px, f * CELL, pz], dir(...u), CELL, CELL, dir(...n), (kind + ((k * 5 + f * 3) % 3)) % 12, wall);
-          }
-        }
-      }
-      matte.box(0x74767a, x, h - 0.1, z, w, 0.3, d, -a);
-      matte.box(0xb5b1a9, x, h, z, w * 0.3, 3, d * 0.4, -a);
-      this.solids.push({ type: 'box', x, z, w, d, h, rot: -a, wall: true });
-    }
-  }
-
-  hills() {
-    const { rnd } = this;
-    const geos = [];
-    const v = new THREE.Vector3();
-    // around the first city, and inland of the coast
-    const more = [[560, -1650], [1050, -1500], [1500, -1800], [620, 1800], [1130, 1600], [1560, 1900]];
-    for (let i = 0; i < 22 + more.length; i++) {
-      const a = (i / 22) * Math.PI * 2 + rnd() * 0.2;
-      const r = 1500 + rnd() * 600;
-      const [x, z] = more[i - 22] || [Math.cos(a) * r, Math.sin(a) * r];
-      const g = new THREE.SphereGeometry(1, 34, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-      const p = g.attributes.position;
-      const [f1, f2, f3] = [rnd() * 9, rnd() * 9, rnd() * 9];
-      for (let k = 0; k < p.count; k++) {
-        v.fromBufferAttribute(p, k);
-        const bump = 1 + 0.16 * Math.sin(v.x * 5 + f1) * Math.cos(v.z * 4 + f2) + 0.07 * Math.sin(v.x * 13 + f3) * Math.sin(v.z * 11 + f1);
-        p.setXYZ(k, v.x * bump, v.y * bump, v.z * bump);
-        g.attributes.uv.setXY(k, v.x * 1.6 + f1, v.z * 1.6 + f2);
-      }
-      const wide = 230 + rnd() * 280;
-      g.scale(wide, 50 + rnd() * 100, 230 + rnd() * 280);
-      if (i < 22 && x > 700) continue; // there lie the second city and the sea
-      g.computeVertexNormals();
-      g.translate(Math.min(x, 1760 - wide * 1.25), -8, z);
-      geos.push(g);
-    }
-    const mesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ map: canopyTexture(512), roughness: 1 }));
-    mesh.name = 'hills';
-    mesh.matrixAutoUpdate = false;
-    this.group.add(mesh);
-    geos.forEach((g) => g.dispose());
-  }
-
-  /** The edges of woods between the city and the hills: long strips with trees painted on them. */
-  woods(quality) {
-    const { rnd } = this;
-    const [pos, nor, uv] = [[], [], []];
-    const length = 128; // metres covered by one tile of the picture
-    const strip = (p, q, nx, nz) => {
-      if ([p, q].some((v) => inEast(v.x, v.z, 40))) return;
-      for (const [v, top] of [[p, 0], [q, 0], [q, 1], [p, 0], [q, 1], [p, 1]]) {
-        pos.push(v.x, top ? v.h : -0.5, v.z);
-        nor.push(nx * 0.45, 0.89, nz * 0.45);
-        uv.push(v.u, top);
-      }
-    };
-    for (const [r0, share] of [[545, 0.62], [720, 0.75], [980, 0.9]]) {
-      const n = Math.round((2 * Math.PI * r0) / 22);
-      let on = true;
-      let last = null;
-      for (let i = 0; i <= n; i++) {
-        if (rnd() < 0.14) on = rnd() < share;
-        const a = (i / n) * Math.PI * 2;
-        const r = r0 + 34 * Math.sin(a * 5 + r0) + 16 * Math.sin(a * 13 + r0);
-        const here = { x: Math.cos(a) * r, z: 125 + Math.sin(a) * r, h: 15 + 4 * Math.sin(a * 21 + r0), u: (a * r0) / length };
-        if (on && last) strip(last, here, -Math.cos(a), -Math.sin(a));
-        last = here;
-      }
-    }
-    // along the highway on both sides, and behind the second city as far as the beach
-    const lines = [];
-    for (const [k, far, from, to] of [[-1, 105, 90, 1050], [1, 100, 60, 1040], [-1, 170, 30, 1080], [1, 175, 40, 1080]]) {
-      lines.push(Array.from({ length: Math.round((to - from) / 20) }, (_, i) => {
-        const s = from + i * 20;
-        const p = HIGHWAY.at(s, k * (far + 16 * Math.sin(s / 37) + 9 * Math.sin(s / 13)));
-        return [p.x, p.z, -k * -Math.cos(p.yaw), -k * Math.sin(p.yaw)];
-      }));
-    }
-    for (const d of [70, 150]) {
-      const [x0, z0, z1] = [TOWN2.x0 - d, TOWN2.z0 - d, TOWN2.z1 + d];
-      const wave = (v) => 11 * Math.sin(v / 31 + d);
-      lines.push(Array.from({ length: 21 }, (_, i) => [x0 + i * 22, z0 + wave(i * 22), 0, 1]), Array.from({ length: 21 }, (_, i) => [x0 + i * 22, z1 + wave(i * 25), 0, -1]));
-      if (d < 100) lines.push(Array.from({ length: Math.round((z1 - z0) / 20) }, (_, i) => [x0 + wave(i * 20), z0 + i * 20, 1, 0]));
-    }
-    // around the business district, open where its two roads and the lake are
-    const T = { x0: TOWN3.x0 - 62, x1: TOWN3.x1 + 62, z0: TOWN3.z0 - 62, z1: TOWN3.z1 + 62 };
-    for (const d of [0, 75]) {
-      const wave = (v) => 9 * Math.sin(v / 29 + d);
-      const n = Math.round((T.x1 - T.x0) / 20);
-      lines.push(Array.from({ length: n }, (_, i) => [T.x0 + i * 20, T.z1 + d + wave(i * 20), 0, -1]));
-      lines.push(Array.from({ length: n }, (_, i) => [T.x0 + i * 20, T.z0 - d * 0.3 + wave(i * 23), 0, 1]));
-    }
-    // behind the works
-    for (const d of [0, 85]) {
-      const wave = (v) => 10 * Math.sin(v / 27 + d);
-      lines.push(Array.from({ length: 27 }, (_, i) => [TOWN4.x0 - 65 + i * 20, TOWN4.z0 - 60 - d + wave(i * 20), 0, 1]));
-      for (const [x, n] of [[TOWN4.x0 - 62 - d, 1], [TOWN4.x1 + 62 + d, -1]]) lines.push(Array.from({ length: 17 }, (_, i) => [x + wave(i * 22), TOWN4.z0 - 60 + i * 20, n, 0]));
-    }
-    // north of the village and west of its fields
-    for (const d of [0, 90]) {
-      const wave = (v) => 13 * Math.sin(v / 33 + d);
-      lines.push(Array.from({ length: 42 }, (_, i) => [-520 + i * 20, -868 - d + wave(i * 20), 0, 1]));
-      lines.push(Array.from({ length: 32 }, (_, i) => [-482 - d + wave(i * 23), -868 + i * 20, 1, 0]));
-    }
-    lines.push(Array.from({ length: 24 }, (_, i) => [320 + 12 * Math.sin(i * 0.9) + i * 12, -868 + i * 6, -0.4, 0.9]));
-    lines.push(Array.from({ length: 13 }, (_, i) => [T.x1 + 9 * Math.sin(i), 470 + i * 20, -1, 0]));
-    lines.forEach((line, k) => {
-      let u = k * 0.37;
-      let last = null;
-      let on = true;
-      for (const [x, z, nx, nz] of line) {
-        if (last) u += Math.hypot(x - last.x, z - last.z) / length;
-        const here = { x, z, h: 14 + 4 * Math.sin(u * 17 + k), u };
-        if (rnd() < 0.16) on = rnd() < 0.8;
-        if (on && last) strip(last, here, nx, nz);
-        last = here;
-      }
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: woodTexture(quality.textureSize * 2), alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide }));
-    mesh.material.onBeforeCompile = (sh) => { // the same light on both sides
-      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
-    };
-    mesh.name = 'woods';
-    mesh.matrixAutoUpdate = false;
-    this.group.add(mesh);
   }
 }

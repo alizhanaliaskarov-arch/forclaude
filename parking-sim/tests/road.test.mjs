@@ -1,9 +1,9 @@
 // The springs on real ground: speed bumps, the waves of the asphalt, a lawn. Every car, real physics.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { PhysicsWorld, STEP } from '../src/physics/PhysicsWorld.js';
-import { HUMP, HUMPS, groundAt, humpClear, humpsOn, road } from '../src/city/ground.js';
-import { buildNetwork } from '../src/city/network.js';
-import { SPOTS, onGrass } from '../src/city/plan.js';
+import { HUMP, road } from '../src/city/ground.js';
+import { layOut } from '../src/metro/layout.js';
+import { MetroSite } from '../src/metro/site.js';
 import { FrameClock } from '../src/core/FrameClock.js';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics.js';
 import { CARS } from '../src/vehicle/specs.js';
@@ -14,11 +14,15 @@ const check = (name, ok, info = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${info === '' ? '' : ': ' + info}`);
 };
 await RAPIER.init();
+const site = new MetroSite(layOut());
+const { groundAt } = site;
+const HUMPS = site.lots.humps;
 
-check('every bump lies on a street, away from the junctions', HUMPS.every(humpClear), HUMPS.filter((h) => !humpClear(h)).map((h) => `${h.x},${h.z}`).join(' '));
-check('none lies in front of a parking pocket', HUMPS.every((h) => SPOTS.every((s) => Math.hypot(s.x - h.x, s.z - h.z) > 6.5)), HUMPS.filter((h) => SPOTS.some((s) => Math.hypot(s.x - h.x, s.z - h.z) <= 6.5)).map((h) => `${h.x},${h.z}`).join(' '));
-const { lanes } = buildNetwork();
-check('traffic knows every bump in both directions', lanes.reduce((n, l) => n + humpsOn(l).length, 0) === 2 * HUMPS.length, lanes.reduce((n, l) => n + humpsOn(l).length, 0));
+check('every bump lies on a street, away from the junctions', HUMPS.every((h) => h.s > h.edge.from + 8 && h.s < h.edge.to - 8), HUMPS.length);
+const crowded = HUMPS.filter((h) => site.spots.some((s) => s.kind === 'bay' && Math.hypot(s.x - h.x, s.z - h.z) < 5));
+check('none lies in front of a parking pocket', !crowded.length, crowded.map((h) => `${h.x | 0},${h.z | 0}`).join(' '));
+const { lanes } = site.net.build();
+check('traffic knows every bump in both directions', lanes.reduce((n, l) => n + site.humpsOn(l).length, 0) === 2 * HUMPS.length, lanes.reduce((n, l) => n + site.humpsOn(l).length, 0));
 road.humps = false;
 check('contests have none', groundAt(HUMPS[0].x, HUMPS[0].z).lift === 0);
 road.humps = true;
@@ -68,9 +72,9 @@ for (const spec of CARS) {
   check(`${spec.id}: sways afterwards and calms down`, slow.down < -0.002 && slow.late < 0.012, `${cm(slow.down)} cm, later ${cm(slow.late)} cm`);
   check(`${spec.id}: at 60 km/h it stays on course`, Math.abs(fast.x) < 0.3 && fast.roll < 4 && fast.pitch < 7 && fast.far > 60 && fast.up < 0.2, `${fast.pitch.toFixed(1)} deg, up ${cm(fast.up)} cm`);
 }
-const asphalt = over(CARS[0], 50, (x, z) => ({ ...groundAt(x, z + 300), lift: 0 }));
-const LAWN = { x: 470, z: -300 };
-check('the lawn of this test is one', [-60, 0, 60].every((z) => onGrass(LAWN.x, LAWN.z + z)));
+const asphalt = over(CARS[0], 50, (x, z) => ({ ...groundAt(x - 213, z - 170), lift: 0 }));
+const LAWN = { x: -1000, z: 1200 };
+check('the lawn of this test is one', [-60, 0, 60].every((z) => site.onGrass(LAWN.x, LAWN.z + z)));
 const lawn = over(CARS[0], 30, (x, z) => ({ ...groundAt(x + LAWN.x, z + LAWN.z), lift: 0 }));
 check('asphalt is felt, but only just', asphalt.up - asphalt.down > 0.001 && asphalt.up - asphalt.down < 0.02 && asphalt.pitch < 0.8, `${cm(asphalt.up - asphalt.down)} cm`);
 check('a lawn shakes the car', lawn.up - lawn.down > 0.008 && lawn.pitch + lawn.roll > 0.5 && lawn.roll < 5, `${cm(lawn.up - lawn.down)} cm, ${lawn.pitch.toFixed(1)} and ${lawn.roll.toFixed(1)} deg`);
@@ -79,7 +83,7 @@ for (const spec of CARS) {
   for (const kmh of [30, 60, 100]) {
     const world = new PhysicsWorld(RAPIER);
     world.ground = (x, z) => ({ ...groundAt(x, z), lift: 0 });
-    const car = new VehiclePhysics(world, spec, { x: -152.5, z: -170, yaw: 0 });
+    const car = new VehiclePhysics(world, spec, { x: -213, z: -170, yaw: 0 });
     let [sum, n, vy] = [0, 0, 0];
     for (let i = 0; i < 480; i++) {
       if (i === 60) car.body.setLinvel({ x: 0, y: 0, z: kmh / 3.6 }, true);

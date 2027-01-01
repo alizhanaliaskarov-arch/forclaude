@@ -1,7 +1,6 @@
 // The map: a small one that turns with the car, and a big one to choose a place on.
 import { here } from '../city/here.js';
 import { C, FONT, arrow, line, sign } from './mapPen.js';
-import { PIECES, paint } from './groundPicture.js';
 import { TILE, paintCity } from './cityPicture.js';
 import { AIRFIELD, DISTRICTS } from '../metro/map.js';
 
@@ -25,20 +24,12 @@ export class CityMap {
     this.small = canvas;
     this.k = fine ? 2.2 : 1.6; // pixels per metre of the stored picture
     this.timer = 0;
-    this.pictures = [];
     this.tiles = new Map();
     this.shown = 0; // see VIEWS
   }
 
   /** Draws what lies under an area; each piece is painted when it is needed for the first time. @param k pixels per metre on the screen */
   under(g, area, k = 1) {
-    if (here?.id !== 'metro') {
-      PIECES.forEach((p, i) => {
-        if (p.x0 > area.x1 || p.x1 < area.x0 || p.z0 > area.z1 || p.z1 < area.z0) return;
-        g.drawImage((this.pictures[i] ??= paint(p, this.k)), p.x0, p.z0, p.x1 - p.x0, p.z1 - p.z0);
-      });
-      return;
-    }
     const coarse = k < 0.45; // the whole city in a few large squares
     const size = coarse ? TILE * 4 : TILE;
     for (let u = Math.floor(area.x0 / size); u * size < area.x1; u++) for (let v = Math.floor(area.z0 / size); v * size < area.z1; v++) {

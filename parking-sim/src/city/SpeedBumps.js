@@ -1,8 +1,7 @@
-// Speed bumps made of rubber blocks, black and yellow in turn, with a sign for either direction.
+// Speed bumps made of rubber blocks, black and yellow in turn.
 import * as THREE from 'three';
 import { Batch } from '../world/geometry.js';
-import { HUMP, HUMPS } from './ground.js';
-import { HALF } from './plan.js';
+import { HUMP } from './ground.js';
 
 const BLOCK = 0.5;
 
@@ -32,18 +31,4 @@ export function bumpsMesh(list, material) {
     }
   }
   return batch.mesh(material, 'speed-bumps');
-}
-
-export const buildSpeedBumps = (material) => bumpsMesh(HUMPS.map((h) => ({ x: h.x, z: h.z, yaw: h.alongX ? Math.PI / 2 : 0, half: HUMP.half })), material);
-
-/** @param props Props; the driver sees the sign at the right-hand kerb */
-export function signSpeedBumps(props) {
-  const q = HALF + 0.75;
-  for (const h of HUMPS) {
-    for (const s of [1, -1]) {
-      // s = 1: driving south or east; the sign looks back at the driver
-      const [x, z, face] = h.alongX ? [h.x - s * 0.9, h.z + s * q, (-s * Math.PI) / 2] : [h.x - s * q, h.z - s * 0.9, s > 0 ? Math.PI : 0];
-      props.sign(['hump', 'speed20'], x, z, face);
-    }
-  }
 }

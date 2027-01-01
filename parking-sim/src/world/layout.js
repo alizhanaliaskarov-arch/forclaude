@@ -1,8 +1,6 @@
-// The plan of the site: where the stalls, aisles, islands, lamps, roads and the shop are.
+// The plan of the supermarket and its car park: where the stalls, aisles, islands, lamps and the shop are.
 // Plain numbers without any rendering, so tests and later game modes can use it too.
-// Units are metres; x = east, z = south, the car park is centred on the origin.
-
-import { BOX, SITE, blockOutline, inWest } from '../city/plan.js';
+// Units are metres; x = east, z = south, the car park is centred on the origin; PLACE is where that lies in the city.
 
 export const LOT = {
   width: 100, // x
@@ -15,27 +13,12 @@ export const LOT = {
 export const KERB = { width: 0.3, height: 0.15 };
 export const WALK = 3; // sidewalk around the car park
 
-/** Access road: runs south from the lot along x = 0 and meets the street. */
-export const ROAD = { half: 5, length: 120 };
-/** The city street at the end of the access road, between two junctions. */
-export const STREET = { z: LOT.depth / 2 + ROAD.length + 5, half: 5, length: 300 - 2 * BOX, walk: 3 };
-
-/** Rounded corners where the access road meets the car park and the street. */
-export const TURN = { lot: 4, street: 6 };
+/** Where the middle of the car park is in the city: north of Салонная улица. */
+export const PLACE = { x: -128, z: -844, road: 'n2' };
+/** Access road: runs south from the lot along x = 0 up to the pavement of the street. */
+export const ROAD = { half: 5, end: 98 };
+export const TURN = 4; // rounded corners where the access road meets the car park
 export const CROSSING_Z = LOT.depth / 2 + 8; // zebra over the access road
-const HD = LOT.depth / 2;
-const RS = STREET.z - STREET.half; // north edge of the street
-
-/** Everything paved with asphalt, as [x0, z0, x1, z1]; the rounded corners lie on top of it. */
-export const ASPHALT = [
-  [-LOT.width / 2, -HD, LOT.width / 2, HD],
-  [-ROAD.half, HD, ROAD.half, RS],
-  [-STREET.length / 2, RS, STREET.length / 2, RS + 2 * STREET.half],
-  ...[-1, 1].flatMap((s) => {
-    const box = (d, z0, z1) => (s < 0 ? [-ROAD.half - d, z0, -ROAD.half, z1] : [ROAD.half, z0, ROAD.half + d, z1]);
-    return [box(TURN.lot, HD, HD + TURN.lot), box(TURN.street, RS - TURN.street, RS)];
-  }),
-];
 
 /** The supermarket north of the car park; the forecourt joins it to the sidewalk. */
 export const SHOP = { x: 0, width: 66, depth: 34, height: 6.6, front: -48.5 };
@@ -121,27 +104,6 @@ export function perimeterLamps() {
   return list;
 }
 
-/** Apartment blocks nearby: centre, size, number of floors; the entrances look south or, for turned ones, east. */
-export const BLOCKS = [
-  ...[-112, -56, 0, 56, 112].map((x, i) => ({ x, z: 190, w: 42, d: 13, floors: [9, 5, 9, 5, 9][i], side: 's' })),
-  ...[[-104, -28, 9], [-108, 32, 5], [-104, 92, 5], [106, -24, 5], [104, 36, 9], [108, 96, 5]].map(([x, z, floors]) => ({ x, z, w: 42, d: 13, floors, side: 'e' })),
-  ...[-96, -36, 30, 92].map((x, i) => ({ x, z: -128, w: 42, d: 13, floors: [9, 5, 9, 5][i], side: 's' })),
-];
-
-/** Footpaths in front of the entrances of a house with flats: [x0, z0, x1, z1]. */
-export function pathsOf({ x, z, w, d, side }) {
-  const [nx, nz] = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] }[side];
-  const at = (a0, b0, a1, b1) => {
-    const p = [[a0, b0], [a1, b1]].map(([a, b]) => [x + nz * a + nx * b, z - nx * a + nz * b]);
-    return [Math.min(p[0][0], p[1][0]), Math.min(p[0][1], p[1][1]), Math.max(p[0][0], p[1][0]), Math.max(p[0][1], p[1][1])];
-  };
-  const out = [at(-w / 2 - 5, d / 2 + 2.6, w / 2 + 5, d / 2 + 4.8)];
-  for (const c of [3, 10]) out.push(at(-w / 2 + (c + 0.5) * 3 - 1, d / 2 + 1.7, -w / 2 + (c + 0.5) * 3 + 1, d / 2 + 2.6));
-  out.push(at(w / 2 + 3, -d / 2 - 4, w / 2 + 5, d / 2 + 2.6)); // around the end of the house
-  return out;
-}
-export const PATHS = BLOCKS.flatMap(pathsOf);
-
 const arc = (cx, cz, r, from, to, n = 8) => Array.from({ length: n + 1 }, (_, i) => {
   const a = ((from + ((to - from) * i) / n) * Math.PI) / 180;
   return [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
@@ -149,45 +111,32 @@ const arc = (cx, cz, r, from, to, n = 8) => Array.from({ length: n + 1 }, (_, i)
 
 /** Kerb lines, walked with the asphalt on the right-hand side of the map: [[x, z], ...]. */
 export function kerbLines() {
-  const [w, r, a, b] = [LOT.width / 2, ROAD.half, TURN.lot, TURN.street];
+  const [w, r, a, hd] = [LOT.width / 2, ROAD.half, TURN, LOT.depth / 2];
   const flip = (pts) => pts.map(([x, z]) => [-x, z]).reverse();
-  const streetTurn = arc(r + b, RS - b, b, 90, 180);
-  const lotTurn = arc(r + a, HD + a, a, 180, 270);
-  const east = [...streetTurn, ...lotTurn, [w, HD], [w, -HD]];
-  const ring = blockOutline(SITE); // clockwise from the north-west corner
+  const turn = arc(r + a, hd + a, a, 180, 270);
+  const east = [[r, ROAD.end], ...turn, [w, hd], [w, -hd]];
+  const inner = KERB.width + WALK;
   return {
-    // a closed line: access road, all the way round the car park and back, then round the whole block
-    main: [...east, ...flip(east), ...ring.slice(ring.length - 9), ...ring.slice(0, ring.length - 9)],
-    ring,
-    aroundLot: [...lotTurn, [w, HD], [w, -HD], ...flip([...lotTurn, [w, HD], [w, -HD]])],
-    // the sidewalk along the streets, from one side of the access road round the block to the other
-    aroundBlock: [...flip(streetTurn), ...ring.slice(ring.length - 9), ...ring.slice(0, ring.length - 9), ...streetTurn],
-    // outlines of the raised corners: the kerb arc, closed by the inner edge of the sidewalk
-    corners: [1, -1].flatMap((s) => {
-      const inner = KERB.width + WALK;
-      return [
-        [...streetTurn, [r + inner, RS - b], [r + b, RS - inner]],
-        [...lotTurn, [r + a, HD + inner], [r + inner, HD + a]],
-      ].map((pts) => pts.map(([x, z]) => [s * x, z]));
-    }),
+    main: [...east, ...flip(east)], // up the access road, round the car park and back
+    corners: [1, -1].map((s) => [...turn, [r + a, hd + inner], [r + inner, hd + a]].map(([x, z]) => [s * x, z])), // the raised corners
   };
 }
 
-/** True if (x, z) is paved or built on, with a margin around it. Trees keep away from there. (Highway and second city: inEast in plan.js) */
-export function builtUp(x, z, margin = 0) {
-  const inside = (x0, z0, x1, z1) => x > x0 - margin && x < x1 + margin && z > z0 - margin && z < z1 + margin;
-  const hw = LOT.width / 2 + KERB.width + WALK;
-  const hd = LOT.depth / 2 + KERB.width + WALK;
-  return (
-    inside(-hw, -hd, hw, hd) ||
-    inside(-ROAD.half - 0.5, 0, ROAD.half + 0.5, STREET.z) ||
-    inside(-ROAD.half - KERB.width - WALK, 0, ROAD.half + KERB.width + WALK, CROSSING_Z + 2) || // sidewalk to the crossing
-    inWest(x, z, margin) ||
-    inside(SHOP.x - SHOP.width / 2 - 6, SHOP.front - SHOP.depth - 3, SHOP.x + SHOP.width / 2 + 6, -hd) ||
-    BLOCKS.some((b) => {
-      const [w, d] = b.side === 'e' || b.side === 'w' ? [b.d, b.w] : [b.w, b.d];
-      return inside(b.x - w / 2 - 2.5, b.z - d / 2 - 2.5, b.x + w / 2 + 2.5, b.z + d / 2 + 2.5);
-    }) ||
-    PATHS.some((r) => inside(...r))
-  );
+/** What grows on the islands: {trees: [{x, z, h, crown}], bushes: [{x, y, z, size}]}. */
+export function greens() {
+  const [trees, bushes] = [[], []];
+  const y = KERB.height - 0.03;
+  PLAN.islands.forEach((i, n) => {
+    for (let k = -3; k <= 3; k++) if (k) bushes.push({ x: i.x + (k % 2 ? 0.05 : -0.05), y, z: i.z + k * 1.28, size: 0.36 + 0.07 * ((k * 7 + n * 3 + 21) % 3) });
+    trees.push({ x: i.x, z: i.z, h: 2.5 + (n % 3) * 0.25, crown: 1.35 + (n % 2) * 0.2 });
+  });
+  for (const c of PLAN.corners) {
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * 6.28;
+      bushes.push({ x: c.x + Math.cos(a) * 2.1, y, z: c.z + Math.sin(a) * 1.7, size: 0.4 + 0.08 * (k % 3) });
+    }
+    trees.push({ x: c.x, z: c.z, h: 3.2, crown: 1.9 });
+  }
+  for (const s of [-1, 1]) for (const x of [15.5, 22.5, 29.5]) for (let i = -2; i <= 2; i++) bushes.push({ x: s * x + i * 0.48, y: KERB.height + 0.46, z: SHOP.front + 5.9, size: 0.34 + 0.05 * ((i + 5) % 3) });
+  return { trees, bushes };
 }

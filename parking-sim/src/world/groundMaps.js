@@ -2,7 +2,7 @@
 // shade along the kerbs), worn road paint, and an atlas of painted symbols and manhole covers.
 import { share } from './ambience.js';
 import * as THREE from 'three';
-import { LOT, PLAN, ROAD, STREET } from './layout.js';
+import { LOT, PLAN, ROAD } from './layout.js';
 import { fractalNoise, makeCanvas, mulberry32 } from './textures.js';
 
 const NEUTRAL = 158; // this brightness leaves the asphalt as it is
@@ -158,7 +158,7 @@ export function wearMap(size, anisotropy) {
     g.restore();
   };
   strip(ROAD_Y, ROAD.half, [-2.5, 2.5]);
-  strip(STREET_Y, STREET.half, [-2.5, 2.5]);
+  strip(STREET_Y, ROAD.half, [-2.5, 2.5]);
 
   // large soft patches of lighter and darker surface, then pack: red = brightness, green = gloss
   const N = 256;
