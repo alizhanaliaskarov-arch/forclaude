@@ -114,7 +114,7 @@ check('a save with a car that is gone opens with the BMW, the stars turn into mo
 check('rims and tints are free', [...RIMS, ...TINTS].every((x) => veteran.has(x)));
 veteran.save();
 check('that happens once', new Progress(LEVELS.length).money === 61400);
-check('twelve chapters of six, every title once', CHAPTERS.length === 12 && CHAPTERS.every((c) => c.levels.length === 6) && new Set(LEVELS.map((l) => l.title)).size === LEVELS.length);
+check('seventeen chapters of six, every title once', CHAPTERS.length === 17 && CHAPTERS.every((c) => c.levels.length === 6) && new Set(LEVELS.map((l) => l.title)).size === LEVELS.length);
 check('no more cones and barriers than the game can show', LEVELS.every((l) => { const s = sceneryOf(l, 0); return s.cones.length <= 60 && s.barriers.filter((_, i) => i % 2).length <= 60 && s.barriers.length <= 120; }));
 check('the weather of a task exists', LEVELS.every((l) => !l.sky || (TIMES.some((t) => t.id === l.sky.time) && WEATHERS.some((w) => w.id === l.sky.weather))));
 const streets = site.cars(1);
