@@ -64,17 +64,23 @@ car.sort(parts, (part, n) => {
     return [{ CarbonFiber: 'trim', ObgonOyna: 'chrome', GrayMetal: 'chrome', GlossyBlue: 'm_satin', InteriorBlack: 'interior' }[part.mat] ?? 'trim', p];
   };
 });
-car.pane('mirror_c', 0, 1.2, 0.36, 0.23, 0.05, 0.03);
+car.pane('mirror_c', 0.001, 1.168, 0.4405, 0.25, 0.05, 0.02);
 car.pane('gauges', 0.365, 0.93, 0.6, 0.3, 0.11, 0.2);
-car.pane('screen', 0.02, 0.872, 0.535, 0.24, 0.12, 0.2);
+car.pane('screen', 0.02, 0.888, 0.515, 0.24, 0.12, 0.32);
 car.put('m_black', move(block(-0.165, 0.165, -0.07, 0.065, 0.004, 0.05, 0.012), 0.365, 0.93, 0.6, 0.2, 0, 0));
-car.put('m_black', move(block(-0.13, 0.13, -0.068, 0.068, 0.004, 0.03, 0.01), 0.02, 0.872, 0.535, 0.2, 0, 0));
+car.put('m_black', move(block(-0.13, 0.13, -0.068, 0.068, 0.004, 0.03, 0.01), 0.02, 0.888, 0.515, 0.32, 0, 0));
 car.put('m_black', block(-0.72, 0.72, 0.18, 0.72, 1.0, 1.03, 0.01)); // the bulkhead
 car.arches([[1.48, 0.385], [-1.415, 0.385]], 0.55, 0.88, [0.13, 0.75, -2, 2]);
 car.engine({ z0: 1.1, z1: 2, half: 0.5, floor: 0.4, top: 0.68, v: 0 });
 car.plate(1, 0.47, 2.49, 0);
 car.plate(-1, 0.7, -2.4, 0.15, 6);
 car.thin();
+car.facia({
+  from: 0.1,
+  strips: [[-0.66, 0.64, 0.79, 0.812, 'm_walnut'], [-0.66, 0.64, 0.7845, 0.7875, 'chrome']],
+  slots: [[-0.24, 0.875, 0.16, 0.036], [-0.57, 0.875, 0.12, 0.036], [0.61, 0.872, 0.07, 0.036]],
+  keys: [[0.02, 0.752, 0.22, 8]],
+});
 car.wipers([[0.6, -0.02], [0, -0.58]]);
 car.wheel(wheel, join(wheel.filter(([k]) => k === 'm_rim').map(([, g]) => g)));
 

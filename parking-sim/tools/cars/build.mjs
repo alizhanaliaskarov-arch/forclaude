@@ -384,6 +384,106 @@ export class Builder {
     this.put(name, move(g, x, y, z));
   }
 
+  /**
+   * Vents, trim and switches for a dashboard that came as a bare shape: every piece lies on the surface.
+   * @param from z to look from, in front of the seats
+   * @param strips [[x0, x1, y0, y1, surface], ...] bands that follow the shape
+   * @param vents [[x, y, radius], ...] round ones @param slots [[x, y, width, height], ...] long ones
+   * @param keys [[x, y, width, how many], ...] rows of switches @param knobs [[x, y, radius], ...]
+   */
+  facia({ from, strips = [], vents = [], slots = [], keys = [], knobs = [] }) {
+    const meshes = [...this.buckets].filter(([n]) => !['glass', 'frit', 'paint', 'seat', 'gauges', 'screen'].includes(n)).flatMap(([, l]) => l)
+      .filter((x) => !x.panel).map(({ g }) => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+    const ray = new THREE.Raycaster();
+    const depth = (x, y) => {
+      ray.set(new THREE.Vector3(x, y, from), new THREE.Vector3(0, 0, 1));
+      return ray.intersectObjects(meshes, false)[0]?.point.z ?? from + 0.6;
+    };
+    const list = [];
+    // a piece made flat, facing the driver (-z), laid against the surface around x, y
+    const lay = (name, g, x, y, w, h, out = 0) => {
+      const [l, r, d, u] = [depth(x - w / 2, y), depth(x + w / 2, y), depth(x, y - h / 2), depth(x, y + h / 2)];
+      const m = depth(x, y);
+      const ry = Math.max(-0.35, Math.min(0.35, -Math.atan2(r - l, w)));
+      const rx = Math.max(-0.5, Math.min(0.5, Math.atan2(u - d, h)));
+      const z = Math.min(m, (l + r) / 2, (d + u) / 2) - out;
+      list.push([name, move(g, x, y, z, rx, ry, 0)]);
+    };
+    const ring = (w, h, r, edge) => {
+      const shape = new THREE.Shape();
+      const path = (o, a, b, q) => {
+        o.moveTo(-a + q, -b); o.lineTo(a - q, -b); o.absarc(a - q, -b + q, q, -Math.PI / 2, 0); o.lineTo(a, b - q);
+        o.absarc(a - q, b - q, q, 0, Math.PI / 2); o.lineTo(-a + q, b); o.absarc(-a + q, b - q, q, Math.PI / 2, Math.PI); o.lineTo(-a, -b + q); o.absarc(-a + q, -b + q, q, Math.PI, Math.PI * 1.5);
+        return o;
+      };
+      path(shape, w / 2, h / 2, r);
+      shape.holes.push(path(new THREE.Path(), w / 2 - edge, h / 2 - edge, Math.max(0.001, r - edge)));
+      return new THREE.ExtrudeGeometry(shape, { depth: 0.006, bevelEnabled: true, bevelSize: 0.001, bevelThickness: 0.0015, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.008);
+    };
+    for (const [x0, x1, y0, y1, surface] of strips) {
+      const n = Math.ceil((x1 - x0) / 0.025);
+      const [pos, idx] = [[], []];
+      for (let i = 0; i <= n; i++) {
+        const x = x0 + ((x1 - x0) * i) / n;
+        const near = (y) => Math.min(depth(x, y), depth(x - 0.02, y), depth(x + 0.02, y));
+        const [lo, mid, hi] = [near(y0), near((y0 + y1) / 2), near(y1)];
+        pos.push(x, y0 - 0.002, lo + 0.006, x, y0, lo - 0.005, x, (y0 + y1) / 2, Math.min(mid, (lo + hi) / 2) - 0.008, x, y1, hi - 0.005, x, y1 + 0.002, hi + 0.006);
+        if (i) for (let k = 0; k < 4; k++) {
+          const [a, b] = [(i - 1) * 5 + k, i * 5 + k];
+          idx.push(a, a + 1, b, b, a + 1, b + 1);
+        }
+      }
+      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      if (g.attributes.normal.getZ(2) > 0) {
+        for (let k = 0; k < idx.length; k += 3) [idx[k], idx[k + 1]] = [idx[k + 1], idx[k]];
+        g.setIndex(idx);
+        g.computeVertexNormals();
+      }
+      list.push([surface, g]);
+    }
+    const slats = (w, h, n) => {
+      const all = [];
+      for (let i = 0; i < n; i++) {
+        const y = (i - (n - 1) / 2) * (h / n);
+        const half = w ?? Math.sqrt(Math.max(0, (h / 2) ** 2 - y * y)) * 2;
+        if (half > 0.01) all.push(move(new THREE.BoxGeometry(half, 0.0022, 0.007), 0, y, -0.0055, 0.5, 0, 0));
+      }
+      return all;
+    };
+    for (const [x, y, r] of vents) {
+      const d = r * 2;
+      lay('chrome', new THREE.TorusGeometry(r, 0.0035, 8, 36).translate(0, 0, -0.006), x, y, d, d);
+      lay('m_dark', new THREE.CylinderGeometry(r, r, 0.004, 32).rotateX(Math.PI / 2), x, y, d, d, 0.001);
+      for (const s of slats(null, d * 0.92, 6)) lay('m_gloss', s, x, y, d, d);
+      lay('chrome', new THREE.SphereGeometry(0.0055, 12, 8).translate(0, 0, -0.01), x, y, d, d);
+    }
+    for (const [x, y, w, h] of slots) {
+      lay('m_satin', ring(w, h, 0.008, 0.0035), x, y, w, h);
+      lay('m_dark', new THREE.BoxGeometry(w - 0.005, h - 0.005, 0.004), x, y, w, h, 0.001);
+      for (const s of slats(w - 0.008, h * 0.85, 4)) lay('m_gloss', s, x, y, w, h);
+      lay('m_satin', new THREE.BoxGeometry(0.006, h * 0.5, 0.006).translate(w * 0.2, 0, -0.009), x, y, w, h);
+    }
+    for (const [x, y, w, n] of keys) {
+      lay('m_gloss', block(-w / 2 - 0.006, w / 2 + 0.006, -0.013, 0.013, -0.004, 0.006, 0.004), x, y, w, 0.03);
+      for (let i = 0; i < n; i++) {
+        const at = (i - (n - 1) / 2) * (w / n);
+        lay('m_black', block(at - w / n / 2 + 0.0012, at + w / n / 2 - 0.0012, -0.0095, 0.0095, -0.0075, 0, 0.0025), x, y, w, 0.03);
+        lay('m_satin', new THREE.BoxGeometry(w / n * 0.34, 0.0016, 0.001).translate(at, 0.001, -0.008), x, y, w, 0.03);
+      }
+    }
+    for (const [x, y, r] of knobs) {
+      lay('m_black', new THREE.CylinderGeometry(r * 0.86, r, 0.018, 28).rotateX(Math.PI / 2).translate(0, 0, -0.009), x, y, r * 2, r * 2);
+      lay('chrome', new THREE.TorusGeometry(r, 0.0022, 8, 32).translate(0, 0, -0.003), x, y, r * 2, r * 2);
+      lay('m_satin', new THREE.BoxGeometry(0.002, r * 0.6, 0.002).translate(0, r * 0.45, -0.0185), x, y, r * 2, r * 2);
+    }
+    for (const [name, g] of list) {
+      if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+      this.put(name, g);
+    }
+  }
+
   /** @param blades [[foot, tip], ...] in metres to the left of the middle */
   wipers(blades, even = true) {
     const { strip } = onScreen(this.buckets.get('glass').filter((x) => !x.panel).map((x) => x.g), even);

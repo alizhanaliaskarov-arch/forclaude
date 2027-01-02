@@ -54,7 +54,7 @@ car.sort(parts, ({ name }) => (b, i, g) => {
       return ['chrome', c.z < -2.7 && c.y > 0.9 ? 6 : 0];
     case 'glass':
       if (c.z < -2.3) return ['amber', 0];
-      if (c.z < 1.2 && Math.abs(c.x) > 0.5) return split('glass', g), null;
+      if (c.z < 1.2 && Math.abs(c.x) > 0.5) return split('glass', outside(g)), null;
       if (Math.abs(c.x) < 0.1) return car.add('glass', outside(g), 0), null;
       if (Math.abs(c.x) > 0.85) return ['amber', 0];
       return ['lamp_glass', 0];
@@ -80,16 +80,34 @@ car.pane('gauges', 0.405, 1.075, 0.95, 0.3, 0.1, 0.12);
 car.put('m_black', move(block(-0.17, 0.17, -0.064, 0.068, 0.004, 0.06, 0.014), 0.405, 1.075, 0.95, 0.12, 0, 0));
 car.pane('screen', -0.02, 1.03, 0.915, 0.27, 0.1, 0.08);
 car.put('m_gloss', move(block(-0.148, 0.148, -0.06, 0.06, 0.003, 0.03, 0.01), -0.02, 1.03, 0.915, 0.08, 0, 0));
-for (const x of []) {
-  car.put('chrome', move(new THREE.TorusGeometry(0.036, 0.005, 10, 32), x, x > 0.5 || x < -0.5 ? 1.03 : 0.945, x > 0.5 || x < -0.5 ? 0.985 : 0.905, 0, 0, 0));
-  car.put('m_black', move(new THREE.CylinderGeometry(0.033, 0.033, 0.012, 28), x, x > 0.5 || x < -0.5 ? 1.03 : 0.945, x > 0.5 || x < -0.5 ? 0.988 : 0.908, Math.PI / 2, 0, 0));
-}
-car.pane('mirror_c', 0.01, 1.485, 0.735, 0.21, 0.06, 0.05);
+// the glove box and what is above the knees: below the wood there was nothing
+car.put('interior', block(-0.74, -0.13, 0.77, 0.975, 1.03, 1.12, 0.03));
+car.put('interior', block(0.16, 0.74, 0.82, 0.975, 1.05, 1.14, 0.03));
+car.put('lower', block(-0.68, -0.19, 0.79, 0.935, 1.022, 1.06, 0.014));
+car.put('chrome', block(-0.455, -0.415, 0.915, 0.923, 1.016, 1.03, 0.003));
+car.facia({
+  from: 0.45,
+  strips: [0.981, 1.074].flatMap((y) => [[-0.72, -0.18, y, y + 0.004, 'chrome'], [0.14, 0.22, y, y + 0.004, 'chrome']]),
+  vents: [[-0.27, 1.03, 0.034], [-0.64, 1.03, 0.034], [0.185, 1.03, 0.03], [0.67, 1.03, 0.034]],
+  keys: [[0.02, 0.935, 0.16, 6], [0.02, 0.83, 0.16, 6]],
+  knobs: [[0.07, 0.882, 0.019], [-0.03, 0.882, 0.019]],
+});
+car.pane('mirror_c', 0.012, 1.474, 0.738, 0.216, 0.052, 0.03);
 car.arches([[2.155, 0.4], [-1.605, 0.4]], 0.6, 0.94, [0.14, 0.74, -2.5, 2.7]);
 car.engine({ z0: 1.6, z1: 2.65, half: 0.6, floor: 0.42, top: 0.92, v: 6 });
 car.plate(1, 0.48, 2.998, 0);
 car.plate(-1, 0.875, -2.905, 0.1, 6);
 car.wipers([[0.62, -0.02], [0, -0.6]]);
+{ // a badge in the middle of the steering wheel, and bright edges along its spokes
+  const c = new THREE.Box3().setFromBufferAttribute(wheel[0][1].attributes.position).getCenter(new THREE.Vector3());
+  const back = new THREE.Vector3(0, 0.3, -0.954).normalize(); // towards the driver
+  const meshes = wheel.map(([, g]) => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+  const hit = [0, -0.02, 0.02, -0.04, -0.06].map((d) => new THREE.Raycaster(c.clone().addScaledVector(back, 0.3).add(new THREE.Vector3(0, d, 0)), back.clone().negate()).intersectObjects(meshes)[0]).find(Boolean);
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), back);
+  for (const [name, shape] of [['chrome', new THREE.TorusGeometry(0.021, 0.0022, 10, 40)], ['m_gloss', new THREE.CylinderGeometry(0.021, 0.021, 0.005, 40).rotateX(Math.PI / 2)], ['chrome', new THREE.BoxGeometry(0.003, 0.018, 0.0066).translate(-0.006, 0, 0)], ['chrome', new THREE.BoxGeometry(0.003, 0.018, 0.0066).translate(0.006, 0, 0)]]) {
+    wheel.push([name, shape.applyQuaternion(turn).translate(...hit.point.clone().addScaledVector(back, 0.001).toArray())]);
+  }
+}
 car.wheel(wheel, wheel[0][1]);
 const corner = (k) => {
   const tyre = join(road.tyre[k]);

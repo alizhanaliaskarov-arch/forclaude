@@ -14,7 +14,7 @@ await Promise.all(
     const page = await browser.newPage({ viewport: { width: 640, height: 320 } });
     for (const id of ids.filter((_, i) => i % N === k)) {
       await page.goto(`http://localhost:5173/tools/model-viewer.html?photo&car=${id}`);
-      await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
+      await page.waitForFunction(() => window.__ready, null, { timeout: 180000 });
       const url = await page.evaluate(() => {
         const { r, scene } = window.__view;
         const cam = window.__cam;
