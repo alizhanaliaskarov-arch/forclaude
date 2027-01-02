@@ -17,9 +17,13 @@ import { spoilersFor } from './Spoilers.js';
 import { Stickers } from './Stickers.js';
 import { mirrorsSurroundings } from '../world/Surroundings.js';
 import { coat, grain, shadowCoat, soilUniforms } from './coat.js';
-import { carMaterials, contactShadowTexture, dress, projectUV } from './materials.js';
+import { carMaterials, contactShadowTexture, dress, projectUV, sidewallTextures } from './materials.js';
+import { flexible, measure, rubberUniforms, sizeOf, tyreGeometry, within } from './TyreShape.js';
 
 const MODEL_RADIUS = 0.335; // the wheels are modelled for this size
+const RUBBER = new Set(['tire', 'tread']);
+// models whose rubber hides in another surface: nothing of that is kept outside this radius
+const HIDDEN = { hilux: { plain: 0.222 }, innova: { rim: 0.257 } };
 const RIM_RADIUS = 0.242; // and the shared rims for a tyre with a hole of this size
 const WHITE = new THREE.Color(1, 1, 1);
 /** Never in the shade of the cabin: lamps, what shines by itself, the wheels. */
@@ -113,6 +117,7 @@ export class CarModel {
     };
     swap(body);
     for (const o of [...tyres, ...calipers]) swap(o);
+    this.fitTyres(tyres, id, ud, detail);
     swap(steering);
     this.root.add(body, steering);
     this.own = [body, steering, ...tyres, ...calipers, ...this.ownRims];
@@ -163,12 +168,14 @@ export class CarModel {
       const spin = new THREE.Group();
       hub.scale.set(ud.tyre_width ?? 1, k, k); // narrow tyres on small cars
       spin.add(tyres[i >> 1].clone());
+      const rubber = rubberUniforms(this.bead);
+      spin.traverse((m) => m.isMesh && RUBBER.has(m.userData.surface) && !m.userData.inner && (m.material = flexible(m.material, rubber, m.userData.surface === 'tread')));
       hub.add(spin);
       const cal = calipers[i >> 1].clone();
       cal.scale.set((right ? -1 : 1) * (ud.tyre_width ?? 1), k, k); // mirrored, so it stays behind the axle
       pivot.add(hub, cal);
       this.root.add(pivot);
-      this.wheels.push({ pivot, spin, turn: right ? -1 : 1 });
+      this.wheels.push({ pivot, spin, turn: right ? -1 : 1, rubber, k });
     });
     this._q = new THREE.Quaternion();
     this.addContactShadow();
@@ -331,12 +338,67 @@ export class CarModel {
     if (now.reverse) this.rearCamera.guide(now.steer);
   }
 
+  /**
+   * Takes the cornered rubber of the model off and puts a round tyre of the same size on.
+   * @param tyres groups of the front and the rear wheel
+   */
+  fitTyres(tyres, id, ud, detail) {
+    for (const [name, radius] of Object.entries(HIDDEN[id] || {})) {
+      for (const group of [...tyres, ...this.ownRims]) {
+        group.traverse((m) => m.isMesh && (m.userData.surface ?? m.material.name) === name && (m.geometry = within(m.geometry, radius) ?? m.geometry));
+      }
+    }
+    const done = new Map();
+    for (const group of tyres) {
+      const old = [];
+      group.traverse((m) => m.isMesh && RUBBER.has(m.userData.surface) && old.push(m));
+      const parent = old[0].parent;
+      const key = old[0].geometry;
+      if (!done.has(key)) {
+        const fit = measure(id, old);
+        const { sides, tread } = tyreGeometry(fit, detail === 'high' ? 112 : 72);
+        const rest = old.map((m) => within(m.geometry, 0.19)).filter(Boolean);
+        done.set(key, { fit, sides, tread, rest });
+        old.forEach((m) => m.geometry.dispose());
+      }
+      const { fit, sides, tread, rest } = done.get(key);
+      for (const m of old) m.removeFromParent();
+      const add = (geometry, surface, inner = false) => {
+        const m = new THREE.Mesh(geometry, this.materials[surface]);
+        Object.assign(m.userData, { surface, inner });
+        m.castShadow = surface === 'tire';
+        m.receiveShadow = true;
+        parent.add(m);
+      };
+      for (const g of sides) add(g, 'tire');
+      add(tread, 'tread');
+      for (const g of rest) add(g, 'rim_dark', true); // hubs that came in the colour of the rubber
+      this.bead = fit.bead;
+      if (group === tyres[0]) {
+        const { map, normal } = sidewallTextures(detail === 'high' ? 4096 : 2048, sizeOf(fit, ud.wheel_radius / MODEL_RADIUS, ud.tyre_width ?? 1));
+        Object.assign(this.materials.tire, { map, normalMap: normal });
+        this.sidewall = [map, normal];
+      }
+    }
+  }
+
   /** Wheel i: steer angle (rad, + = left), height of its centre, spin angle (rad, + = rolling forward). */
   setWheelPose(i, steer, centreY, spin) {
     const w = this.wheels[i];
+    w.rubber.uRubber.value.z = Math.cos(spin * w.turn);
+    w.rubber.uRubber.value.w = Math.sin(spin * w.turn);
     w.pivot.position.y = centreY;
     w.pivot.rotation.y = steer;
     w.spin.rotation.x = spin * w.turn;
+  }
+
+  /** What the road does to the rubber of wheel i. @param deep metres it is pressed in @param aside metres it is pulled to the left @param air 0..1 @param worn 0..1 */
+  setRubber(i, deep, aside, air, worn) {
+    const { rubber, turn, k } = this.wheels[i];
+    rubber.uRubber.value.x = deep / k;
+    rubber.uRubber.value.y = aside * turn;
+    rubber.uCarcass.value.y = 0.55 + 0.35 * (1 - air);
+    rubber.uWorn.value = worn;
   }
 
   /**
@@ -451,6 +513,8 @@ export class CarModel {
     own.add(this.shadow.geometry);
     if (this.well) own.add(this.well.geometry);
     own.forEach((g) => g.dispose());
+    for (const t of this.sidewall) t.dispose();
+    for (const { spin } of this.wheels) spin.traverse((m) => m.isMesh && RUBBER.has(m.userData.surface) && m.material.dispose());
     for (const m of new Set([...Object.values(this.materials), ...Object.values(this.rimMaterials), this.shadow.material, this.liningMaterial, this.shadowMaterial])) m.dispose();
     this.light.dispose();
     this.plates.dispose();

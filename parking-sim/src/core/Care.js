@@ -5,11 +5,14 @@ import { Hose } from '../city/Hose.js';
 import { roubles } from '../game/money.js';
 import { CAN, DELIVERY, Filling, LOW, NEAT, PETROL, WASH, Washing, burn, clean, soiled, wordsOf } from '../game/upkeep.js';
 import { isDoor, roomFor } from '../vehicle/Panels.js';
+import { WHEELS } from '../vehicle/Rubber.js';
 import { CareSheet } from '../ui/CareSheet.js';
 
 const STANDING = 0.3; // m/s
 const DRIVING = 1.2; // from here on whatever is open falls shut
 const comma = (n) => n.toFixed(1).replace('.', ',');
+const SPARE = 4.4; // seconds to change a wheel
+const JACK = 0.075; // metres that the corner is lifted
 const PASS = ['Пена', 'Щётки', 'Чистая вода'];
 
 export class Care {
@@ -108,6 +111,7 @@ export class Care {
     else if (act === 'can') this.fill(CAN);
     else if (act === 'stop') this.endFilling();
     else if (act === 'wash') this.wash();
+    else if (act === 'spare') this.changeWheel();
     else if (act === 'next' || act === 'prev') this.game.changeCar(act === 'next' ? 1 : -1);
     else this.toggle(act);
   }
@@ -125,7 +129,10 @@ export class Care {
     if (this.washing) return ['washing', { title: PASS[Math.min(2, this.washing.pass.i)], share: this.washing.progress }];
     const { tank } = car.spec;
     if (this.filling) return ['filling', { words: wordsOf(car.spec), litres: comma(this.filling.litres), cost: roubles(this.filling.cost), share: state.fuel / tank }];
+    if (this.changing) return ['spare', { title: `${WHEELS[this.changing.i]} колесо`, share: this.changing.time / SPARE }];
     if (!this.standing) return null;
+    const { flat } = car.rubber;
+    if (flat >= 0) return ['flat', { title: 'Колесо пробито', which: WHEELS[flat] }];
     if (this.doors) return ['doors', { spec: car.spec, names: this.panels.names, open: this.panels.names.filter((n) => this.panels.isOpen(n)) }];
     const pose = car.sim.pose();
     const { money } = game.progress;
@@ -140,6 +147,102 @@ export class Care {
       return ['pump', { words: wordsOf(car.spec), fuel: Math.round(state.fuel), tank, share: state.fuel / tank, full: { litres: full, all: full > tank - state.fuel - 0.1, cost: roubles(Math.min(money, Math.round(full * PETROL))) }, can: full - can > 1 && { litres: can, cost: roubles(Math.min(money, Math.round(can * PETROL))) } }];
     }
     return null;
+  }
+
+  // ---------------------------------------------------------------- tyres
+
+  /** In the city every car keeps its tyres; tasks and contests are driven on new ones. */
+  fitTyres() {
+    const { game, car } = this;
+    const kept = game.mode === 'free' || game.mode === 'menu';
+    if (this.fitted === car.sim && this.kept === kept) return;
+    this.fitted = car.sim;
+    this.kept = kept;
+    car.rubber.load(kept ? game.progress.state[car.spec.id].tyres : null);
+    car.rubber.fit(car.sim);
+  }
+
+  /** New tyres all round. @param id of a car in the garage */
+  renewTyres(id) {
+    const { game, car } = this;
+    delete game.progress.state[id].tyres;
+    if (car.spec.id === id) {
+      car.rubber.renew();
+      car.rubber.fit(car.sim);
+    }
+    this.worn = false;
+    game.progress.save();
+  }
+
+  changeWheel() {
+    const i = this.car.rubber.flat;
+    if (i < 0 || this.changing || !this.standing) return;
+    this.changing = { i, time: 0 };
+    this.game.input.releaseAll();
+    this.game.sound.gear();
+  }
+
+  /** Once per step: the jack lifts the corner, the wheel comes off and another one goes on. */
+  jack(h) {
+    const { changing, car, game } = this;
+    const { i } = changing;
+    const before = changing.time;
+    changing.time += h;
+    const at = (t) => before < t && changing.time >= t;
+    for (const t of [0.9, 1.3, 2.9, 3.3]) if (at(t)) game.sound.gear();
+    if (at(2.2)) car.rubber.change(i);
+    car.model.wheels[i].spin.visible = changing.time < 1.6 || changing.time > 2.3;
+    const k = Math.min(1, changing.time / 0.8, Math.max(0, (SPARE - changing.time) / 0.8));
+    const s = k * k * (3 - 2 * k);
+    car.sim.suspension.sink[i] += (-JACK - car.sim.suspension.sink[i]) * s;
+    if (Math.abs(car.sim.speed) > 0.8) return this.endChange(); // somebody drives off
+    if (changing.time < SPARE) return;
+    this.endChange();
+    this.keepTyres();
+    game.sound.repaired();
+    if (car.rubber.flat < 0) game.hud.toast('Запаска стоит, можно ехать', 2600);
+  }
+
+  endChange() {
+    if (!this.changing) return;
+    this.car.model.wheels[this.changing.i].spin.visible = true;
+    this.changing = null;
+    this.car.rubber.fit(this.car.sim);
+  }
+
+  keepTyres() {
+    this.state.tyres = this.car.rubber.save();
+  }
+
+  /** Wear and punctures, once per step. */
+  drive(h) {
+    const { game, car } = this;
+    const { rubber, sim } = car;
+    const hurt = rubber.step(h, sim, (x, z) => game.debris.prick(x, z));
+    if (this.changing) this.jack(h);
+    if (hurt) {
+      const wheel = `${WHEELS[hurt.i].toLowerCase()} колесо`;
+      const what = { kerb: `Пробито ${wheel}`, nail: `Осколок в шине: ${wheel} спускает`, worn: `Шина стёрлась до дыр: лопнуло ${wheel}` }[hurt.why];
+      game.hud.toast(`${what}. Остановитесь, чтобы поставить <b>запаску</b>`, 4600);
+      if (hurt.why === 'nail') game.sound.hiss(0.5, 1.6);
+      else game.sound.burst();
+    }
+    // a flat tyre slaps the road once in every turn
+    for (let i = 0; i < 4; i++) {
+      if (sim.tyres.limp[i] < 0.5 || Math.abs(sim.speed) < 1) continue;
+      const turns = Math.floor(sim.spin[i] / (2 * Math.PI));
+      if (turns !== this.slap) game.sound.thump(Math.min(0.6, 0.2 + Math.abs(sim.speed) * 0.02), !!car.model.interior, false);
+      this.slap = turns;
+      break;
+    }
+    if (!this.worn && rubber.worst > 0.75) {
+      this.worn = true;
+      game.hud.toast('Шины почти стёрлись, машина скользит. Новые ставят в <b>автосервисе</b> и в гараже', 4600);
+    }
+    if ((this.sinceKept = (this.sinceKept || 0) + h) > 1) {
+      this.sinceKept = 0;
+      this.keepTyres();
+    }
   }
 
   // ---------------------------------------------------------------- petrol
@@ -221,6 +324,7 @@ export class Care {
   /** The car in use was changed, moved or left: everything shut, nothing in progress. */
   reset() {
     this.endFilling();
+    this.endChange();
     this.washing = this.job = null;
     this.doors = false;
     this.panels.reset();
@@ -244,6 +348,7 @@ export class Care {
     const metres = Math.abs(sim.speed) * h;
     if (!this.filling && !this.washing) state.fuel = Math.max(0, state.fuel - burn(car.spec, metres, sim.load || 0, h));
     sim.dry = state.fuel <= 0;
+    if (!this.washing) this.drive(h);
     if (metres > 0.002 && !this.washing) {
       const { x, z } = car.position;
       state.dirt = soiled(state.dirt, metres, { rain: game.air.rain, grass: here.onGrass(x, z) });
@@ -261,6 +366,7 @@ export class Care {
   frame(dt) {
     const { game } = this;
     const running = !game.paused && game.mode === 'free';
+    this.fitTyres();
     if (running && this.filling) {
       this.state.fuel = this.filling.update(dt);
       if (this.filling.done || !this.standing) this.endFilling();

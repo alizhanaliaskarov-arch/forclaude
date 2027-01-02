@@ -62,6 +62,7 @@ export class Progress {
         const { fuel, dirt } = saved.state?.[id] || {};
         if (fuel >= 0 && fuel <= tank) this.state[id].fuel = fuel;
         if (dirt >= 0 && dirt <= 1) this.state[id].dirt = dirt;
+        if (saved.state?.[id]?.tyres) this.state[id].tyres = saved.state[id].tyres; // looked through by Rubber.load()
         for (const u of UPGRADES) {
           const step = saved.tuning?.[id]?.[u.id];
           if (whole(step) && step <= STEPS) this.tuning[id][u.id] = step;

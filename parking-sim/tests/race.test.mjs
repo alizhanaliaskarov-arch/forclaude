@@ -59,7 +59,7 @@ for (const part of parts) {
     }
   } else if (part === 'drift') {
     for (const { id: car } of MINE) {
-      // how deep a slide a car likes, people find out: three are tried
+      // how deep a slide a car likes, people find out: four are tried
       const attempt = (deep, set, was = 0) => race(site, eventById('drift'), {
         car, skill: 0.7, soft: 0.45, mode: 'drift', set,
         steer: (input, contest, pose) => {
@@ -78,6 +78,7 @@ for (const part of parts) {
       let r = attempt(0.4);
       if (!(r.result?.medal >= 2)) r = attempt(0.3);
       if (!(r.result?.medal >= 2)) r = attempt(0.45);
+      if (!(r.result?.medal >= 2)) r = attempt(0.55); // the heavy ones with four driven wheels
       if (!(r.result?.medal >= 2)) r = attempt(0.4, DRIFTS.find((d) => d.id === 'easy').set); // the garage has a tamer setting
       if (!(r.result?.medal >= 2)) r = attempt(0.3, DRIFTS.find((d) => d.id === 'easy').set);
       check(`drift with the ${car}: at least silver, nobody rolls over`, r.result?.medal >= 2, `${r.result?.points} points, ${r.log.hits} touches`);

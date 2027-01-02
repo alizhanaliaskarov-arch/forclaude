@@ -12,6 +12,7 @@ import { SETUP, STEPS, UPGRADES, presetsOf, rangeOf, sprint, stopping, tune } fr
 import { DEGREE, DRIFT, DRIFTS, MODES, TAIL, modeById } from '../vehicle/modes.js';
 import { COMPOUNDS, compoundById } from '../vehicle/compounds.js';
 import { KINDS, DIGITS, LETTERS, REGIONS, codesOf, isPlate, kindOf, paintPreview, randomPlate, recast, regionOf, spaced } from '../vehicle/plates.js';
+import { Rubber } from '../vehicle/Rubber.js';
 import { manners } from '../vehicle/Suspension.js';
 
 const CRASH = {
@@ -439,7 +440,17 @@ export class Menu {
       <div class="acts">${button('sway', 'Качнуть машину')}</div>
       <h3>Шины</h3>
       <div class="tints pairs tyres">${COMPOUNDS.map((c) => `<button type="button" class="tint" data-act="tyres:${c.id}" aria-pressed="${c.id === set.tyres}">${c.name}</button>`).join('')}</div>
-      <p class="lead" role="status">${compoundById(set.tyres).about}. ${DRIVES[car.drive]}</p>`;
+      <p class="lead" role="status">${compoundById(set.tyres).about}. ${DRIVES[car.drive]}</p>
+      ${this.rubber(car.id)}`;
+  }
+
+  /** What is left of the tyres of a car, and another set. */
+  rubber(id) {
+    const r = new Rubber();
+    r.load(this.progress.state[id].tyres);
+    const left = Math.round((1 - r.worst) * 100);
+    return `<p class="condition${left < 45 || r.flat >= 0 ? ' bad' : ''}"><span>${r.flat >= 0 ? 'Одно колесо пробито' : 'Протектор'}</span><b>${left}%</b><i style="--v:${left}%"></i></p>
+      <div class="acts">${left < 100 || r.flat >= 0 ? button('newtyres', 'Поставить новые шины') : '<button type="button" class="act" aria-disabled="true">Шины новые</button>'}</div>`;
   }
 
   tuning(car) {
@@ -525,9 +536,16 @@ export class Menu {
   }
 
   /** Petrol and dirt. @param care {fuel, tank, reach, dirt} */
-  upkeep({ words: w, fuel, tank, reach, dirt }) {
+  /** How the tyres are, in words. */
+  tyreWords(rubber) {
+    if (rubber.flat >= 0) return 'пробито колесо';
+    const { worst } = rubber;
+    return worst < 0.2 ? 'шины как новые' : worst < 0.5 ? 'шины немного стёрлись' : worst < 0.8 ? 'шины сильно стёрлись' : 'шины почти лысые';
+  }
+
+  upkeep({ words: w, fuel, tank, reach, dirt, rubber }) {
     const words = clean(dirt) ? 'чистая' : dirt < 0.6 ? 'пыльная' : 'грязная';
-    return `<p class="condition"><span>${w.name}, хватит на ${comma(reach)} км</span><b>${Math.round(fuel)} из ${tank} ${w.unit}</b><i style="--v:${Math.round((fuel / tank) * 100)}%"></i><span>Машина ${words}</span></p>`;
+    return `<p class="condition"><span>${w.name}, хватит на ${comma(reach)} км</span><b>${Math.round(fuel)} из ${tank} ${w.unit}</b><i style="--v:${Math.round((fuel / tank) * 100)}%"></i><span>Машина ${words}, ${this.tyreWords(rubber)}</span></p>`;
   }
 
   /** @param city CityDrive: where to and how far @param draw paints the canvas @param health of the car, percent @param care see upkeep() */
@@ -535,7 +553,7 @@ export class Menu {
     const t = this.progress.trips;
     this.show('map', `<div class="panel"><h1>Карта города</h1>
       <p class="where">${city.place.title}</p><p class="lead">${city.place.about} По улицам ${Math.round(city.route.length / 10) * 10} м.${city.errand || city.session.state === 'done' ? '' : ` Заплатят <b>${roubles(this.progress.tripPay(city.metres, !city.faults))}</b>${city.faults ? ', нарушение уже есть' : ', если без нарушений'}.`}</p>
-      <div class="acts">${button('resume', 'Поехали', 'main')}${button('address', 'Другой адрес')}${button('across', 'В другой район')}${city.errand === 'drift' ? '' : button('errand:drift', 'На аэродром, дрифт')}${city.errand === 'fuel' ? '' : button('errand:fuel', 'На заправку')}${city.errand === 'wash' ? '' : button('errand:wash', `На мойку, ${roubles(WASH)}`)}${health < 100 && city.errand !== 'service' ? button('errand:service', `В автосервис, ремонт ${this.bill(health)}`, 'wide') : ''}</div>
+      <div class="acts">${button('resume', 'Поехали', 'main')}${button('address', 'Другой адрес')}${button('across', 'В другой район')}${city.errand === 'drift' ? '' : button('errand:drift', 'На аэродром, дрифт')}${city.errand === 'fuel' ? '' : button('errand:fuel', 'На заправку')}${city.errand === 'wash' ? '' : button('errand:wash', `На мойку, ${roubles(WASH)}`)}${(health < 100 || care.rubber.tired) && city.errand !== 'service' ? button('errand:service', health < 100 ? `В автосервис, ремонт ${this.bill(health)}` : 'В автосервис, новые шины', 'wide') : ''}</div>
       ${this.upkeep(care)}${this.condition(health)}<p class="lead">Нажмите на карту, чтобы выбрать место самому.</p>
       ${t.done ? `<p class="lead">Поездок: ${t.done}. Без нарушений подряд: ${t.clean}, лучший результат ${t.best}.</p>` : ''}</div>
       <div class="chart"><div class="views" role="group" aria-label="Что показать">${VIEWS.map((v, i) => `<button type="button" data-act="view:${i}" aria-pressed="${i === shown}">${v}</button>`).join('')}</div>
@@ -584,7 +602,7 @@ export class Menu {
   /** @param city true while driving around the city @param health of the car, percent @param care see upkeep() */
   pause(level, city, health, care) {
     this.show('card pause', `<div class="panel"><h1>Пауза</h1>${level ? `<p class="lead">${level.number ? `${level.number}. ` : ''}${level.title}</p>` : ''}${city ? this.upkeep(care) + this.condition(health, true) : ''}
-      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && care.low ? button('deliver', `${care.words.what ? `Привезти ${CAN} л бензина` : `Подзарядить на ${CAN} ${care.words.unit}`}: ${roubles(Math.min(this.progress.money, CAN * PETROL + DELIVERY))}`) : ''}${city && health < 100 ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${level?.kind || level?.sky ? '' : button('sky', `Погода: ${this.skyName()}`)}${button('home', 'Главное меню')}</div><h3>Режим езды</h3><div class="slides">${this.modes()}</div>${this.switches()}</div>`);
+      <div class="acts">${button('resume', 'Продолжить', 'main')}${level ? button('restart', 'Начать заново') + (level.kind ? button('events', 'Все испытания') : button('levels', 'Все задания')) : ''}${city ? button('map', 'Карта города') : ''}${city && care.low ? button('deliver', `${care.words.what ? `Привезти ${CAN} л бензина` : `Подзарядить на ${CAN} ${care.words.unit}`}: ${roubles(Math.min(this.progress.money, CAN * PETROL + DELIVERY))}`) : ''}${city && (health < 100 || care.rubber.flat >= 0) ? button('tow', `Эвакуатор и ремонт: ${this.bill(health, TOWING)}`) : ''}${level?.kind || level?.sky ? '' : button('sky', `Погода: ${this.skyName()}`)}${button('home', 'Главное меню')}</div><h3>Режим езды</h3><div class="slides">${this.modes()}</div>${this.switches()}</div>`);
     this.screen = 'pause';
   }
 }

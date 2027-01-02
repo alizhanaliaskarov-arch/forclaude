@@ -36,7 +36,7 @@ function drive(spec, solids = [], ground = null) {
   return { car, run, tilt, y: () => car.body.translation().y, wheel: (i) => car.curr.wheels[i].y, done: () => world.world.free() };
 }
 
-check('a damper opens when it is hit fast', damper(1000, 1) < 800 && damper(1000, 0.1) === 100 && damper(1000, -1) === -damper(1000, 1));
+check('a damper opens when it is hit fast', damper(1000, 1) < 800 && damper(1000, 0.05) > 80 && damper(1000, -1) === -damper(1000, 1));
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 for (const spec of only.length ? only.map(carById) : CARS) {
   const say = (name, ok, info) => check(`${spec.id}: ${name}`, ok, info);

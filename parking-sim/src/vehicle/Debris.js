@@ -59,7 +59,8 @@ export class Debris {
       const b = this.bits[this.next];
       const rnd = () => Math.random() - 0.5;
       this.next = (this.next + 1) % BITS;
-      b.life = 9 + Math.random() * 3;
+      b.life = 24 + Math.random() * 6;
+      b.sharp = true; // until a wheel has been on it
       b.p.set(at.x + rnd() * 0.5, at.y + rnd() * 0.3, at.z + rnd() * 0.5);
       b.v.set(speed.x * 0.5 + rnd() * v * 0.55 + at.dx, 0.8 + Math.random() * v * 0.22, speed.z * 0.5 + rnd() * v * 0.55 + at.dz);
       b.r.set(Math.random() * 6, Math.random() * 6, 0);
@@ -69,6 +70,17 @@ export class Debris {
       this.mesh.setColorAt(this.bits.indexOf(b), new THREE.Color(COLORS[kinds[i % kinds.length]]));
     }
     if (n > 0) this.mesh.instanceColor.needsUpdate = this.busy = true;
+  }
+
+  /** Does a wheel at this place pick up a splinter? Most of them only crunch. */
+  prick(x, z) {
+    if (!this.busy) return false;
+    for (const b of this.bits) {
+      if (b.life <= 0 || !b.still || !b.sharp || Math.abs(b.p.x - x) > 0.13 || Math.abs(b.p.z - z) > 0.13) continue;
+      b.sharp = false;
+      if (Math.random() < 0.12) return true;
+    }
+    return false;
   }
 
   /** @param source place where smoke comes out @param amount 0..1 */

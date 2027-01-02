@@ -14,8 +14,11 @@ const G = 9.81;
 const PARTS = 8; // the wheel is light and the tyre hard: they are worked out in finer steps than the body
 const ARM = 0.35; // metres from the wheel at rest up to its mounting point
 const SPARE = 0.1; // metres that the ray looks further down than the wheel can hang
-const KNEE = 0.13; // m/s: above it the valves of a damper open and it grows less stiffly
-const OPEN = 0.6; // how stiffly it still grows then
+const KNEE = 0.08; // m/s: up to here a damper works against the slow motions of the body, above it its valves open for the blows of the road
+const FIRM = 1.75; // how stiff it is below, and
+const OPEN = 0.52; // above, of its plain number
+const STIFF = 1.25; // of every anti-roll bar
+const SEEN = 0.75; // of what the weight of the car really does to a tyre
 const STEEP = 0.7; // of the wheel's radius: what is higher is no step but a wall
 // Rapier adds gravity in four parts while it moves a body: one that hangs still on its springs is left with this much speed
 const RESIDUE = 0.375 * G;
@@ -36,7 +39,7 @@ export function springsOf({ mass, wheelbase, comForward, trackHalf, suspension: 
       k,
       bump: 2 * a.bump * mode.damp[axle] * m * w,
       rebound: 2 * a.rebound * mode.damp[axle] * m * w,
-      bar: (k * a.bar) / 2, // N per metre that one wheel is pressed in further than the other
+      bar: (k * a.bar * STIFF) / 2, // N per metre that one wheel is pressed in further than the other
       up: Math.max(0.045, s.up - Math.max(0, drop) * 0.45), // a lowered car has shorter springs and shorter stops
       down: s.down,
       stop: Math.max(k * 5, 1.6e5),
@@ -64,7 +67,7 @@ export function manners(spec, mode) {
 /** Force of a damper: firm while the body sways slowly, giving way when a wheel is hit. */
 export function damper(c, v) {
   const speed = Math.abs(v);
-  return c * Math.sign(v) * (speed < KNEE ? speed : KNEE + (speed - KNEE) * OPEN);
+  return c * Math.sign(v) * (speed < KNEE ? speed * FIRM : KNEE * FIRM + (speed - KNEE) * OPEN);
 }
 
 export class Suspension {
@@ -81,6 +84,7 @@ export class Suspension {
     // a round wheel meets a step before its middle is there: [metres ahead, what the wheel rises less
     // than the step, how steeply its edge pushes the wheel back]
     this.feelers = [0.5, 0.86].flatMap((k) => [-1, 1].map((s) => [s * k * this.radius, this.radius * (1 - Math.sqrt(1 - k * k)), (-s * k) / Math.sqrt(1 - k * k)]));
+    this.sink = [0, 0, 0, 0]; // metres that a wheel stands lower because its tyre has lost air
     this.state = places.map(() => ({}));
     this.reset();
   }
@@ -91,7 +95,7 @@ export class Suspension {
   }
 
   reset() {
-    for (const s of this.state) Object.assign(s, { hub: null, v: 0, road: null, length: ARM, force: 0, load: 0, push: 0, touching: false, wave: 0, lift: 0 });
+    for (const s of this.state) Object.assign(s, { hub: null, v: 0, road: null, length: ARM, force: 0, load: 0, push: 0, press: 0, touching: false, wave: 0, lift: 0 });
     this.jolt = 0;
   }
 
@@ -156,6 +160,17 @@ export class Suspension {
     return this.state;
   }
 
+  /**
+   * The tyre of wheel i as one sees it: even at rest it is pressed flat where it stands.
+   * @returns {deep: metres that it is pressed in, settled: how much lower its middle is because of the car's weight}
+   */
+  squash(i) {
+    const c = this.corners[i];
+    const { press = 0 } = this.state[i];
+    const settled = ((SEEN * c.load) / c.tyre) * Math.min(1, press / c.load);
+    return { settled, deep: press ? Math.max(0, settled + (press - c.load) / c.tyre + this.sink[i]) : 0 };
+  }
+
   /** Two wheels and the bar between them. */
   axle(dt, first, upright, lateral, extra) {
     const pair = [this.state[first], this.state[first + 1]];
@@ -179,7 +194,7 @@ export class Suspension {
         const hang = -s.in - c.down * 0.8;
         if (hang > 0) force -= c.stop * hang * Math.min(2.5, hang / (c.down * 0.2)) + 900 * Math.max(0, -rate);
         const road = s.from === -Infinity || s.road === -Infinity ? s.road : s.from + (s.road - s.from) * t;
-        const flat = road + free - s.hub;
+        const flat = road + free - this.sink[first + k] - s.hub;
         const speed = s.from === -Infinity || s.road === -Infinity ? 0 : (s.road - s.from) / dt;
         const press = flat > 0 ? Math.max(0, c.tyre * flat + c.tyreDamping * clamp(speed - s.v, -3, 3)) : 0;
         // the wheel's own weight is part of the body's, so it is left out here

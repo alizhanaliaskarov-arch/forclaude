@@ -154,6 +154,11 @@ Cameras: behind, high behind, top, cabin, free (rotate, pan and zoom around the 
   goes the grip goes. Nothing helps from outside, and nothing but the player turns the front wheels: there is no counter-steering
   assist, no castor and no brake that catches the tail, so a slide is held with the steering and the gas or it becomes a spin.
   Five kinds of tyres (`compounds.js`) are chosen in the garage for each car.
+- **Rubber** (`Rubber.js`, `TyreShape.js`). A tyre is a turned profile with the lettering and the tread of its size; it flattens where it
+  stands, leans over in a bend and sinks without air. Slides and locked wheels wear it, a bald one holds less, most of all in the rain.
+  A hard blow from a kerb, a splinter or a bald spot lets the air out: the car sinks at that corner and pulls to its side. Stop and fit
+  the spare wheel (free), or get new tyres at the workshop or in the garage. Every car keeps its tyres in the city; tasks and contests are driven on new ones.
+- **Marks on the road** (`TyreTrails.js`): ribs, streaks and frayed edges, the stones of the asphalt show through, broad forwards and narrower sideways.
 - **Modes of driving** (`modes.js`): NORMAL, DRIFT, SPORT and RACE, kept for each car. Switched in the garage tab «Ходовая», on the pause
   screen, with the button under the speedometer or the key `B`, also at full speed. A mode changes the numbers of the real physics: gas
   pedal, gear changes, speed of the steering, springs and dampers, traction control, ABS, the grip of the rear tyres. In DRIFT the wheels
@@ -260,6 +265,7 @@ tests/signals.test.mjs        turn signals spring back after a turn; every car h
 tests/road.test.mjs           the springs of every car over speed bumps, asphalt and lawns
 tests/plates.test.mjs         the formats of the number plates, their saving, and that no panel hides one on any car
 tests/handling.test.mjs       every car: calm driving, a swerve, hard braking, pulling away, a held slide and the way out, kinds of tyres
+tests/rubber.test.mjs         wear, punctures at kerbs and not at speed bumps, driving on a flat tyre, saving
 tests/tyres.test.mjs          which wheels slide when (marks and smoke), burnout, the horn in the traffic
 tests/cabin.test.mjs          the driver's head and the dice under the mirror: right direction, never outside the cabin
 tests/gears.test.mjs          gears by hand on every car: as quick as the automatic, refusals, neutral, engine braking

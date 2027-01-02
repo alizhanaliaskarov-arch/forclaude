@@ -6,27 +6,45 @@ import { LAMP_GLSL, shared } from '../world/ambience.js';
 const LIFE = 75; // seconds until a mark is gone; it begins to fade at half of that
 const STEP = 0.24; // metres of one piece of a mark
 const BREAK = 2.5; // a longer jump is not driving: the car was put somewhere else
-const WIDTH = 0.2;
+const WIDTH = 0.23; // of a tyre that slides forwards, and
+const LONG = 0.17; // sideways: as long as it touches the road
+const PICTURE = 2.4; // metres along the road
 const RUBBER = [0.012, 0.012, 0.014];
 const EARTH = [0.045, 0.03, 0.016];
 
-/** The tread, across u and along v: darker shoulders, a few streaks. */
+/**
+ * Rubber on the road, across u and along v (2.4 m): ribs of the tread, long streaks that come and go,
+ * ragged edges. The two shoulders press hardest.
+ */
 function treadTexture() {
+  const [W, H] = [64, 512];
   const c = document.createElement('canvas');
-  [c.width, c.height] = [64, 128];
+  [c.width, c.height] = [W, H];
   const g = c.getContext('2d');
-  const img = g.createImageData(64, 128);
+  const img = g.createImageData(W, H);
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const streak = Array.from({ length: 64 }, () => 0.72 + 0.28 * rnd());
-  for (let y = 0; y < 128; y++) {
-    for (let x = 0; x < 64; x++) {
-      const u = Math.abs((x + 0.5) / 32 - 1);
-      const edge = Math.min(1, (1 - u) * 7);
-      const groove = [0.02, 0.42].some((at) => Math.abs(u - at) < 0.045) ? 0.45 : 1;
-      const i = (y * 64 + x) * 4;
+  // soft noise that closes at the end of the picture
+  const noise = (nx, ny) => {
+    const grid = Array.from({ length: nx * ny }, rnd);
+    const mix = (p, q, t) => p + (q - p) * t * t * (3 - 2 * t);
+    return (x, y) => {
+      const [u, v] = [(x / W) * nx, (y / H) * ny];
+      const [i, j] = [Math.floor(u), Math.floor(v)];
+      const at = (m, n) => grid[(n % ny) * nx + (m % nx)];
+      return mix(mix(at(i, j), at(i + 1, j), u - i), mix(at(i, j + 1), at(i + 1, j + 1), u - i), v - j);
+    };
+  };
+  const [streak, patch, fray, grit] = [noise(32, 9), noise(3, 7), noise(1, 64), noise(64, 300)];
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const u = Math.abs((x + 0.5) / (W / 2) - 1);
+      const end = 0.9 + 0.1 * fray(x > W / 2 ? 0 : 1, y);
+      const edge = Math.min(1, Math.max(0, (end - u) * 9));
+      const groove = [0.17, 0.52].some((at) => Math.abs(u - at) < 0.05) ? 0.5 : 1;
+      const i = (y * W + x) * 4;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
-      img.data[i + 3] = 255 * edge * groove * (0.68 + 0.32 * u) * streak[x] * (0.82 + 0.18 * rnd());
+      img.data[i + 3] = 255 * edge * groove * (0.66 + 0.34 * u * u) * (0.45 + 0.75 * streak(x, y)) * (0.7 + 0.4 * patch(x, y)) * (0.72 + 0.28 * grit(x, y));
     }
   }
   g.putImageData(img, 0, 0);
@@ -76,11 +94,20 @@ class Marks {
     material.onBeforeCompile = (sh) => {
       sh.uniforms.uNow = this.now;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aBorn; uniform float uNow; varying float vFade;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvFade = 1.0 - smoothstep(${(LIFE / 2).toFixed(1)}, ${LIFE.toFixed(1)}, uNow - aBorn);`);
+        .replace('#include <common>', '#include <common>\nattribute float aBorn; uniform float uNow; varying float vFade; varying vec2 vRoad;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvFade = 1.0 - smoothstep(${(LIFE / 2).toFixed(1)}, ${LIFE.toFixed(1)}, uNow - aBorn);\nvRoad = position.xz;`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vFade;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vFade;');
+        .replace('#include <common>', `#include <common>
+varying float vFade; varying vec2 vRoad;
+float mHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 23421.631); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          {
+            // the stones of the asphalt stand out of the rubber; from afar they melt into one
+            vec2 at = vRoad * 110.0;
+            float near = 1.0 - smoothstep(0.25, 0.9, max(length(dFdx(at)), length(dFdy(at))));
+            float stone = mHash(floor(at));
+            diffuseColor.a *= vFade * mix(1.0, 0.55 + 0.75 * stone, near);
+          }`);
     };
     this.mesh = new THREE.Mesh(geo, material);
     this.mesh.frustumCulled = false;
@@ -103,7 +130,7 @@ class Marks {
     [p.l, p.r, q.l, q.r].forEach((at, k) => {
       const e = k < 2 ? p : q;
       this.position.setXYZ(i * 4 + k, ...at);
-      this.uv.setXY(i * 4 + k, k % 2, e.v / 0.8);
+      this.uv.setXY(i * 4 + k, k % 2, e.v / PICTURE);
       this.color.setXYZW(i * 4 + k, ...(e.earth ? EARTH : RUBBER), e.a);
       this.born.setX(i * 4 + k, this.now.value);
     });
@@ -305,7 +332,8 @@ export class TyreTrails {
     // the first piece begins thin; across is square to the way of the wheel
     const [ux, uz] = d > 0.05 ? [dx / d, dz / d] : [Math.sin(yaw), Math.cos(yaw)];
     const y = p.y + 0.012;
-    const half = WIDTH / 2;
+    const along = Math.abs(ux * Math.sin(yaw) + uz * Math.cos(yaw));
+    const half = (WIDTH * along + LONG * (1 - along)) / 2;
     const to = { x: p.x, z: p.z, l: [p.x + uz * half, y, p.z - ux * half], r: [p.x - uz * half, y, p.z + ux * half], v: 0, a, earth };
     if (o.from && d < BREAK && o.from.earth === earth) {
       to.v = o.from.v + d;

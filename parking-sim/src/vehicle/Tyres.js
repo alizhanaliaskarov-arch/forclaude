@@ -17,6 +17,7 @@ const INERTIA = 1.3; // kg m² of a wheel
 const GEARS = 1.1; // what hangs on a driven one
 const FREE = 0.45; // m/s of sliding that is not heard
 const FULL = 6; // m/s of sliding at which rubber burns as much as it can
+const LIMP = 0.2; // rolling resistance without air, of the load
 const BURNT = 0.3; // grip of rubber that spins in its own smoke
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const smooth = (v, a, b) => {
@@ -45,6 +46,8 @@ export class Tyres {
     this.setMode(modeById());
     // engines and brakes are given as what they do to the car; they have to turn the wheels as well
     this.heavy = 1 + (4 * INERTIA + this.driven.length * GEARS) / (spec.mass * spec.wheelRadius ** 2);
+    this.worn = [0, 0, 0, 0]; // 0..1, see Rubber
+    this.limp = [0, 0, 0, 0]; // 0..1, how much air is missing
     this.wheels = [0, 1, 2, 3].map(() => ({}));
     this.reset();
   }
@@ -94,7 +97,9 @@ export class Tyres {
     const { spec, kind, rest } = this;
     const own = i < 2 ? spec.grip.front : spec.grip.rear;
     const more = clamp(load / rest[i] - 1, -1, 1.6);
-    return own * this.own[i] * kind.grip * grip * (grip < 1 ? kind.wet : 1) * (soft ? kind.soft : 1) * (1 - LOAD * more) * load;
+    // little tread is left: a bit less on a dry road, much less on a wet one; without air it folds over
+    const worn = this.worn[i] ** 1.5 * (grip < 1 ? 0.3 : 0.15);
+    return own * (1 - worn) * (1 - 0.42 * this.limp[i]) * this.own[i] * kind.grip * grip * (grip < 1 ? kind.wet : 1) * (soft ? kind.soft : 1) * (1 - LOAD * more) * load;
   }
 
   /**
@@ -132,7 +137,7 @@ export class Tyres {
         const [x0, y0] = [w.x, w.y];
         w.x = (x0 + (vx - surface) * h) / (1 + (v * h) / LENGTH[0]);
         w.y = (y0 + vy * h) / (1 + (v * h) / LENGTH[1]);
-        const [sx, sy] = [w.x / LENGTH[0] / this.peak[i][0], w.y / LENGTH[1] / this.peak[i][1]];
+        const [sx, sy] = [w.x / LENGTH[0] / this.peak[i][0], w.y / LENGTH[1] / (this.peak[i][1] * (1 + 1.2 * this.limp[i]))];
         const s = Math.hypot(sx, sy);
         let [fx, fy] = [0, 0];
         const max = most[i];
@@ -160,7 +165,7 @@ export class Tyres {
         // the brakes let go a little when a wheel is about to lock
         const behind = (Math.abs(vx) - surface * Math.sign(vx)) / Math.max(1, Math.abs(vx));
         const abs = Math.abs(vx) > 1.6 ? clamp(1 - (behind - this.mode.lock * this.kind.peak) / 0.06, 0, 1) : 1;
-        const slow = ((o.brake[i] * abs + o.hand[i]) * h) / inertia;
+        const slow = ((o.brake[i] * abs + o.hand[i] + this.limp[i] * LIMP * o.load[i] * R) * h) / inertia;
         turn = Math.abs(turn) <= slow ? 0 : turn - Math.sign(turn) * slow;
         w.turn = turn;
 

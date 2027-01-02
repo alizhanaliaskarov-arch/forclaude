@@ -320,6 +320,37 @@ export class Sound {
     this.spray.g.gain.setTargetAtTime(spray * 0.12, t, 0.2);
   }
 
+  /** Air that escapes. @param loud 0..1 */
+  hiss(loud, seconds, pitch = 4200) {
+    if (!this.ready) return;
+    const c = this.ctx;
+    const t = c.currentTime;
+    const n = c.createBufferSource();
+    n.buffer = this.noise;
+    n.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(pitch, t);
+    f.frequency.exponentialRampToValueAtTime(pitch * 0.5, t + seconds);
+    f.Q.value = 0.8;
+    const g = c.createGain();
+    g.gain.setValueAtTime(loud * 0.35, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + seconds);
+    n.connect(f).connect(g).connect(this.out);
+    n.start(t);
+    n.stop(t + seconds);
+  }
+
+  /** A tyre that bursts. */
+  burst() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.note(64, t, 0.22, 0.6);
+    this.note(118, t, 0.1, 0.35, 'triangle');
+    this.hiss(1, 0.16, 1500);
+    this.hiss(0.6, 1);
+  }
+
   /** A gear goes in. */
   gear() {
     if (!this.ready) return;

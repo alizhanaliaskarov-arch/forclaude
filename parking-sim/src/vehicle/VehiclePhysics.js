@@ -113,11 +113,17 @@ export class VehiclePhysics {
     return {
       p: { ...this.body.translation() },
       q: { ...this.body.rotation() },
-      wheels: this.wheelPos.map((_, i) => ({
-        y: this.suspension.mount - this.suspension.state[i].wave - this.suspension.state[i].length,
-        steer: this.angles[i],
-        spin: this.spin[i],
-      })),
+      wheels: this.wheelPos.map((_, i) => {
+        const s = this.suspension.state[i];
+        const { deep, settled } = this.suspension.squash(i);
+        return {
+          y: this.suspension.mount - s.wave - s.length - settled,
+          steer: this.angles[i],
+          spin: this.spin[i],
+          deep, // how far the road presses the rubber in
+          aside: -clamp(this.tyres.wheels[i].y * 0.5, -0.026, 0.026), // and pulls it sideways
+        };
+      }),
     };
   }
 
@@ -173,7 +179,9 @@ export class VehiclePhysics {
     const wrongWay = this.drivetrain.gear !== 0 && (this.reverse ? this.speed > 0.1 : this.speed < -0.1);
     const holding = throttle < 0.02 && (abs < 0.45 || (wrongWay && abs < 3)) ? 0.5 : 0;
     const R = spec.wheelRadius;
-    const pedal = Math.max(brake, holding) * spec.brakes.max * R * tyres.heavy;
+    // the last metre of a stop: a driver lets the pedal come up a little, and the nose rises without a jerk
+    const settle = brake < 0.02 || burnout || input.handbrake ? 1 : 0.3 + 0.7 * smooth(abs, 0.15, 1.6);
+    const pedal = Math.max(brake * settle, holding, brake * (abs < 0.15 ? 0.3 : 0)) * spec.brakes.max * R * tyres.heavy;
     const { frontShare } = spec.brakes;
     const slows = throttle < 0.02 && !holding ? (this.drivetrain.engineBraking(this.speed) * R * tyres.heavy) / tyres.driven.length : 0;
     const brakes = [0, 1, 2, 3].map((i) => {

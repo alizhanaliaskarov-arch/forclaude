@@ -17,7 +17,7 @@ export class Radar {
   }
 
   /** @param fit result of measure() or null @param target its place @param damage colours the dented sides */
-  draw(dt, sensors, fit, target, damage) {
+  draw(dt, sensors, fit, target, damage, rubber) {
     this.timer -= dt;
     if (this.timer > 0) return;
     this.timer = 0.05;
@@ -79,6 +79,18 @@ export class Radar {
       g.fillStyle = f;
       g.fillRect(-2 * K, -2 * K, 4 * K, 4 * K);
       g.restore();
+    }
+
+    // the wheels: grey rubber turns orange and red as it wears, without air it is red
+    const { trackHalf, axles, wheelbase, wheelRadius } = sensors.car.spec;
+    for (let i = 0; i < 4; i++) {
+      const [flat, k] = [rubber.air[i] < 0.6, Math.max(0, (rubber.wear[i] - 0.3) / 0.7)];
+      g.fillStyle = flat ? '#ff3b2f' : k ? `rgb(${Math.round(74 + 181 * Math.min(1, k * 2))},${Math.round(82 + 78 * Math.min(1, k * 2) - 100 * Math.max(0, k * 2 - 1))},60)` : '#4a525c';
+      const w = flat ? 0.34 : 0.24;
+      const [x, z] = [(i % 2 ? 1 : -1) * (trackHalf + 0.06), axles + (i < 2 ? 0.5 : -0.5) * wheelbase];
+      g.beginPath();
+      g.roundRect((x - w / 2) * K, (-z - wheelRadius) * K, w * K, 2 * wheelRadius * K, 2);
+      g.fill();
     }
 
     // arcs: one per sensor, closer to the car when the obstacle is closer

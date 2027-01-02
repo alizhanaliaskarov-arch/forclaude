@@ -266,10 +266,26 @@ export function layoutOf(event, graph) {
   return { get line() { return line(); }, start, gates, target, laps: 1, cones: event.cones, barriers: [], turns: [], arch: null, goal: finish ? { ...finish, half: 6.15 } : null };
 }
 
-/** The parked cars that may stay: none where the arches over the start and the finish have their legs. */
-export function besideArches({ arch, goal }, cars) {
+const CLOSE = 3.7; // metres from the driven line to the middle of a parked car
+
+/**
+ * The parked cars that may stay: none where the arches over the start and the finish have their legs,
+ * and none at the kerb where the fast line leads close past them.
+ */
+export function besideArches({ arch, goal, line }, cars) {
   const legs = [arch, goal].filter(Boolean).flatMap((a) => [-1, 1].map((k) => [a.x + Math.cos(a.yaw) * k * a.half, a.z - Math.sin(a.yaw) * k * a.half]));
-  return cars.filter((c) => !legs.some(([x, z]) => Math.hypot(c.x - x, c.z - z) < 3.6));
+  const way = new Map(); // points of the line, in squares of 10 m
+  for (const [x, z] of (line?.bend && line.points) || []) {
+    const key = `${Math.floor(x / 10)},${Math.floor(z / 10)}`;
+    if (!way.has(key)) way.set(key, []);
+    way.get(key).push([x, z]);
+  }
+  const inTheWay = (c) => {
+    const [i, j] = [Math.floor(c.x / 10), Math.floor(c.z / 10)];
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) if (way.get(`${a},${b}`)?.some(([x, z]) => Math.hypot(c.x - x, c.z - z) < CLOSE)) return true;
+    return false;
+  };
+  return cars.filter((c) => !legs.some(([x, z]) => Math.hypot(c.x - x, c.z - z) < 3.6) && !inTheWay(c));
 }
 
 /** 3 = gold, 0 = nothing. @param r {time} or {points} or {place, gap: seconds behind the winner} */

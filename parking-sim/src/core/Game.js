@@ -157,6 +157,7 @@ export class Game {
       },
       preset: (v) => this.adjust(presetsOf(this.progress.car).find((x) => x.id === v).set),
       tyres: (v) => this.adjust({ tyres: v }),
+      newtyres: () => this.newTyres(),
       region: (id) => this.menu.plateRegion(id),
       code: (v) => this.menu.plateCode(v),
       slot: (v) => this.menu.redraft({ slot: Number(v) }),
@@ -512,6 +513,7 @@ export class Game {
     const { car, setup } = this.progress;
     const before = setup[car].height;
     if (!this.progress.adjust(car, change)) return;
+    if (change.tyres) this.care.renewTyres(car);
     if (this.car.spec.id === car) {
       const { x, y, z } = this.car.sim.body.translation();
       const { yaw } = this.car.sim.pose();
@@ -521,6 +523,13 @@ export class Game {
       this.swaying = 3;
     }
     this.menu.garage(car);
+  }
+
+  /** Another set of the same tyres. */
+  newTyres() {
+    this.care.renewTyres(this.progress.car);
+    this.sound.repaired();
+    this.refreshGarage();
   }
 
   /** Somebody leans on the wing of the car in the garage and lets go. */
@@ -898,7 +907,7 @@ export class Game {
   /** Petrol and dirt, for the menus. */
   get careReport() {
     const { fuel, dirt } = this.progress.now;
-    return { fuel, dirt, words: wordsOf(this.car.spec), tank: this.car.spec.tank, reach: this.care.reach, low: this.care.needsDelivery };
+    return { fuel, dirt, words: wordsOf(this.car.spec), tank: this.car.spec.tank, reach: this.care.reach, low: this.care.needsDelivery, rubber: this.car.rubber };
   }
 
   drawMap() {
@@ -1122,7 +1131,7 @@ export class Game {
       this.wasHit = !!hit;
       const event = this.city.after(h, pose);
       if (this.advise > 0 && (this.advise -= h) <= 0) this.showCondition();
-      this.atWork = this.city.atService(pose) && this.car.damage.loss > 0 ? this.atWork + h : 0;
+      this.atWork = this.city.atService(pose) && this.needsWork ? this.atWork + h : 0;
       if (this.atWork > 1) this.repair();
       if (event === 'red') this.hud.toast('Вы проехали на красный. Эта поездка уже с нарушением', 2600);
       if (event === 'done') this.arrive();
@@ -1176,13 +1185,21 @@ export class Game {
     return paid;
   }
 
+  /** Is there anything for the workshop to do? */
+  get needsWork() {
+    return this.car.damage.loss > 0 || this.car.rubber.tired;
+  }
+
   /** @param extra roubles for the tow truck */
   repair(extra = 0) {
-    const paid = this.settleRepair(extra);
+    const { tired } = this.car.rubber;
+    const paid = this.car.damage.loss ? this.settleRepair(extra) : this.progress.pay(extra);
+    this.care.endChange();
+    this.care.renewTyres(this.car.spec.id);
     this.debris.clear();
     this.atWork = this.advised = 0;
     this.sound.repaired();
-    this.hud.toast(`Машину починили: <b>−${roubles(paid)}</b>`, 2800);
+    this.hud.toast(paid ? `Машину починили${tired ? ' и поставили новые шины' : ''}: <b>−${roubles(paid)}</b>` : 'Поставили новые шины, бесплатно', 2800);
   }
 
   /** The car is taken to the workshop and comes out as new. */
@@ -1206,7 +1223,7 @@ export class Game {
 
   arrive() {
     if (this.city.errand) {
-      if (this.city.errand === 'service' && this.car.damage.loss > 0) this.repair();
+      if (this.city.errand === 'service' && this.needsWork) this.repair();
       return; // petrol and the wash are offered by the sheet
     }
     const clean = !this.city.faults;

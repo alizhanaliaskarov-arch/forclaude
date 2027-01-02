@@ -1,5 +1,5 @@
 // The small sheet over the instruments while the car stands: doors, petrol pump, car wash.
-const FIRST = { pump: 'full', filling: 'stop', wash: 'wash', doors: 'all', salon: 'next' };
+const FIRST = { flat: 'spare', pump: 'full', filling: 'stop', wash: 'wash', doors: 'all', salon: 'next' };
 const button = (act, text, kind = '', off = false) => `<button type="button" class="act small ${kind}" data-care="${act}"${off ? ' disabled' : ''}>${text}</button>`;
 const bar = (share) => `<i class="bar"><i style="transform:scaleX(${share.toFixed(3)})"></i></i>`;
 const NAMES = { hood: 'Капот', boot: 'Багажник', door_fl: 'Передняя левая дверь', door_fr: 'Передняя правая дверь', door_rl: 'Задняя левая дверь', door_rr: 'Задняя правая дверь' };
@@ -39,6 +39,8 @@ const SHEET = {
   filling: ({ words, litres, cost, share }) => `<p><b class="count">${litres} ${words.unit}</b><span class="count">${cost}</span></p>${bar(share)}<div class="care-row">${button('stop', 'Хватит', 'main')}</div>`,
   wash: ({ price, can, dirty }) => `<p><b>Автомойка</b><span>${dirty ? 'Машина грязная' : 'Машина почти чистая'}</span></p><div class="care-row">${button('wash', `${can ? 'Помыть' : 'Не хватает денег'}<small>${price}</small>`, 'main', !can)}</div>`,
   salon: ({ name, at, off }) => `<p><b>Автосалон</b><span>${name}, ${at}</span></p><div class="care-row">${button('prev', 'Предыдущая', '', off)}${button('next', 'Следующая', 'main', off)}</div>`,
+  flat: ({ title, which }) => `<p><b>${title}</b><span>${which}</span></p><div class="care-row">${button('spare', 'Поставить запаску', 'main')}</div>`,
+  spare: ({ title, share }) => `<p><b>${title}</b><span>Меняем</span></p>${bar(share)}`,
   washing: ({ title, share }) => `<p><b>${title}</b></p>${bar(share)}`,
 };
 
@@ -71,7 +73,7 @@ export class CareSheet {
     const same = this.kind === offer?.[0];
     this.kind = offer?.[0] || null;
     // while petrol flows only the numbers change: the button under the finger has to stay
-    if (same && (this.kind === 'filling' || this.kind === 'washing')) {
+    if (same && ['filling', 'washing', 'spare'].includes(this.kind)) {
       const t = document.createElement('template');
       t.innerHTML = html;
       for (const q of ['p', '.bar']) this.root.querySelector(q).replaceWith(t.content.querySelector(q));

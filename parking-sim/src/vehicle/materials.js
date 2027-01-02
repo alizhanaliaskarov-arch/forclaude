@@ -67,53 +67,106 @@ function ledTexture() {
   return canvasTexture(c, { repeat: true });
 }
 
-/** Tread blocks between the grooves. u runs around the tyre, v across it. */
-function treadNormal() {
-  const N = 128;
-  const h = new Float32Array(N * N).fill(1);
+/** Height of the tread, 0..1: three grooves around, ribs with fine cuts, shoulder blocks. u runs around the tyre, v across it. */
+function treadHeight(N) {
+  const h = new Float32Array(N * N);
+  const wave = (v, at, w) => Math.min(1, Math.max(0, (Math.abs(v - at) - w / 2) * 90));
+  const gap = (t, w) => Math.min(1, Math.max(0, (Math.min(t, 1 - t) - w / 2) * 60));
+  const frac = (t) => t - Math.floor(t);
   for (let y = 0; y < N; y++) {
+    const v = y / N;
+    const c = v * 2 - 1; // -1..1 across
+    const a = Math.abs(c);
     for (let x = 0; x < N; x++) {
-      const across = y / N;
-      const lean = Math.abs(across - 0.5) * 60; // sipes sweep backwards towards the shoulders
-      const p = (x + lean) % 64;
-      const shoulder = across < 0.24 || across > 0.76;
-      if (p < (shoulder ? 9 : 5)) h[y * N + x] = 0;
-      else if (!shoulder && Math.abs(p - 34) < 1.6 && across > 0.3 && across < 0.7) h[y * N + x] = 0.35;
+      const u = x / N;
+      let k = Math.min(wave(c, -0.52, 0.11), wave(c, 0.52, 0.11), wave(c, -0.17, 0.1), wave(c, 0.17, 0.1));
+      if (a > 0.57) { // shoulder blocks, swept a little backwards, each with two fine cuts
+        const t = frac(u * 7 + a * 0.55);
+        k = Math.min(k, gap(t, 0.16), a < 0.93 ? 0.45 + 0.55 * gap(frac(t * 2 + 0.5), 0.07) : 1);
+      } else if (a > 0.22) { // ribs in between: short notches from the outer groove
+        const t = frac(u * 7 - c * 1.3);
+        k = Math.min(k, a > 0.36 ? gap(t, 0.12) : 1, 0.5 + 0.5 * gap(frac(t * 2 + 0.3), 0.06));
+      } else k = Math.min(k, 0.5 + 0.5 * gap(frac(u * 14 + c * 2), 0.07)); // the middle rib runs through
+      h[y * N + x] = k;
     }
   }
-  return canvasTexture(normalFromHeight(h, N, 2.4), { srgb: false, repeat: true });
+  return h;
 }
 
-/** Raised lettering and rings on the side of a tyre. u runs around, v from the tread to the rim. */
-function sidewallTexture(size) {
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size / 16;
-  const k = size / 2048;
+/** Dark grooves between dusty ribs: what a normal map cannot show. */
+function treadTexture(N) {
+  const h = treadHeight(N);
+  const c = makeCanvas(N);
   const g = c.getContext('2d');
-  g.fillStyle = '#7a7a7a';
-  g.fillRect(0, 0, c.width, c.height);
-  g.scale(k, k);
-  g.fillStyle = '#5c5c5c';
-  g.fillRect(0, 118, 2048, 10);
-  g.fillStyle = '#929292';
-  for (const y of [6, 104]) g.fillRect(0, y, 2048, 3);
-  // fine ribs near the shoulder
-  g.fillStyle = '#6a6a6a';
-  for (let x = 0; x < 2048; x += 8) g.fillRect(x, 10, 3, 12);
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  const write = (text, x, px, color) => {
-    g.fillStyle = color;
-    g.font = `800 ${px}px "Arial Black", Arial, sans-serif`;
-    g.fillText(text, x, 64);
-  };
-  for (const x of [256, 1280]) {
-    write('TREVIA', x, 58, '#c4c4c4');
-    write('SPORT GT', x + 330, 34, '#a6a6a6');
-    write('225/45 R18 95W', x + 660, 26, '#9c9c9c');
+  const img = g.createImageData(N, N);
+  const rnd = mulberry32(5);
+  for (let i = 0; i < N * N; i++) {
+    const l = Math.round(255 * (0.2 + 0.72 * h[i] ** 1.5) * (0.9 + 0.1 * rnd()));
+    img.data.set([l, l, l, 255], i * 4);
   }
-  return canvasTexture(c, { repeat: true });
+  g.putImageData(img, 0, 0);
+  return canvasTexture(c, { repeat: true, anisotropy: 8 });
+}
+
+const TREAD_SIZE = 256;
+
+/**
+ * The side of a tyre: letters and rings that stand out of the rubber. u runs around, v from the rim to the tread.
+ * @param size as sizeOf() writes it @returns {map, normal}
+ */
+export function sidewallTextures(px, size) {
+  const draw = (paint) => {
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [px, px / 16];
+    const g = c.getContext('2d');
+    g.scale(px / 4096, px / 4096);
+    paint(g);
+    return c;
+  };
+  // the same drawing twice: as heights and as shades of grey
+  const face = (g, { ground, groove, ridge, ribs, letter, small }) => {
+    g.fillStyle = ground;
+    g.fillRect(0, 0, 4096, 256);
+    g.fillStyle = ribs;
+    for (let x = 0; x < 4096; x += 16) g.fillRect(x, 6, 7, 30); // fine ribs near the shoulder
+    for (let x = 0; x < 4096; x += 8) for (const [a, b] of [[0, 1010], [2048, 3058]]) if (x < a + 30 || x > b) g.fillRect(x, 74, 3, 92);
+    g.fillStyle = groove;
+    for (const y of [40, 60, 182, 222]) g.fillRect(0, y, 4096, 4);
+    g.fillStyle = ridge;
+    g.fillRect(0, 196, 4096, 18); // it keeps the rim off the kerb
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const write = (text, x, px2, color, y = 122) => {
+      g.fillStyle = color;
+      g.font = `900 ${px2}px "Arial Black", "Helvetica Neue", Arial, sans-serif`;
+      g.fillText(text, x, y);
+    };
+    for (const x of [0, 2048]) {
+      write('TREVIA', x + 300, 104, letter);
+      write('SPORT GT', x + 760, 58, letter);
+      write(size, x + 1290, 66, letter);
+      write('TUBELESS  RADIAL', x + 1290 + 420, 26, small, 100);
+      write('MAX LOAD 690 KG  E4', x + 1290 + 420, 26, small, 142);
+    }
+  };
+  const shades = draw((g) => face(g, { ground: '#6b6b6c', groove: '#4a4a4a', ridge: '#727273', ribs: '#5f5f5f', letter: '#8d8d8d', small: '#808080' }));
+  const heights = draw((g) => face(g, { ground: '#606060', groove: '#202020', ridge: '#a0a0a0', ribs: '#484848', letter: '#c8c8c8', small: '#a0a0a0' }));
+  const [w, t] = [heights.width, heights.height];
+  const { data } = heights.getContext('2d').getImageData(0, 0, w, t);
+  const normal = makeCanvas(1);
+  [normal.width, normal.height] = [w, t];
+  const g = normal.getContext('2d');
+  const out = g.createImageData(w, t);
+  const at = (x, y) => data[(Math.min(t - 1, Math.max(0, y)) * w + ((x + w) % w)) * 4] / 255;
+  for (let y = 0; y < t; y++) {
+    for (let x = 0; x < w; x++) {
+      const [dx, dy] = [(at(x - 1, y) - at(x + 1, y)) * 1.5, (at(x, y + 1) - at(x, y - 1)) * 1.5];
+      const l = Math.hypot(dx, dy, 1);
+      out.data.set([(dx / l) * 127 + 128, (dy / l) * 127 + 128, 127 / l + 128, 255], (y * w + x) * 4);
+    }
+  }
+  g.putImageData(out, 0, 0);
+  return { map: canvasTexture(shades, { repeat: true, anisotropy: 8 }), normal: canvasTexture(normal, { srgb: false, repeat: true, anisotropy: 8 }) };
 }
 
 /** Upholstery, 0.06 m per tile: perforated leather, woven cloth or ribbed vinyl. */
@@ -331,7 +384,6 @@ export function carMaterials(paintColor, { detail, shows = {}, id = '' }) {
   const leather = once('leather', () => leatherNormal(high ? 256 : 128));
   const soft = { normalMap: leather, normalScale: new THREE.Vector2(0.45, 0.45), envMapIntensity: 0.75 };
   const glow = (map, k) => std({ color: 0x000000, roughness: 0.22, emissive: 0xffffff, emissiveMap: map ?? null, emissiveIntensity: k });
-  const sidewall = once('sidewall', () => sidewallTexture(high ? 2048 : 1024));
   const paint = () => phys({ color: paintColor, metalness: 0.4, roughness: 0.46, specularIntensity: 0.25, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.9 });
   const all = {
     paint: paint(),
@@ -368,8 +420,8 @@ export function carMaterials(paintColor, { detail, shows = {}, id = '' }) {
     climate: glow(shows.climate, 0.9),
     shifter: glow(shows.shifter, 0.9),
     mirror: std({ color: 0xc4cbd2, roughness: 0.03, metalness: 1 }),
-    tire: std({ color: 0x565759, roughness: 0.78, map: sidewall }),
-    tread: std({ color: 0x232324, roughness: 0.95, normalMap: once('tread', treadNormal), normalScale: new THREE.Vector2(1.4, 1.4) }),
+    tire: std({ color: 0x3f4042, roughness: 0.72 }), // its pictures depend on the size of the tyre, see CarModel
+    tread: std({ color: 0x343436, roughness: 0.93, map: once('treadMap', () => treadTexture(high ? 512 : TREAD_SIZE)), normalMap: once('tread', () => canvasTexture(normalFromHeight(treadHeight(TREAD_SIZE), TREAD_SIZE, 2.6), { srgb: false, repeat: true })) }),
     rim: std({ color: 0xc9cdd2, roughness: 0.2, metalness: 1 }),
     rim_dark: std({ color: 0x1d1f22, roughness: 0.35, metalness: 0.75 }),
     brake_disc: std({ color: 0x8b8d90, roughness: 0.38, metalness: 1 }),
@@ -484,9 +536,5 @@ export function dress(mesh, name, materials, extras = {}) {
     boxUV(geo, DECOR[extras.decor ?? 'wood'].size);
   } else if (['taillight', 'brake_light', 'amber', 'reverse_light'].includes(name)) {
     projectUV(geo, (x, y) => [x * 45, y * 45]);
-  } else if (name === 'tread' && !geo.userData.dressed) {
-    geo.userData.dressed = true;
-    const uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 34);
   }
 }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Damage } from './Damage.js';
 import { VehiclePhysics, rotate } from './VehiclePhysics.js';
+import { Rubber } from './Rubber.js';
 import { TurnSignals } from './TurnSignals.js';
 import { HeadMotion, Pendulum } from '../controls/HeadMotion.js';
 
@@ -16,6 +17,7 @@ export class Vehicle {
     this.model = model;
     this.sim = new VehiclePhysics(physics, spec, spawn);
     this.damage = new Damage(spec);
+    this.rubber = new Rubber(); // the state of the tyres
     this.signals = new TurnSignals();
     this.head = new HeadMotion(); // of the driver
     this.hands = { turn: 0, speed: 0, was: 0 }; // the steering wheel in the cabin, radians
@@ -41,6 +43,7 @@ export class Vehicle {
     this.sim.tyres.tail(tyres.loose);
     this.sim.power = this.damage.power;
     this.sim.pull = this.damage.pull;
+    this.rubber.fit(this.sim);
     this.sync(1);
   }
 
@@ -57,6 +60,7 @@ export class Vehicle {
     curr.wheels.forEach((w, i) => {
       const o = prev.wheels[i];
       this.model.setWheelPose(i, mix(o.steer, w.steer), mix(o.y, w.y), mix(o.spin, w.spin));
+      this.model.setRubber(i, mix(o.deep, w.deep), mix(o.aside, w.aside), 1 - this.sim.tyres.limp[i], this.sim.tyres.worn[i]);
     });
     this.model.leanWheels(this.spec.rigidAxle);
     this.model.dice.swing(this.swings.map((s) => s.at(alpha)));

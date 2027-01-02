@@ -718,7 +718,7 @@ body:not(.race-mode) .race-only { display: none; }
 .map { display: grid; grid-template-columns: min(380px, 40%) minmax(0, 1fr); overflow: hidden; background: #2b3a2c; }
 .condition b { text-align: right; }
 .conditions { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 14px 0 0; font-size: 17px; font-weight: 600; color: var(--accent); }
-.condition { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; font-size: 16px; }
+.condition { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 10px 0 0; font-size: 16px; }
 .condition i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: linear-gradient(#ffc928, #ffc928) 0 / var(--v) 100% no-repeat rgba(255, 255, 255, 0.16); }
 .condition.bad i { background-image: linear-gradient(#ff5a3c, #ff5a3c); }
 .map .panel { width: auto; min-height: 0; overflow-y: auto; justify-content: flex-start; }

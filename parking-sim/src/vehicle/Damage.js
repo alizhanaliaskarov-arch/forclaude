@@ -61,7 +61,7 @@ export class Damage {
       hit.u0 = Math.min(hit.u0, u0);
       hit.u1 = Math.max(hit.u1, u1);
     } else {
-      hit = { n, s0, u0, u1, y: clamp(y, 0.4, 0.95), v, seed: this.hits.length * 1.7 };
+      hit = { n, s0, u0, u1, y: clamp(y, 0.4, 0.8), v, seed: this.hits.length * 1.7 };
       if (this.hits.length >= MAX_HITS) {
         // the slightest one makes room
         const weak = this.hits.reduce((a, b) => (b.v < a.v ? b : a));
