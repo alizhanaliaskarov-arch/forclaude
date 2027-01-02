@@ -212,6 +212,7 @@ src/metro/Metro.js, Streets, Town, Prefabs, things, Herd, countryside   its look
 src/city/here.js              lets the rest of the game ask about the city (site.js)
 src/city/decks.js              the multi-storey car parks as numbers: floors, ramps, places, the way from floor to floor
 src/city/CarParks.js, Showroom.js, Boards.js   their looks, the car showroom, lit signs
+src/city/Workshop.js     the car workshop: open bays, the lift, the bench
 src/city/Industry.js           warehouses, power station, tanks, containers, factory, lorries, steam
 src/city/Skyscrapers.js        glass towers with lit windows
 src/city/                     ways (lanes, lights), Traffic (who drives how), TrafficBodies (physics), TrafficCars (looks),
