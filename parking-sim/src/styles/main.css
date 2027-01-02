@@ -194,6 +194,8 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 
 /* the mode of driving: a button inside the instruments */
 .dash-mode { grid-column: 1 / -1; min-height: 34px; padding: 0 12px; border: 2px solid currentColor; border-radius: 9px; background: rgba(0, 0, 0, 0.25); color: #dfe2e4; font: 800 17px/1 var(--sign-font); letter-spacing: 0.04em; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+.dash-mode { position: relative; }
+.dash-mode::after { content: ''; position: absolute; inset: -7px -8px; } /* room for a thumb */
 .dash-mode.mode-drift { color: #ff9a3d; }
 .dash-mode.mode-sport { color: #ffc928; }
 .dash-mode.mode-race { color: #ff6a55; }
@@ -356,6 +358,7 @@ body:not(.touch) .hint { max-width: min(640px, 100% - 440px); }
 }
 @media (max-height: 430px) {
   .hint { padding: 6px 12px; }
+  .touch .hint { max-width: min(600px, 100% - 290px); } /* between the map and the lights */
 }
 
 /* ---------- while driving a task ---------- */
@@ -778,7 +781,8 @@ body:not(.race-mode) .race-only { display: none; }
   .race-mode #timer { font-size: 18px; }
   .events { grid-template-columns: 1fr 1fr; }
   .hint { margin-top: 118px; }
-  .touch .dash { left: calc(50% + 32px); width: max-content; }
+  .touch .hint { position: absolute; top: calc(192px + var(--safe-t)); left: 14px; right: 14px; margin: 0 auto; width: fit-content; max-width: none; }
+  .touch .dash { left: calc(50% + 48px); width: max-content; }
 }
 @media (max-height: 460px) {
   .compass { font-size: 23px; gap: 5px; left: calc(50% - 22px); }

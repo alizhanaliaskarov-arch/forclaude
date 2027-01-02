@@ -209,7 +209,17 @@ export function dent(car, at, depth) {
   car.dent = [depth, Math.atan2(n[0], n[1]), local[0] * n[0] + local[1] * n[1], local[0] * n[1] - local[1] * n[0]];
 }
 
-const SHADE = 140; // metres up to which a parked car throws a shadow
+const SHADE = 100; // metres up to which a parked car throws a shadow
+
+/** A mesh that is there for the shadow map only: in the picture itself it has no copies to draw. */
+export function onlyShadow(mesh) {
+  mesh.castShadow = true;
+  mesh.throws = 0; // how many of its copies throw a shadow
+  mesh.count = 0;
+  mesh.onBeforeShadow = () => (mesh.count = mesh.throws);
+  mesh.onAfterShadow = () => (mesh.count = 0);
+  return mesh;
+}
 /** Only the copies that are drawn go to the graphics card. */
 function send(mesh, count, ...lists) {
   mesh.count = count;
@@ -227,6 +237,7 @@ export class ParkedCars {
     this.group = new THREE.Group();
     this.group.name = 'parked-cars';
     this.reach = detail === 'high' ? [20, 75] : [13, 40]; // metres up to which the fine and the middle model are used
+    this.sight = detail === 'high' ? 380 : 270; // further away a car is a few pixels at best
     this.shapes = carShapes(gltf);
     const atlas = plateAtlas(mulberry32(404), detail === 'high' ? 2048 : 1024);
     const fine = makeMaterial(atlas, detail === 'high');
@@ -279,10 +290,9 @@ export class ParkedCars {
   /** Throws the shadows of all cars of one type; itself invisible, and light on triangles. */
   addCaster(geometry, capacity) {
     const caster = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), capacity);
-    caster.castShadow = true;
     caster.frustumCulled = false;
     this.group.add(caster);
-    return caster;
+    return onlyShadow(caster);
   }
 
   makeContactShadows(capacity) {
@@ -303,19 +313,23 @@ export class ParkedCars {
     }
   }
 
-  /** The closer a car is to the camera, the finer its model. */
-  sort(eye) {
+  /**
+   * The closer a car is to the camera, the finer its model; what stands behind the camera is left out.
+   * @param look unit vector the camera looks along, or null to keep all: for mirrors */
+  sort(eye, look = null) {
+    const flat = look ? Math.hypot(look.x, look.z) : 0;
     let shades = 0;
     for (const { list, levels, caster } of this.sets) {
       const n = [0, 0, 0];
       let throws = 0;
       for (const c of list) {
         const d = Math.hypot(c.x - eye.x, c.z - eye.z, eye.y - (c.y || 0));
-        if (d > 380) continue; // a few pixels at best
+        if (d > this.sight) continue;
         if (d < SHADE) {
           caster.setMatrixAt(throws++, c.matrix);
           this.contact.setMatrixAt(shades++, c.shade);
         }
+        if (d > 16 && flat > 0.6 && (c.x - eye.x) * look.x + (c.z - eye.z) * look.z < 0.25 * d * flat) continue;
         const level = d < this.reach[0] ? 0 : d < this.reach[1] ? 1 : 2;
         const mesh = levels[level];
         const i = n[level]++;
@@ -329,15 +343,19 @@ export class ParkedCars {
         send(m, n[k], m.instanceMatrix, m.instanceColor, aCell, aDent);
       }
       send(caster, throws, caster.instanceMatrix);
+      caster.throws = throws;
+      caster.count = 0;
     }
     send(this.contact, shades, this.contact.instanceMatrix);
   }
 
-  update(dt, eye) {
+  update(dt, eye, look) {
     this.timer -= dt;
-    if (this.timer > 0) return;
+    const turned = look && this.look && this.look.x * look.x + this.look.z * look.z < 0.985;
+    if (this.timer > 0 && !turned && !look === !this.look) return;
     this.timer = 0.25;
-    this.sort(eye);
+    this.look = look && { x: look.x, z: look.z };
+    this.sort(eye, look);
   }
 }
 

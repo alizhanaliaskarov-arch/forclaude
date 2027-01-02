@@ -1325,7 +1325,7 @@ export class Game {
     if (moving.length) city.cars.update(this.paused ? 0 : dt, moving, this.alpha ?? 1, this.camera.position);
     if (!city.traffic.cars.length) city.traffic.time += dt; // the lights go on without traffic
     this.world.update(this.camera.position, this.camera.getWorldDirection(this._look), city.traffic.time);
-    this.parked.update(dt, this.camera.position);
+    this.parked.update(dt, this.camera.position, this.car.model.interior ? null : this._look);
     shared.uTime.value = (shared.uTime.value + dt) % 3600;
     this.sky.sky.material.uniforms.drift.value += dt * 0.00018;
     this.rain.update(dt, this.camera, this.car);

@@ -79,6 +79,8 @@ export class CarModel {
     for (const [name, m] of Object.entries(M)) if (!OPEN_AIR.has(name)) this.light.reach(m, LIT[name]);
     for (const name of ['interior', 'lower', 'carpet', 'seat', 'm_leather', 'm_saddle']) if (M[name]?.normalMap) grain(M[name], 0.055);
     this.shadowMaterial = shadowCoat(this.panels.uniforms);
+    // the body is a shell without a floor: its back faces alone would throw a shadow full of holes
+    for (const m of Object.values(this.materials)) m.shadowSide = THREE.DoubleSide;
     this.dims = {
       length: ud.length,
       wheelbase: ud.wheelbase,

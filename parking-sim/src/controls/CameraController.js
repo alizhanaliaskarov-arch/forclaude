@@ -162,12 +162,14 @@ export class CameraController {
     camera.setViewOffset(w, h, below ? 0 : -covered[0] / 2, below ? Math.min(covered[1], h * 0.8) / 2 : 0, w, h);
   }
 
-  /** On a phone the sheet for a standing car covers the middle: the picture moves up a little. */
+  /** On a phone instruments and the sheet for a standing car cover the lower half: the picture moves up a little. */
   frameAboveSheet(dt) {
     const { clientWidth: w, clientHeight: h } = this.controls.domElement;
     const { classList } = document.body;
-    const goal = classList.contains('caring') && classList.contains('touch') && this.view.id !== 'cockpit' ? 0.13 : 0;
-    this.lift = (this.lift || 0) + (goal - (this.lift || 0)) * (1 - Math.exp(-dt * 7));
+    const upright = h > w;
+    let goal = 0;
+    if (classList.contains('touch') && this.view.id !== 'cockpit') goal = classList.contains('caring') ? (upright ? 0.15 : 0.13) : upright ? 0.12 : 0.11;
+    this.lift = this.lift === undefined ? goal : this.lift + (goal - this.lift) * (1 - Math.exp(-dt * 7));
     if (this.lift > 0.002) this.camera.setViewOffset(w, h, 0, h * this.lift, w, h);
     else if (this.camera.view?.enabled) this.camera.clearViewOffset();
   }

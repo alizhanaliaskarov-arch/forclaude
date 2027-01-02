@@ -3,7 +3,7 @@
 import { here } from './here.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { COMPANY, LOOK, PAINTS, PLATES, TYPES, WHOLE, beams, makeMaterial, pack, plateAtlas, plateCell } from '../world/ParkedCars.js';
+import { COMPANY, LOOK, PAINTS, PLATES, TYPES, WHOLE, beams, makeMaterial, onlyShadow, pack, plateAtlas, plateCell } from '../world/ParkedCars.js';
 import { mulberry32 } from '../world/random.js';
 import { glowTexture } from '../world/ambience.js';
 import { contactShadowTexture } from '../vehicle/materials.js';
@@ -220,10 +220,9 @@ export class TrafficCars {
 
   caster(geometry, n) {
     const m = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), n);
-    m.castShadow = true;
     m.frustumCulled = false;
     this.group.add(m);
-    return m;
+    return onlyShadow(m);
   }
 
   setReflections({ map, intensity }) {
@@ -261,7 +260,7 @@ export class TrafficCars {
     this.clock += dt;
     const { _m: m, _p: p, _q: q, _e: e, _one: one } = this;
     const on = this.clock % 0.72 < 0.4;
-    const count = this.sets.map(() => ({ levels: [0, 0, 0], wheel: 0, caster: 0 }));
+    const count = this.sets.map(() => ({ levels: [0, 0, 0], cars: 0, wheel: 0, caster: 0 }));
     let [shades, blinks, lamps, throws] = [0, 0, 0, 0];
     const wheel = new THREE.Matrix4();
     const local = new THREE.Matrix4();
@@ -269,7 +268,7 @@ export class TrafficCars {
       if (!c.color) this.dress(c);
       const set = this.sets[c.type];
       const n = count[c.type];
-      if (n.caster >= set.capacity) continue;
+      if (n.cars >= set.capacity) continue;
       const mix = (a, b) => a + (b - a) * alpha;
       const x = mix(c.prev.x, c.x);
       const z = mix(c.prev.z, c.z);
@@ -300,7 +299,8 @@ export class TrafficCars {
       mesh.geometry.attributes.aCell.setXY(i, ...c.cell);
       mesh.geometry.attributes.aDent.setXYZW(i, ...(c.dent || WHOLE));
       mesh.geometry.attributes.aBrake.setX(i, c.braking ? 1 : 0);
-      set.caster.setMatrixAt(n.caster++, m);
+      n.cars++;
+      if (d < 110) set.caster.setMatrixAt(n.caster++, m);
       if (level < 2 || set.always) {
         for (let k = 0; k < 4; k++) {
           const side = k % 2 ? -1 : 1;
@@ -359,6 +359,8 @@ export class TrafficCars {
       s.levels.forEach((l, k) => show(l, count[i].levels[k]));
       show(s.wheel, count[i].wheel);
       show(s.caster, count[i].caster);
+      s.caster.throws = s.caster.count;
+      s.caster.count = 0;
     });
     show(this.contact, shades);
     show(this.blink, blinks);
