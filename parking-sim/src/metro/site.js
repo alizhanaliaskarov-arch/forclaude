@@ -1,6 +1,7 @@
 // What the game asks the new city: what lies under a point, where one can drive to, how it is called, how to get there.
 import { mulberry32 } from '../world/random.js';
 import { PAINTS } from '../world/ParkedCars.js';
+import { LIFT } from '../city/Workshop.js';
 import { HUMP, road as paved, waves } from '../city/ground.js';
 import { inTunnel, lowRoof } from './hill.js';
 import { AIRFIELD, DISTRICTS, HUB, ROADS } from './map.js';
@@ -141,6 +142,7 @@ export class MetroSite {
       car({ ...from(s, 0, slip), y: s.y, yaw: s.yaw + (rnd() - 0.5) * 0.04 + (!bay && rnd() < 0.3 ? Math.PI : 0) }, { spot: i, market: s.market });
     });
     for (const p of this.lots.sale) if (rnd() < 0.86 * Math.max(share, 0.7)) car({ ...p, yaw: p.yaw + (rnd() - 0.5) * 0.03 });
+    for (const s of this.lots.stations) car({ ...from(s, -23 + LIFT.b, 28.5 - LIFT.a), y: LIFT.y, yaw: s.yaw - Math.PI / 2 }); // up on the lift
     this.lots.salons.forEach((salon) => showStands(salon).forEach((p) => car(p, { plate: 254 })));
     return out;
   }

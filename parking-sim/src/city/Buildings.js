@@ -8,6 +8,7 @@ import { Batch } from '../world/geometry.js';
 import { finish, fractalNoise, makeCanvas, mulberry32 } from '../world/textures.js';
 import { Glass, curtainWall, skyscraper } from './Skyscrapers.js';
 import { DIR } from './sides.js';
+import { drawWorkshop } from './Workshop.js';
 
 const SHOPS = [
   ['ХЛЕБ', '#7a3b1d'], ['КОФЕЙНЯ', '#3b2a22'], ['АПТЕКА', '#1c7a48'], ['ЦВЕТЫ', '#8b2f5a'], ['КНИГИ', '#1f3f63'], ['ПРОДУКТЫ', '#a32a22'], ['ОПТИКА', '#22565e'], ['ПЕКАРНЯ', '#8a5a1c'],
@@ -546,13 +547,14 @@ export class TownBuildings {
     for (const [k, sign, glazed] of [[shop, 19, true], [wash, 18, false]]) {
       const f = this.frame({ ...k, side: 'e' });
       const b = { w: k.d, d: k.w }; // the front looks at the pumps
-      this.sides(b, f, (p, dir, n, len, face) => {
+      if (!glazed) drawWorkshop(this, f, b, { plaster: PLASTER, glass: FRONT[1], door: FRONT[3] });
+      else this.sides(b, f, (p, dir, n, len, face) => {
         const cols = Math.round(len / 3.3);
         const step = len / cols;
         for (let c = 0; c < cols; c++) {
           const q = [p[0] + dir[0] * c * step, 0, p[1] + dir[1] * c * step];
-          const uv = face !== 'front' ? PLASTER : glazed ? FRONT[c === 3 ? 3 : c % 3] : c === 1 || c === 2 ? GATE : PLASTER;
-          this.fronts.panel(q, dir, step, 3.6, n, uv, face === 'front' && glazed ? 0xffffff : 0xe8ebec);
+          const uv = face !== 'front' ? PLASTER : FRONT[c === 3 ? 3 : c % 3];
+          this.fronts.panel(q, dir, step, 3.6, n, uv, face === 'front' ? 0xffffff : 0xe8ebec);
         }
       });
       f.box('matte', green, 0, 3.6, 0, b.w + 0.3, 0.8, b.d + 0.3);
