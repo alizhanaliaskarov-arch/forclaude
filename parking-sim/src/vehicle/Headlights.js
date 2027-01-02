@@ -14,8 +14,9 @@ function beamTexture() {
       const spot = (c) => Math.exp(-(((u - c) / 0.2) ** 2) - ((v + 0.05) / 0.1) ** 2);
       const carpet = Math.exp(-((u / 0.62) ** 2) - (Math.max(0, -v - 0.08) / 0.42) ** 2);
       const cut = 1 / (1 + Math.exp((v - 0.045 + 0.05 * Math.max(0, -u)) * 46));
-      const edge = Math.max(0, 1 - Math.hypot(u, v) ** 6);
-      const l = Math.min(1, ((spot(-0.13) + spot(0.13)) * 0.62 + carpet * 0.4) * cut + 0.035) * edge;
+      const edge = Math.max(0, 1 - Math.hypot(u, v) ** 3);
+      const near = Math.max(0, 1 + Math.min(0, v)) ** 2; // the road right at the bumper is so close that little light is plenty
+      const l = Math.min(1, ((spot(-0.13) + spot(0.13)) * 0.62 + carpet * 0.4) * cut + 0.035) * edge * near;
       const i = (y * N + x) * 4;
       data[i] = 255 * l;
       data[i + 1] = 253 * l;
@@ -40,16 +41,25 @@ function lampAt(geometry, end) {
   return c;
 }
 
+/** How far the nose reaches in the middle of the car: on some cars it is well ahead of the lamps. */
+function noseOf(geometry) {
+  const p = geometry.attributes.position;
+  let z = -Infinity;
+  for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.45) z = Math.max(z, p.getZ(i));
+  return z;
+}
+
 let beam = null;
 
 export class Headlights {
-  /** @param front, rear geometry of the lamps @param shadow size of the shadow map, 0 = none */
-  constructor(root, front, rear, shadow) {
+  /** @param front, rear geometry of the lamps @param body the paint @param shadow size of the shadow map, 0 = none */
+  constructor(root, front, rear, body, shadow) {
     const [f, r] = [lampAt(front, 1), lampAt(rear, -1)];
     const light = new THREE.SpotLight(0xffffff, 0, 85, 0.62, 0.3, 1.35);
     light.map = beam ??= beamTexture();
-    light.position.set(0, f.y + 0.06, f.z + 0.06);
-    light.target.position.set(0, f.y - 1.0, f.z + 20);
+    const z = Math.max(f.z, noseOf(body)) + 0.06; // or the beam lights the car's own bonnet
+    light.position.set(0, f.y + 0.06, z);
+    light.target.position.set(0, f.y - 1.0, z + 19.94);
     light.visible = false;
     if (shadow) {
       light.castShadow = true;

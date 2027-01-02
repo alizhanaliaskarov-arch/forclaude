@@ -367,7 +367,7 @@ export class Town {
       this.group.add(mesh);
       return mesh;
     };
-    this.lamps = lamp(new THREE.CircleGeometry(0.125, 14), new THREE.MeshBasicMaterial({ toneMapped: false }), 'signal-lamps', 0);
+    this.lamps = lamp(new THREE.CircleGeometry(0.125, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), 'signal-lamps', 0);
     this.halos = lamp(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }), 'signal-glare', 0.03);
     this.halos.visible = false;
     this.states = this.lots.signals.map(() => '');

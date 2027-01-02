@@ -136,7 +136,7 @@ export class CarModel {
     this.plates = new PlateMount(part('plate'), M.plate, detail, ud, id);
     this.bodywork = new Bodywork(body);
     this.wipers.drops.geometry = part('glass').geometry; // that has just been cut finer
-    this.headlights = new Headlights(this.root, part('headlight').geometry, part('taillight').geometry, detail === 'high' ? 1024 : 0);
+    this.headlights = new Headlights(this.root, part('headlight').geometry, part('taillight').geometry, part('paint').geometry, detail === 'high' ? 1024 : 0);
     this.turnLamps = new TurnLamps(this.root, M.amber, part('amber').geometry, this.dims.length);
     this.lit = false;
     this.mirrors = new Mirrors(mirrorFaces, ud, detail === 'low' ? 2 : 1);
